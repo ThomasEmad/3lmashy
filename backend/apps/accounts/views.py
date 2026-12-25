@@ -358,10 +358,11 @@ class GoogleStartView(APIView):
 class GoogleCallbackView(APIView):
     """Google sends the browser back here: prove the identity, then sign in.
 
-    A Google account never creates an account on its own. It signs in an account
-    that already exists, either bound to that Google identity or matching its
-    verified email; anything else is told plainly that it has to register with a
-    phone first, because the phone is how the two sides reach each other.
+    A Google identity opens an account. If one is already bound to it, or one
+    already carries that verified email, it signs into that account; otherwise it
+    creates one from the name and verified email Google returns. No phone is
+    asked for here: the phone gate belongs where a phone is actually needed,
+    which is posting a task or taking one.
     """
 
     permission_classes = [AllowAny]
@@ -396,7 +397,11 @@ class GoogleCallbackView(APIView):
                 user.email_verified_at = user.email_verified_at or timezone.now()
                 user.save(update_fields=["google_sub", "email_verified_at", "updated_at"])
         if user is None:
-            return redirect(f"{frontend}/login?google=no_account")
+            user = User.objects.create_google_user(
+                name=profile.get("name") or "",
+                email=profile["email"],
+                google_sub=profile["sub"],
+            )
         if not user.is_active:
             return redirect(f"{frontend}/login?google=suspended")
 
@@ -427,3 +432,48 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class PhoneAddView(APIView):
+    """Add a number to an account that has none, confirmed through its email."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from apps.accounts.serializers import PhoneAddSerializer
+        from apps.accounts.services import start_phone_add
+
+        serializer = PhoneAddSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        otp = start_phone_add(
+            user=request.user,
+            phone=serializer.validated_data["phone"],
+            request_ip=_client_ip(request),
+        )
+        return Response(
+            {
+                "sent_to": request.user.email,
+                "channel": "email",
+                # The honest label the interface shows: confirmed through the
+                # email, not by a code to the SIM.
+                "confirmation": "email",
+                "expires_in_seconds": int((otp.expires_at - timezone.now()).total_seconds()),
+            }
+        )
+
+
+class PhoneAddConfirmView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from apps.accounts.serializers import PhoneAddConfirmSerializer
+        from apps.accounts.services import confirm_phone_add
+
+        serializer = PhoneAddConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = confirm_phone_add(
+            user=request.user,
+            phone=serializer.validated_data["phone"],
+            code=serializer.validated_data["code"],
+        )
+        return Response({"user": UserSerializer(user).data, "confirmed_via": "email"})

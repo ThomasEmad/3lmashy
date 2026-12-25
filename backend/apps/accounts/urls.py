@@ -18,6 +18,8 @@ urlpatterns = [
     path("totp/confirm/", views.TotpConfirmView.as_view(), name="totp-confirm"),
     path("totp/disable/", views.TotpDisableView.as_view(), name="totp-disable"),
     path("totp/verify/", views.TotpVerifyLoginView.as_view(), name="totp-verify"),
+    path("phone/", views.PhoneAddView.as_view(), name="phone-add"),
+    path("phone/confirm/", views.PhoneAddConfirmView.as_view(), name="phone-add-confirm"),
     path("google/start/", views.GoogleStartView.as_view(), name="google-start"),
     path("google/callback/", views.GoogleCallbackView.as_view(), name="google-callback"),
 ]

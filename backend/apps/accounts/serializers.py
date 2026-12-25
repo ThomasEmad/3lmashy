@@ -72,3 +72,12 @@ class TotpCodeSerializer(serializers.Serializer):
 class TotpVerifySerializer(serializers.Serializer):
     challenge = serializers.CharField(max_length=400)
     code = serializers.CharField(max_length=20)
+
+
+class PhoneAddSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=20)
+
+
+class PhoneAddConfirmSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=20)
+    code = serializers.CharField(max_length=8)

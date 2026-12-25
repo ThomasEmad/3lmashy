@@ -6,6 +6,7 @@ import pytest
 
 from apps.accounts import google
 from apps.accounts.models import User
+from apps.catalog.models import Category
 
 pytestmark = pytest.mark.django_db
 
@@ -61,16 +62,43 @@ def test_callback_links_by_verified_email(api_client, settings, monkeypatch):
     assert user.email_verified_at is not None
 
 
-def test_an_unknown_google_account_is_told_to_register(api_client, settings, monkeypatch):
+def test_an_unknown_google_account_gets_an_account(seeded, api_client, settings, monkeypatch):
+    """A Google identity opens an account instead of being turned away.
+
+    The phone is asked for later, where it is needed, and the same account
+    carries it then - never a second signup.
+    """
     settings.GOOGLE_CLIENT_ID = "client-id"
     settings.GOOGLE_CLIENT_SECRET = "client-secret"
     settings.FRONTEND_URL = "https://3lmashy.vercel.app"
-    monkeypatch.setattr(google, "exchange_code", lambda code: _profile(sub="new", email="nobody@example.com"))
+    monkeypatch.setattr(
+        google, "exchange_code", lambda code: _profile(sub="new", email="nobody@example.com")
+    )
 
     state = _start(api_client)
     response = api_client.get(f"/api/v1/auth/google/callback/?code=abc&state={state}")
-    assert response["Location"] == "https://3lmashy.vercel.app/login?google=no_account"
-    assert User.objects.filter(email="nobody@example.com").count() == 0
+
+    assert response.status_code == 302
+    assert "google=no_account" not in response["Location"]
+    user = User.objects.get(email="nobody@example.com")
+    assert user.phone is None
+    assert user.google_sub == "new"
+    assert user.email_verified_at is not None
+    assert user.verification_status == "VERIFIED"
+
+    # The account browses without a phone and is stopped only when it posts.
+    from core.exceptions import BusinessRuleViolation
+    from apps.marketplace.services import create_task
+
+    with pytest.raises(BusinessRuleViolation) as excinfo:
+        create_task(
+            customer=user,
+            category_id=Category.objects.first().pk,
+            title="حاجة",
+            pickup_address="شارع",
+            budget_egp="50.00",
+        )
+    assert excinfo.value.code == "phone_required"
 
 
 def test_a_forged_state_is_refused(api_client, settings, monkeypatch):

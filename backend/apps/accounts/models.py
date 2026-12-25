@@ -20,7 +20,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     documents the upgrade path in DECISIONS.md.
     """
 
-    phone = models.CharField(max_length=20, unique=True)
+    # A Google account can exist before it has a number: browsing the map needs
+    # no phone. Posting a task or taking one does, and that gate lives there.
+    phone = models.CharField(max_length=20, unique=True, null=True, blank=True)
     # Optional until the account is linked to one: Google Sign-In supplies a
     # verified address, and the email channel needs somewhere to send a code.
     email = models.EmailField(blank=True, null=True, unique=True)

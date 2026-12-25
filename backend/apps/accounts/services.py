@@ -311,3 +311,42 @@ def read_totp_challenge(token: str):
     if user is None:
         raise AuthenticationRequired("Sign in again.", code="totp_challenge_invalid")
     return user
+
+
+# ---------------------------------------------------------------------------
+# Adding a phone to an account that arrived without one
+# ---------------------------------------------------------------------------
+
+
+@transaction.atomic
+def start_phone_add(*, user, phone: str, request_ip: str | None = None):
+    """Ask the account's verified email to confirm a number being added.
+
+    There is no SMS provider, so the code goes to the email we already trust.
+    That proves the account, not the SIM, and the interface says so rather than
+    claiming the number itself was verified.
+    """
+    normalized = normalize_or_fail(phone)
+    if User.objects.filter(phone=normalized).exclude(pk=user.pk).exists():
+        raise ValidationFailed(
+            "That number is already on another account.", details={"field": "phone"}
+        )
+    if not user.email:
+        raise ValidationFailed(
+            "Add an email address first, so we have somewhere to send the code.",
+            details={"field": "email"},
+        )
+    return start_otp(email=user.email, purpose=OTPPurpose.PHONE_ADD, request_ip=request_ip)
+
+
+@transaction.atomic
+def confirm_phone_add(*, user, phone: str, code: str):
+    normalized = normalize_or_fail(phone)
+    if User.objects.filter(phone=normalized).exclude(pk=user.pk).exists():
+        raise ValidationFailed(
+            "That number is already on another account.", details={"field": "phone"}
+        )
+    verify_otp(email=user.email, purpose=OTPPurpose.PHONE_ADD, code=code)
+    user.phone = normalized
+    user.save(update_fields=["phone", "updated_at"])
+    return user

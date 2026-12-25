@@ -55,6 +55,21 @@ def _money(value: Any, field: str) -> int:
         raise ValidationFailed(str(exc), details={"field": field}) from exc
 
 
+def _require_phone(user, what: str) -> None:
+    """A phone is needed to post or take a task, not to look around.
+
+    The gate sits here rather than at sign-up so a Google account can browse the
+    map first and add a number only when it actually needs one.
+    """
+    if not getattr(user, "phone", None):
+        raise BusinessRuleViolation(
+            f"Add a phone number before you {what}.",
+            code="phone_required",
+            status_code=422,
+            details={"next": "/settings/phone"},
+        )
+
+
 def _require_verified(user, what: str) -> None:
     if user.verification_status != VerificationStatus.VERIFIED:
         raise BusinessRuleViolation(
@@ -84,6 +99,7 @@ def create_task(
 ) -> Task:
     """Create a task in CREATED status after every business rule passes."""
     require_role(customer, UserRole.CUSTOMER)
+    _require_phone(customer, "can publish a task")
     _require_verified(customer, "can publish a task")
 
     category = Category.objects.filter(pk=category_id, is_active=True).first()
@@ -205,6 +221,7 @@ def accept_task(*, task_id: int, executor, message: str = "") -> Task:
     so two executors cannot both accept.
     """
     require_role(executor, UserRole.EXECUTOR)
+    _require_phone(executor, "can accept a task")
     _require_verified(executor, "can accept a task")
     assert_no_contact_details([("message", message)])
 
@@ -365,6 +382,7 @@ def submit_offer(
     reopened.
     """
     require_role(executor, UserRole.EXECUTOR)
+    _require_phone(executor, "can send offers")
     _require_verified(executor, "can send offers")
     assert_no_contact_details([("message", message)])
 

@@ -41,6 +41,7 @@ class OTPPurpose(models.TextChoices):
     PASSWORD_RESET = "PASSWORD_RESET", "Password reset"
     PICKUP_CONFIRMATION = "PICKUP_CONFIRMATION", "Pickup confirmation"
     DELIVERY_CONFIRMATION = "DELIVERY_CONFIRMATION", "Delivery confirmation"
+    PHONE_ADD = "PHONE_ADD", "Add a phone number"
 
 
 class TaskStatus(models.TextChoices):
