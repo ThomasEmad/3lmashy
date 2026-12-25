@@ -11,18 +11,18 @@ export default async function CategoriesPage() {
     <div className="container-page">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">التصنيفات</h1>
+          <h1 className="text-2xl font-bold">أنواع المشاوير</h1>
           <p className="mt-2 text-sm text-muted">
             اختار نوع الطلب، وهنعرض عليك الحقول اللي محتاجينها بالظبط.
           </p>
         </div>
-        <ButtonLink href="/tasks/new">طلب جديد</ButtonLink>
+        <ButtonLink href="/tasks/new">انشر مشوار</ButtonLink>
       </div>
 
       {categories.length === 0 ? (
         <EmptyState
-          title="مفيش تصنيفات متاحة دلوقتي"
-          body="التصنيفات بتظهر هنا لما فريق عالماشي يفعّلها. جرّب تحديث الصفحة بعد شوية."
+          title="لسه مفيش أنواع مشاوير"
+          body="أنواع المشاوير بتظهر هنا لما فريق عالماشي يفعّلها. جرّب تحديث الصفحة بعد شوية."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -7,23 +7,23 @@ import type { Role } from "@/lib/types";
 export type NavItem = { href: string; label: string };
 
 export function navItems(role: Role | null): NavItem[] {
-  if (!role) return [{ href: "/categories", label: "التصنيفات" }];
+  if (!role) return [{ href: "/categories", label: "أنواع المشاوير" }];
   if (role === "STAFF")
     return [
-      { href: "/staff", label: "لوحة الفريق" },
-      { href: "/staff/tasks", label: "الطلبات" },
-      { href: "/staff/users", label: "المستخدمين" },
+      { href: "/staff", label: "لوحة فريق عالماشي" },
+      { href: "/staff/tasks", label: "المشاوير" },
+      { href: "/staff/users", label: "الناس" },
     ];
   if (role === "EXECUTOR")
     return [
-      { href: "/available", label: "طلبات متاحة" },
-      { href: "/tasks", label: "طلباتي" },
-      { href: "/categories", label: "التصنيفات" },
+      { href: "/available", label: "مشوار عالماشي" },
+      { href: "/tasks", label: "مشاويري" },
+      { href: "/categories", label: "أنواع المشاوير" },
     ];
   return [
-    { href: "/tasks", label: "طلباتي" },
-    { href: "/tasks/new", label: "طلب جديد" },
-    { href: "/categories", label: "التصنيفات" },
+    { href: "/tasks", label: "مشاويري" },
+    { href: "/tasks/new", label: "انشر مشوار" },
+    { href: "/categories", label: "أنواع المشاوير" },
   ];
 }
 

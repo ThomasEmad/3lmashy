@@ -31,7 +31,7 @@ function RegisterForm() {
       await api.post("/api/v1/auth/register/", { phone: checked.local, password, name, role });
       router.push(`/verify?phone=${encodeURIComponent(checked.local)}&role=${role}`);
     } catch (caught) {
-      setError(caught instanceof RequestFailed ? caught.message : "تعذّر إنشاء الحساب. جرّب تاني.");
+      setError(caught instanceof RequestFailed ? caught.message : "تعذّر افتح حساب. جرّب تاني.");
     } finally {
       setBusy(false);
     }
@@ -44,7 +44,7 @@ function RegisterForm() {
         <Field label="الاسم" htmlFor="name">
           <Input id="name" required value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <Field label="رقم الموبايل" htmlFor="phone" hint="هنبعتلك كود تأكيد على الرقم ده">
+        <Field label="رقم الموبايل" htmlFor="phone" hint="هنبعتلك كود على الرقم ده">
           <Input
             id="phone"
             inputMode="tel"
@@ -67,12 +67,12 @@ function RegisterForm() {
         </Field>
         <Field label="نوع الحساب" htmlFor="role">
           <Select id="role" value={role} onChange={(event) => setRole(event.target.value)}>
-            <option value="CUSTOMER">عميل — بطلب خدمات</option>
-            <option value="EXECUTOR">منفّذ — بنفّذ الطلبات</option>
+            <option value="CUSTOMER">محتاج حاجة — بطلب</option>
+            <option value="EXECUTOR">منفّذ — بدوّر على مشوار عالماشي</option>
           </Select>
         </Field>
         <Button type="submit" disabled={busy} className="w-full">
-          {busy ? "بيتم الإنشاء…" : "إنشاء الحساب"}
+          {busy ? "بنجهّز حسابك…" : "افتح حساب"}
         </Button>
       </form>
     </Card>
@@ -92,7 +92,7 @@ export default function RegisterPage() {
       <p className="mt-5 text-center text-sm text-muted">
         عندك حساب؟{" "}
         <Link href="/login" className="font-semibold text-brand-600 hover:underline">
-          سجّل دخول
+          سجّل يلا ندخل
         </Link>
       </p>
     </div>

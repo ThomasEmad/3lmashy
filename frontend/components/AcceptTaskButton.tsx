@@ -26,7 +26,7 @@ export function AcceptTaskButton({ taskId }: { taskId: number }) {
   return (
     <div className="space-y-1.5">
       <Button onClick={accept} disabled={busy} className="w-full">
-        {busy ? "بيتم الاستلام…" : "استلم الطلب"}
+        {busy ? "بنسجّله…" : "خد المشوار ده"}
       </Button>
       {error ? <p className="text-[11px] font-semibold text-red-600">{error}</p> : null}
     </div>

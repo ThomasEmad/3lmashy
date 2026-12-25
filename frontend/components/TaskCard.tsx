@@ -35,7 +35,7 @@ export function TaskCard({ task, href }: { task: Task; href?: string }) {
       </dl>
 
       <p className="mt-3 border-t border-line/70 pt-3 text-[11px] text-muted">
-        {task.scheduled_at ? `ميعاد التنفيذ: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
+        {task.scheduled_at ? `محتاجه إمتى؟: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
       </p>
     </Link>
   );

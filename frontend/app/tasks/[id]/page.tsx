@@ -29,9 +29,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   }));
 
   const breakdown = [
-    { label: "ميزانية التنفيذ", value: task.budget_piasters ?? 0 },
-    { label: "مبلغ الشراء", value: task.approved_purchase_amount_piasters ?? 0 },
-    { label: "عمولة المنصة", value: task.commission_piasters ?? 0 },
+    { label: "للمنفّذ", value: task.budget_piasters ?? 0 },
+    { label: "فلوس الشراء", value: task.approved_purchase_amount_piasters ?? 0 },
+    { label: "عمولة عالماشي", value: task.commission_piasters ?? 0 },
     { label: "رسوم الخدمة", value: task.service_fee_piasters ?? 0 },
   ];
 
@@ -54,7 +54,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
             </p>
           </div>
           <div className="text-end">
-            <p className="text-xs text-muted">إجمالي قيمة الطلب</p>
+            <p className="text-xs text-muted">تكلفة المشوار</p>
             <p className="num text-xl font-bold text-brand-700">{money(task.order_value_piasters)}</p>
           </div>
         </div>
@@ -70,9 +70,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <Card>
-          <h2 className="font-display text-base font-bold">مسار الطلب</h2>
+          <h2 className="font-display text-base font-bold">حكاية المشوار</h2>
           <p className="mb-4 mt-1 text-xs text-muted">
-            كل تغيير في الحالة بيتسجل بوقته وصاحبه، ومفيش خطوة بتتخطى.
+            كل خطوة بتتكتب بوقتها وصاحبها، ومفيش حاجة بتتخطى.
           </p>
           <Timeline rows={history} />
         </Card>
@@ -92,18 +92,18 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                 </div>
               ) : null}
               <div>
-                <dt className="text-xs text-muted">ميعاد التنفيذ</dt>
+                <dt className="text-xs text-muted">محتاجه إمتى؟</dt>
                 <dd className="mt-0.5">{dateTime(task.scheduled_at)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">المنفّذ</dt>
                 <dd className="mt-0.5">
-                  {acceptedOffer ? acceptedOffer.executor_name : "لسه مفيش منفّذ مستلم الطلب"}
+                  {acceptedOffer ? acceptedOffer.executor_name : "لسه محدش خد المشوار"}
                 </dd>
               </div>
               {categoryRows.length > 0 ? (
                 <div>
-                  <dt className="text-xs text-muted">بيانات التصنيف</dt>
+                  <dt className="text-xs text-muted">بيانات نوع المشوار</dt>
                   <dd className="mt-1 space-y-1">
                     {categoryRows.map((row) => (
                       <p key={row.key} className="text-xs">

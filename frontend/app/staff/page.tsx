@@ -17,7 +17,7 @@ export default async function StaffDashboardPage() {
 
   if (!data) {
     return (
-      <StaffShell title="لوحة الفريق" active="/staff">
+      <StaffShell title="لوحة فريق عالماشي" active="/staff">
         <p className="card p-6 text-sm text-muted">تعذّر تحميل الأرقام. حدّث الصفحة.</p>
       </StaffShell>
     );
@@ -27,26 +27,26 @@ export default async function StaffDashboardPage() {
 
   return (
     <StaffShell
-      title="لوحة الفريق"
-      subtitle="نظرة سريعة على السوق: المستخدمين، الطلبات، والحالات اللي محتاجة تدخل."
+      title="لوحة فريق عالماشي"
+      subtitle="السوق من فوق: الناس، المشاوير، واللي محتاج تدخل مننا مننا."
       active="/staff"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="إجمالي المستخدمين" value={data.users.total} hint={`${data.users.unverified} غير موثّق`} />
+        <Stat label="إجمالي الناس" value={data.users.total} hint={`${data.users.unverified} غير موثّق`} />
         <Stat label="طلبات نشطة" value={data.tasks.active} hint={`${data.tasks.published} منشور`} />
         <Stat
-          label="محتاج تدخل"
+          label="محتاج تدخل مننا"
           value={data.tasks.intervention_required}
           hint={`${data.tasks.fraud_review} مراجعة أمان`}
         />
-        <Stat label="مكتمل" value={data.tasks.completed} hint={`${data.tasks.disputed} نزاع`} />
+        <Stat label="خلص" value={data.tasks.completed} hint={`${data.tasks.disputed} نزاع`} />
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="card p-5">
-          <h2 className="font-display text-base font-bold">الطلبات حسب الحالة</h2>
+          <h2 className="font-display text-base font-bold">المشاوير حسب الحالة</h2>
           {statuses.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">مفيش طلبات لسه.</p>
+            <p className="mt-3 text-sm text-muted">لسه مفيش مشاوير.</p>
           ) : (
             <ul className="mt-4 space-y-2.5">
               {statuses.map(([status, count]) => {
@@ -69,7 +69,7 @@ export default async function StaffDashboardPage() {
 
         <div className="space-y-4">
           <div className="card p-5">
-            <h2 className="font-display text-base font-bold">الفريق والتصنيفات</h2>
+            <h2 className="font-display text-base font-bold">الفريق وأنواع المشاوير</h2>
             <dl className="mt-3 space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">فريق عالماشي</dt>

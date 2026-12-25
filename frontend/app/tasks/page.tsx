@@ -16,23 +16,23 @@ export default async function MyTasksPage() {
     <div className="container-page">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{isCustomer ? "طلباتي" : "الطلبات المرتبطة بيا"}</h1>
+          <h1 className="text-2xl font-bold">{isCustomer ? "مشاويري" : "المشاوير اللي طلبتها واللي استلمتها"}</h1>
           <p className="mt-2 text-sm text-muted">
             {isCustomer
-              ? "كل طلب نشرته، وحالته الحالية."
-              : "الطلبات اللي قبلتها أو شغّال عليها."}
+              ? "كل مشوار نشرته، وحالته دلوقتي."
+              : "المشاوير اللي استلمتها أو لسه شغّال عليها."}
           </p>
         </div>
-        {isCustomer ? <ButtonLink href="/tasks/new">طلب جديد</ButtonLink> : null}
+        {isCustomer ? <ButtonLink href="/tasks/new">انشر مشوار</ButtonLink> : null}
       </div>
 
       {tasks.length === 0 ? (
         <EmptyState
-          title={isCustomer ? "لسه مفيش طلبات" : "مفيش طلبات لسه"}
+          title={isCustomer ? "لسه مفيش مشاوير" : "لسه مفيش مشاوير"}
           body={
             isCustomer
-              ? "ابدأ بطلب جديد، واختار التصنيف اللي يناسب اللي محتاجه."
-              : "لما تستلم طلب من صفحة الطلبات المتاحة هيظهر هنا."
+              ? "ابدأ بانشر مشوار، واختار نوع المشوار اللي يناسب اللي محتاجه."
+              : "لما تاخد مشوار من صفحة المشاوير المتاحة هيظهر هنا."
           }
           action={isCustomer ? <ButtonLink href="/tasks/new">اطلب أول حاجة</ButtonLink> : undefined}
         />

@@ -30,7 +30,7 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
       active="/staff/tasks"
     >
       <Link href="/staff/tasks" className="mb-4 inline-block text-sm text-muted hover:text-ink">
-        ← كل الطلبات
+        ← كل المشاوير
       </Link>
 
       <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
@@ -56,7 +56,7 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
                 <dd>{task.destination_address || "—"}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">ميعاد التنفيذ</dt>
+                <dt className="text-xs text-muted">محتاجه إمتى؟</dt>
                 <dd>{dateTime(task.scheduled_at)}</dd>
               </div>
               <div>
@@ -79,7 +79,7 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
           </Card>
 
           <Card>
-            <h2 className="font-display text-base font-bold">مسار الطلب الكامل</h2>
+            <h2 className="font-display text-base font-bold">حكاية المشوار الكامل</h2>
             <p className="mb-4 mt-1 text-xs text-muted">كل صف هنا مصدره TaskStateHistory، مفيش تعديل يدوي.</p>
             <Timeline rows={task.state_history ?? []} />
           </Card>

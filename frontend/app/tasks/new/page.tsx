@@ -14,7 +14,7 @@ export default async function NewTaskPage() {
   return (
     <div className="container-page max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">طلب جديد</h1>
+        <h1 className="text-2xl font-bold">انشر مشوار</h1>
         <p className="mt-2 text-sm text-muted">
           املأ التفاصيل، وهنحسب لك القيمة الإجمالية قبل ما تنشر.
         </p>

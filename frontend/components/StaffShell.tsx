@@ -14,8 +14,8 @@ export function StaffShell({
 }) {
   const tabs = [
     { href: "/staff", label: "نظرة عامة" },
-    { href: "/staff/tasks", label: "الطلبات" },
-    { href: "/staff/users", label: "المستخدمين" },
+    { href: "/staff/tasks", label: "المشاوير" },
+    { href: "/staff/users", label: "الناس" },
   ];
   return (
     <div className="container-page">
@@ -45,7 +45,7 @@ export function AuditNotice({ children }: { children?: ReactNode }) {
   return (
     <p className="rounded-xl border border-saffron-400/40 bg-saffron-100/70 px-3.5 py-2.5 text-xs font-medium text-saffron-600">
       {children ??
-        "كل إجراء هنا بيتسجل في سجل التدقيق: مين عمله، وقبل وبعد الحالة، والسبب المكتوب."}
+        "أي إجراء هنا بيتكتب في سجل التدقيق: مين عمله، والحالة قبل وبعد، والسبب."}
     </p>
   );
 }

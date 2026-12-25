@@ -15,28 +15,28 @@ export function actionsFor(task: Task, role: Role, userId: number): Action[] {
   const isOwner = task.customer === userId;
 
   if (role === "CUSTOMER" && isOwner) {
-    if (task.status === "CREATED") actions.push({ label: "انشر الطلب", status: "PUBLISHED" });
-    if (CANCELLABLE.includes(task.status)) actions.push({ label: "إلغاء الطلب", status: "CANCELLED", variant: "danger" });
+    if (task.status === "CREATED") actions.push({ label: "انشر المشوار", status: "PUBLISHED" });
+    if (CANCELLABLE.includes(task.status)) actions.push({ label: "إلغاء المشوار", status: "CANCELLED", variant: "danger" });
     if (task.status === "DELIVERED") {
-      actions.push({ label: "تأكيد الاستلام", status: "COMPLETED" });
-      actions.push({ label: "فتح نزاع", status: "DISPUTED", variant: "secondary" });
+      actions.push({ label: "استلمت المشوار", status: "COMPLETED" });
+      actions.push({ label: "في حاجة غلط؟ افتح نزاع", status: "DISPUTED", variant: "secondary" });
     }
-    if (task.status === "COMPLETED") actions.push({ label: "فتح نزاع", status: "DISPUTED", variant: "secondary" });
+    if (task.status === "COMPLETED") actions.push({ label: "في حاجة غلط؟ افتح نزاع", status: "DISPUTED", variant: "secondary" });
   }
 
   if (role === "EXECUTOR") {
-    if (task.status === "ACCEPTED") actions.push({ label: "بدأت أتحرك للاستلام", status: "GOING_TO_PICKUP" });
+    if (task.status === "ACCEPTED") actions.push({ label: "أنا في السكة للاستلام", status: "GOING_TO_PICKUP" });
     if (task.status === "GOING_TO_PICKUP") {
-      actions.push({ label: "استلمت من العميل", status: "PICKED_UP" });
-      actions.push({ label: "تعذّر الاستلام", status: "FAILED_DELIVERY", variant: "secondary" });
+      actions.push({ label: "استلمت الحاجة", status: "PICKED_UP" });
+      actions.push({ label: "مقدرتش أستلم", status: "FAILED_DELIVERY", variant: "secondary" });
     }
     if (task.status === "PICKED_UP") {
-      actions.push({ label: "في الطريق للتسليم", status: "IN_TRANSIT" });
-      actions.push({ label: "تعذّر التوصيل", status: "FAILED_DELIVERY", variant: "secondary" });
+      actions.push({ label: "في السكة للتسليم", status: "IN_TRANSIT" });
+      actions.push({ label: "مقدرتش أوصّل", status: "FAILED_DELIVERY", variant: "secondary" });
     }
     if (task.status === "IN_TRANSIT") {
-      actions.push({ label: "تم التسليم", status: "DELIVERED" });
-      actions.push({ label: "تعذّر التوصيل", status: "FAILED_DELIVERY", variant: "secondary" });
+      actions.push({ label: "سلّمت", status: "DELIVERED" });
+      actions.push({ label: "مقدرتش أوصّل", status: "FAILED_DELIVERY", variant: "secondary" });
     }
   }
 

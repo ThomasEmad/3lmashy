@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { LocationPicker, type Pin } from "@/components/LocationPicker";
 import { RequestFailed, api } from "@/lib/client";
 import { egpToPiasters, money } from "@/lib/format";
 import type { Category, Task } from "@/lib/types";
@@ -16,8 +17,8 @@ export function NewTaskForm() {
   const [slug, setSlug] = useState(params.get("category") ?? "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [pickup, setPickup] = useState("");
-  const [destination, setDestination] = useState("");
+  const [pickupPin, setPickupPin] = useState<Pin | null>(null);
+  const [destinationPin, setDestinationPin] = useState<Pin | null>(null);
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledHour, setScheduledHour] = useState("10");
   const [scheduledMinute, setScheduledMinute] = useState("00");
@@ -36,7 +37,7 @@ export function NewTaskForm() {
         setCategories(list);
         if (!slug && list.length > 0) setSlug(list[0].slug);
       })
-      .catch(() => setError("تعذّر تحميل التصنيفات. حدّث الصفحة."));
+      .catch(() => setError("تعذّر تحميل أنواع المشاوير. حدّث الصفحة."));
   }, [slug]);
 
   const category = useMemo(() => categories.find((item) => item.slug === slug), [categories, slug]);
@@ -78,8 +79,12 @@ export function NewTaskForm() {
     event.preventDefault();
     if (!category) return;
     setError(null);
+    if (!pickupPin) {
+      setError("حدد مكان الاستلام على الخريطة الأول.");
+      return;
+    }
     if (overLimit) {
-      setError("إجمالي قيمة الطلب أكبر من 1,000 ج.م. قلّل الميزانية أو مبلغ الشراء.");
+      setError("المشوار عدّى ١٠٠٠ ج.م. قلّل الميزانية أو فلوس الشراء.");
       return;
     }
     setBusy(true);
@@ -95,8 +100,12 @@ export function NewTaskForm() {
         title,
         description,
         category_data: categoryData,
-        pickup_address: pickup,
-        destination_address: destination,
+        pickup_address: pickupPin?.address || "موقع على الخريطة",
+        destination_address: destinationPin?.address || "",
+        pickup_lat: pickupPin ? pickupPin.lat.toFixed(6) : null,
+        pickup_lng: pickupPin ? pickupPin.lng.toFixed(6) : null,
+        destination_lat: destinationPin ? destinationPin.lat.toFixed(6) : null,
+        destination_lng: destinationPin ? destinationPin.lng.toFixed(6) : null,
         scheduled_at: scheduledIso,
         budget_egp: budget,
         approved_purchase_amount_egp: purchase || "0.00",
@@ -116,7 +125,7 @@ export function NewTaskForm() {
 
       <Card className="space-y-5">
         <h2 className="font-display text-base font-bold">نوع الطلب</h2>
-        <Field label="التصنيف" htmlFor="category">
+        <Field label="نوع المشوار" htmlFor="category">
           <Select id="category" value={slug} onChange={(event) => setSlug(event.target.value)}>
             {categories.map((item) => (
               <option key={item.id} value={item.slug}>
@@ -127,7 +136,7 @@ export function NewTaskForm() {
         </Field>
         {category ? <p className="text-xs text-muted">{category.description_ar}</p> : null}
 
-        <Field label="عنوان الطلب" htmlFor="title" hint="جملة قصيرة توضّح المطلوب">
+        <Field label="اسم المشوار" htmlFor="title" hint="جملة قصيرة تقول محتاج إيه">
           <Input
             id="title"
             required
@@ -135,16 +144,16 @@ export function NewTaskForm() {
             maxLength={200}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="مثال: توصيل شنطة من وسط البلد للهرم"
+            placeholder="مثال: شنطة من وسط البلد للهرم"
           />
         </Field>
 
-        <Field label="تفاصيل إضافية" htmlFor="description">
+        <Field label="حاجات تفيد اللي هياخد المشوار" htmlFor="description">
           <Textarea
             id="description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="أي تفاصيل تساعد المنفّذ: مواصفات، ملاحظات، طريقة التواصل."
+            placeholder="مقاس، ملاحظات، وإزاي يتواصل معاك."
           />
         </Field>
       </Card>
@@ -196,24 +205,21 @@ export function NewTaskForm() {
 
       <Card className="space-y-5">
         <h2 className="font-display text-base font-bold">المكان والميعاد</h2>
-        <Field label="مكان الاستلام" htmlFor="pickup">
-          <Input
-            id="pickup"
-            required
-            value={pickup}
-            onChange={(event) => setPickup(event.target.value)}
-            placeholder="مثال: ١٢ شارع الجيش، القاهرة"
-          />
-        </Field>
-        <Field label="مكان الوصول" htmlFor="destination">
-          <Input
-            id="destination"
-            value={destination}
-            onChange={(event) => setDestination(event.target.value)}
-            placeholder="مثال: ٥ شارع الهرم، الجيزة"
-          />
-        </Field>
-        <Field label="ميعاد التنفيذ" htmlFor="scheduled-date" hint="اختياري — اختار اليوم والساعة">
+        <LocationPicker
+          label="مكان الاستلام"
+          hint="حرّك الدبوس على المكان اللي الحاجة موجودة فيه. العنوان بيتسجّل للعرض بس، واللي بيتحفظ هو الموقع."
+          value={pickupPin}
+          fallback={[30.0444, 31.2357]}
+          onChange={setPickupPin}
+        />
+        <LocationPicker
+          label="توصل فين؟"
+          hint="اختياري لو المشوار مش محتاج وصول لمكان معين."
+          value={destinationPin}
+          fallback={pickupPin ? [pickupPin.lat, pickupPin.lng] : [30.0131, 31.2089]}
+          onChange={setDestinationPin}
+        />
+        <Field label="محتاجه إمتى؟" htmlFor="scheduled-date" hint="اختياري — اليوم والساعة">
           <div className="space-y-2">
             <Select
               id="scheduled-date"
@@ -273,7 +279,7 @@ export function NewTaskForm() {
                     hour: "2-digit",
                     minute: "2-digit",
                   }).format(new Date(scheduledIso ?? Date.now()))}`
-                : "لو سيبته فاضي، الطلب بيتنشر من غير ميعاد محدد."}
+                : "لو سيبته فاضي، المشوار بيتنشر من غير ميعاد."}
             </p>
           </div>
         </Field>
@@ -281,7 +287,7 @@ export function NewTaskForm() {
 
       <Card className="space-y-5">
         <h2 className="font-display text-base font-bold">الميزانية</h2>
-        <Field label="ميزانية التنفيذ (ج.م)" htmlFor="budget" hint="اللي بتدفعه للمنفّذ مقابل تنفيذ الطلب">
+        <Field label="هتدفع كام للمنفّذ؟ (ج.م)" htmlFor="budget" hint="اللي هياخده مقابل المشوار">
           <Input
             id="budget"
             required
@@ -292,9 +298,9 @@ export function NewTaskForm() {
           />
         </Field>
         <Field
-          label="مبلغ الشراء المقدّر (ج.م)"
+          label="فلوس الشراء (ج.م)"
           htmlFor="purchase"
-          hint="للطلبات اللي فيها شراء بضاعة — اختياري"
+          hint="لو المشوار فيه شراء حاجة — اختياري"
         >
           <Input
             id="purchase"
@@ -307,7 +313,7 @@ export function NewTaskForm() {
 
         <div className="rounded-xl bg-sand p-4">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold">إجمالي قيمة الطلب</span>
+            <span className="font-semibold">تكلفة المشوار</span>
             <span className={`num font-bold ${overLimit ? "text-red-600" : "text-brand-700"}`}>
               {money(total)}
             </span>
@@ -330,7 +336,7 @@ export function NewTaskForm() {
       </Card>
 
       <Button type="submit" disabled={busy || overLimit} className="w-full">
-        {busy ? "بننشر الطلب…" : "أنشئ الطلب"}
+        {busy ? "بننشر المشوار…" : "انشر المشوار"}
       </Button>
       <p className="pb-4 text-center text-xs text-muted">
         الطلب بيتحفظ كمسودة الأول، وبعدها تنشره بزرار واحد من صفحة الطلب.

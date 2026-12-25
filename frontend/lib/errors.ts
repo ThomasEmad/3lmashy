@@ -14,22 +14,22 @@ export type ApiErrorBody = {
 };
 
 const MESSAGES: Record<string, string> = {
-  validation_error: "في بيانات ناقصة أو مش مظبوطة. راجع الحقول اللي تحتها.",
-  invalid_credentials: "رقم الموبايل أو كلمة السر مش صح.",
-  authentication_required: "لازم تسجّل دخول الأول.",
-  permission_denied: "الحساب ده مش مسموح له بالإجراء ده.",
-  forbidden_role: "الحساب ده مش مسموح له بالإجراء ده.",
+  validation_error: "في حاجة ناقصة أو مش مظبوطة. بص على الحقول اللي تحتها.",
+  invalid_credentials: "الرقم أو كلمة السر مش صح. جرّب تاني.",
+  authentication_required: "لازم تدخل بحسابك الأول.",
+  permission_denied: "حسابك مش مسموح له بالإجراء ده.",
+  forbidden_role: "حسابك مش مسموح له بالإجراء ده.",
   not_found: "الحاجة اللي بتدور عليها مش موجودة.",
-  invalid_transition: "تغيير الحالة ده مش مسموح في الوضع الحالي للطلب.",
-  order_value_exceeded: "إجمالي قيمة الطلب أكبر من الحد المسموح (١٠٠٠ ج.م).",
-  business_rule_violation: "فيه قاعدة في المنصة بتمنع الإجراء ده دلوقتي.",
-  conflict: "حد تاني عدّل الطلب في نفس اللحظة. حدّث الصفحة وجرّب تاني.",
-  otp_invalid: "كود التأكيد مش صح.",
-  phone_not_verified: "لازم تأكد رقم الموبايل الأول.",
-  phone_already_registered: "الرقم ده متسجل قبل كده. سجّل دخول بدل ما تعمل حساب جديد.",
-  otp_resend_too_soon: "استنى شوية قبل ما تطلب كود جديد.",
-  server_error: "حصلت مشكلة عندنا. جرّب تاني بعد شوية.",
-  request_failed: "تعذّر إتمام الطلب. جرّب تاني.",
+  invalid_transition: "المشوار مش في وضع يسمح بالخطوة دي دلوقتي.",
+  order_value_exceeded: "المشوار تعدّى الحد: ١٠٠٠ ج.م.",
+  business_rule_violation: "فيه قاعدة في عالماشي بتمنع الخطوة دي دلوقتي.",
+  conflict: "حد تاني عدّل المشوار في نفس اللحظة. حدّث الصفحة وجرّب تاني.",
+  otp_invalid: "الكود مش صح. اتأكد منه أو اطلب واحد جديد.",
+  phone_not_verified: "أكد رقمك الأول، وبعدها نكمل.",
+  phone_already_registered: "الرقم ده متسجل عندنا. ادخل بحسابك بدل ما تفتح واحد جديد.",
+  otp_resend_too_soon: "استنى شوية قبل ما تطلب كود تاني.",
+  server_error: "حصلت مشكلة عندنا. جرّب كمان شوية.",
+  request_failed: "مقدرناش نكمّل. جرّب تاني.",
 };
 
 const FIELD_LABELS: Record<string, string> = {

@@ -71,6 +71,10 @@ export type Task = {
   order_value_egp: string;
   pickup_address: string;
   destination_address: string;
+  pickup_lat?: number | string | null;
+  pickup_lng?: number | string | null;
+  destination_lat?: number | string | null;
+  destination_lng?: number | string | null;
   scheduled_at: string | null;
   created_at: string;
   description?: string;

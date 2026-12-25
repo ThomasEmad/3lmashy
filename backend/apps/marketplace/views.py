@@ -28,13 +28,32 @@ from core.exceptions import NotFound, RoleNotAllowed
 from core.statuses import TaskStatus
 
 
+PUBLIC_STATUSES = [
+    "PUBLISHED",
+    "RECEIVING_OFFERS",
+    "OFFER_SELECTED",
+    "GOING_TO_PICKUP",
+    "PICKED_UP",
+    "IN_TRANSIT",
+]
+
+
 class TaskListCreateView(ListCreateAPIView):
-    permission_classes = [IsAuthenticated]
+    """The list is public read (that is the live map); creating needs a login."""
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return []
+        return [IsAuthenticated()]
 
     def get_serializer_class(self):
         return TaskCreateSerializer if self.request.method == "POST" else TaskListSerializer
 
     def get_queryset(self):
+        if not self.request.user.is_authenticated:
+            return Task.objects.filter(status__in=PUBLIC_STATUSES).select_related(
+                "category", "customer", "accepted_offer"
+            )
         queryset = visible_tasks_for(self.request.user).select_related(
             "category", "customer", "accepted_offer"
         )

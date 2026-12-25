@@ -17,16 +17,16 @@ export default async function AvailableTasksPage() {
   return (
     <div className="container-page">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">طلبات متاحة</h1>
+        <h1 className="text-2xl font-bold">مشاوير للاخد</h1>
         <p className="mt-2 text-sm text-muted">
-          الطلبات المنشورة اللي تقدر تستلمها دلوقتي. أول ما تستلم، بتتحول لصفحة طلباتك.
+          المشاوير المنشورة اللي تقدر تستلمها دلوقتي. أول ما تستلم، بتتحول لصفحة طلباتك.
         </p>
       </div>
 
       {tasks.length === 0 ? (
         <EmptyState
-          title="مفيش طلبات متاحة الآن"
-          body="الطلبات الجديدة بتظهر هنا أول ما العملاء ينشروها. ارجع بعد شوية."
+          title="مفيش مشاوير للاخد الآن"
+          body="أول ما حد ينشر مشوار هتلاقيه هنا. ارجع كمان شوية."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -56,7 +56,7 @@ export default async function AvailableTasksPage() {
                 ) : null}
               </div>
               <p className="mt-3 text-[11px] text-muted">
-                {task.scheduled_at ? `ميعاد التنفيذ: ${dateTime(task.scheduled_at)}` : "من غير ميعاد محدد"}
+                {task.scheduled_at ? `محتاجه إمتى؟: ${dateTime(task.scheduled_at)}` : "من غير ميعاد محدد"}
               </p>
               <div className="mt-4 border-t border-line pt-3">
                 <AcceptTaskButton taskId={task.id} />

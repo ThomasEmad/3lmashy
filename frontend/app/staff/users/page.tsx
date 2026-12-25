@@ -26,12 +26,12 @@ export default async function StaffUsersPage() {
 
   return (
     <StaffShell
-      title="المستخدمين"
-      subtitle="حالة التوثيق لكل حساب، ونوعه، ودرجة الخطورة المحسوبة."
+      title="الناس"
+      subtitle="مين متأكد من رقمه، نوع حسابه، ودرجة الخطورة."
       active="/staff/users"
     >
       <div className="mb-4">
-        <AuditNotice>فتح قائمة المستخدمين بيتسجل في سجل التدقيق باسمك ووقت الفتح.</AuditNotice>
+        <AuditNotice>فتح قائمة الناس بيتسجل في سجل التدقيق باسمك ووقت الفتح.</AuditNotice>
       </div>
 
       <div className="card overflow-hidden">

@@ -26,15 +26,15 @@ export default async function StaffTasksPage({
   const filters = [
     { label: "الكل", value: "" },
     { label: "منشور", value: "PUBLISHED" },
-    { label: "جاري", value: "IN_TRANSIT" },
-    { label: "محتاج تدخل", value: "INTERVENTION_REQUIRED" },
+    { label: "شغّال", value: "IN_TRANSIT" },
+    { label: "محتاج تدخل مننا", value: "INTERVENTION_REQUIRED" },
     { label: "نزاع", value: "DISPUTED" },
   ];
 
   return (
     <StaffShell
-      title="الطلبات"
-      subtitle="كل الطلبات على المنصة، مع إمكانية فتح أي طلب ومراجعة مساره والتدخل فيه."
+      title="المشاوير"
+      subtitle="كل مشوار على المنصة: افتحه، شوف مساره، واتدخل لو محتاج."
       active="/staff/tasks"
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -54,7 +54,7 @@ export default async function StaffTasksPage({
       </div>
 
       {tasks.length === 0 ? (
-        <EmptyState title="مفيش طلبات في الفلتر ده" body="جرّب فلتر تاني أو ارجع لكل الطلبات." />
+        <EmptyState title="مفيش مشاوير في الفلتر ده" body="جرّب فلتر تاني أو ارجع للكل." />
       ) : (
         <div className="space-y-3">
           {tasks.map((task) => (

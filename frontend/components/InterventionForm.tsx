@@ -6,7 +6,7 @@ import { Alert, Button, Field, Select, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
 
 const TARGETS = [
-  { value: "INTERVENTION_REQUIRED", label: "محتاج تدخل (وقف الطلب للمراجعة)" },
+  { value: "INTERVENTION_REQUIRED", label: "محتاج تدخل مننا (وقف الطلب للمراجعة)" },
   { value: "FRAUD_REVIEW", label: "مراجعة أمان (شبهة احتيال)" },
   { value: "EXPIRED", label: "إنهاء الطلب (منتهي)" },
 ];

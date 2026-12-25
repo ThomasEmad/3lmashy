@@ -55,6 +55,13 @@ export function money(piasters: number): string {
   return `${(piasters / 100).toFixed(2)} ج.م`;
 }
 
+/** Short form for map pins: whole pounds, no piasters. */
+export function compactMoney(piasters: number): string {
+  const pounds = piasters / 100;
+  const rounded = Number.isInteger(pounds) ? pounds : Math.round(pounds);
+  return `${rounded.toLocaleString("en-US")} ج.م`;
+}
+
 export function egpToPiasters(value: string): number {
   const normalized = value.replace(/[^\d.]/g, "");
   if (!normalized) return 0;
