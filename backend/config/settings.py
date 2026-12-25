@@ -125,6 +125,13 @@ OTP_CODE_LENGTH = 6
 OTP_TTL_SECONDS = env_int("OTP_TTL_SECONDS", 300)
 OTP_MAX_ATTEMPTS = env_int("OTP_MAX_ATTEMPTS", 5)
 OTP_PROVIDER = env("OTP_PROVIDER", "apps.accounts.otp.DevOTPProvider")
+EMAIL_OTP_PROVIDER = env("EMAIL_OTP_PROVIDER", "apps.accounts.otp.SmtpEmailProvider")
+EMAIL_HOST = env("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = True
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "عالماشي <no-reply@3lmashy.app>")
 OTP_RESEND_COOLDOWN_SECONDS = env_int("OTP_RESEND_COOLDOWN_SECONDS", 30)
 
 # --- REST framework -------------------------------------------------------

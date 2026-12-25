@@ -41,3 +41,28 @@ def test_the_api_reports_the_real_channel_while_debugging(api_client, settings):
     )
     assert response.status_code == 202
     assert response.data["delivery"] == "dev-log"
+
+
+@pytest.mark.django_db
+def test_smtp_provider_sends_the_code_through_the_mail_backend(settings, mailoutbox):
+    from apps.accounts.otp import SmtpEmailProvider
+
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.EMAIL_HOST_PASSWORD = "app-password-for-tests"
+    settings.DEFAULT_FROM_EMAIL = "3lmashy@example.com"
+
+    SmtpEmailProvider().send(email="someone@example.com", code="654321", purpose="REGISTRATION")
+
+    assert len(mailoutbox) == 1
+    message = mailoutbox[0]
+    assert message.to == ["someone@example.com"]
+    assert "654321" in message.body
+
+
+@pytest.mark.django_db
+def test_smtp_provider_refuses_without_a_password(settings):
+    from apps.accounts.otp import SmtpEmailProvider
+
+    settings.EMAIL_HOST_PASSWORD = ""
+    with pytest.raises(VerificationChannelUnavailable):
+        SmtpEmailProvider().send(email="someone@example.com", code="654321", purpose="REGISTRATION")

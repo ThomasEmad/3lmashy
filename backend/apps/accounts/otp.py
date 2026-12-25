@@ -94,6 +94,52 @@ def get_otp_provider() -> BaseOTPProvider:
     return provider_class()
 
 
+class BaseEmailProvider(ABC):
+    """Delivers a one-time code to an email address."""
+
+    name = "base-email"
+
+    @abstractmethod
+    def send(self, *, email: str, code: str, purpose: str) -> None:
+        """Deliver *code* to *email*. Raise on delivery failure."""
+
+
+class SmtpEmailProvider(BaseEmailProvider):
+    """Gmail (or any SMTP host) over the standard library mail backend.
+
+    Configuration only: ``EMAIL_HOST``, ``EMAIL_HOST_USER``,
+    ``EMAIL_HOST_PASSWORD`` and ``DEFAULT_FROM_EMAIL``. With no password set the
+    provider refuses rather than pretending, so the API can say the channel is
+    not configured instead of claiming a code was sent.
+    """
+
+    name = "smtp-email"
+
+    def send(self, *, email: str, code: str, purpose: str) -> None:
+        from django.conf import settings as django_settings
+        from django.core.mail import send_mail
+
+        from core.exceptions import VerificationChannelUnavailable
+
+        if not getattr(django_settings, "EMAIL_HOST_PASSWORD", ""):
+            raise VerificationChannelUnavailable(
+                "The email channel is not configured for this deployment.",
+                details={"channel": "email", "provider": self.name},
+            )
+
+        subject = "كود التحقق بتاع عالماشي"
+        body = (
+            f"كود التحقق بتاعك في عالماشي: {code}\n\n"
+            "الكود صالح لخمس دقايق وبيشتغل مرة واحدة.\n"
+            "لو مطلبتش الكود ده، متعملهوش حاجة."
+        )
+        send_mail(subject, body, django_settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+        logger.info(
+            "email OTP delivered",
+            extra={"event": "otp.email_delivery", "purpose": purpose, "to_domain": email.split("@")[-1]},
+        )
+
+
 def delivery_channel() -> str:
     """What the configured provider actually is, for honest status reporting."""
     from django.conf import settings as django_settings

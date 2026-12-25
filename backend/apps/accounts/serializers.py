@@ -14,6 +14,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "phone",
+            "email",
             "name",
             "role",
             "staff_role",
