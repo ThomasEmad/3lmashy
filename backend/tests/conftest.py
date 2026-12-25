@@ -41,6 +41,18 @@ class OTPLogCapture(logging.Handler):
         raise AssertionError(f"No development OTP was logged for {masked} ({purpose}).")
 
 
+@pytest.fixture(autouse=True)
+def _dev_otp_provider(settings):
+    """Tests run the development provider, which only delivers with DEBUG on.
+
+    Production refuses to claim delivery without a configured channel; the suite
+    exercises the flow itself, so it turns DEBUG on the way a developer's machine
+    has it. test_verification_channel turns it off again on purpose.
+    """
+    settings.DEBUG = True
+    return settings
+
+
 @pytest.fixture
 def otp_log():
     handler = OTPLogCapture()

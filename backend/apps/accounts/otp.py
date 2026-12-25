@@ -35,19 +35,26 @@ DEV_LAST_CODES: dict[str, str] = {}
 class DevOTPProvider(BaseOTPProvider):
     """Development provider: writes the code to the server log, costs nothing.
 
-    Never used in production: ``readiness`` reports the active provider so a
-    misconfigured deployment is visible.
+    Outside DEBUG this refuses instead of pretending. A log line is not a
+    delivered code, and telling someone "we sent you a code" when nothing
+    reached them is worse than saying the channel is not configured.
     """
 
     name = "dev-log"
 
     def send(self, *, phone: str, code: str, purpose: str) -> None:
-        DEV_LAST_CODES[phone] = code
         if not settings.DEBUG:
-            logger.warning(
-                "development OTP provider is active while DEBUG is false",
-                extra={"event": "otp.dev_provider_in_use"},
+            from core.exceptions import VerificationChannelUnavailable
+
+            logger.error(
+                "development OTP provider asked to deliver with DEBUG off",
+                extra={"event": "otp.dev_provider_refused", "purpose": purpose},
             )
+            raise VerificationChannelUnavailable(
+                "No verification channel is configured for this deployment.",
+                details={"channel": "sms", "provider": self.name},
+            )
+        DEV_LAST_CODES[phone] = code
         logger.info(
             "development OTP delivery",
             extra={
@@ -85,3 +92,17 @@ def get_otp_provider() -> BaseOTPProvider:
     """Return the configured provider instance."""
     provider_class = import_string(settings.OTP_PROVIDER)
     return provider_class()
+
+
+def delivery_channel() -> str:
+    """What the configured provider actually is, for honest status reporting."""
+    from django.conf import settings as django_settings
+    from django.utils.module_loading import import_string
+
+    try:
+        provider = import_string(django_settings.OTP_PROVIDER)()
+    except Exception:  # pragma: no cover - misconfiguration is reported elsewhere
+        return "unavailable"
+    if provider.name == "dev-log" and not django_settings.DEBUG:
+        return "unavailable"
+    return provider.name

@@ -21,6 +21,7 @@ from apps.accounts.serializers import (
     RegisterSerializer,
     UserSerializer,
 )
+from apps.accounts.otp import delivery_channel
 from apps.accounts.services import (
     authenticate_user,
     read_totp_challenge,
@@ -110,7 +111,7 @@ class RegisterView(APIView):
                 "user": UserSerializer(user).data,
                 "otp": {
                     "purpose": "REGISTRATION",
-                    "delivery": "server-log",
+                    "delivery": delivery_channel(),
                     "expires_in_seconds": settings.OTP_TTL_SECONDS,
                 },
             },
@@ -133,7 +134,7 @@ class OTPRequestView(APIView):
         return Response(
             {
                 "purpose": otp.purpose,
-                "delivery": "server-log",
+                "delivery": delivery_channel(),
                 "expires_at": otp.expires_at,
                 "max_attempts": otp.max_attempts,
             },

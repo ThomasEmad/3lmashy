@@ -55,6 +55,16 @@ class BusinessRuleViolation(DomainError):
     default_message = "A business rule prevents this action."
 
 
+class VerificationChannelUnavailable(DomainError):
+    """No delivery channel is configured, so no code can be sent."""
+
+    code = "verification_channel_unavailable"
+    status_code = 503
+    default_message = (
+        "No verification channel is configured, so no code can be delivered right now."
+    )
+
+
 class TotpRequired(DomainError):
     """The account must confirm an authenticator code before it can continue."""
 

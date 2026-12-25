@@ -241,7 +241,7 @@ export function MapPicker({
         </button>
       </div>
 
-      <div className="relative z-[700] rounded-t-3xl border-t border-line bg-surface px-4 pb-5 pt-2 shadow-lift">
+      <div className="relative z-[700] max-h-[64vh] overflow-y-auto rounded-t-3xl border-t border-line bg-surface px-4 pb-5 pt-2 shadow-lift">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
         {hint ? <p className="text-[11px] text-muted">{hint}</p> : null}
         <p className="mt-1 min-h-[3rem] text-sm font-bold leading-6">
