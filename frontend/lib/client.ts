@@ -1,17 +1,17 @@
 "use client";
 
-import type { ApiError } from "./types";
+import { arabicMessage } from "./errors";
 
 export class RequestFailed extends Error {
   code: string;
   details?: Record<string, unknown>;
   status: number;
 
-  constructor(status: number, error: ApiError) {
-    super(error.message);
+  constructor(status: number, error: { code?: string; details?: Record<string, unknown> | null }) {
+    super(arabicMessage(error.code, error.details));
     this.status = status;
-    this.code = error.code;
-    this.details = error.details;
+    this.code = error.code ?? "request_failed";
+    this.details = error.details ?? undefined;
   }
 }
 
@@ -35,10 +35,7 @@ async function send(method: string, path: string, body?: unknown): Promise<unkno
   });
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    const error = (payload as { error?: ApiError } | null)?.error ?? {
-      code: "request_failed",
-      message: "تعذّر إتمام الطلب. جرّب تاني.",
-    };
+    const error = (payload as { error?: { code?: string; details?: Record<string, unknown> | null } } | null)?.error ?? { code: "request_failed" };
     throw new RequestFailed(response.status, error);
   }
   return payload;
@@ -50,10 +47,7 @@ export const api = {
     const response = await fetch(path, { credentials: "include", cache: "no-store" });
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) {
-      const error = (payload as { error?: ApiError } | null)?.error ?? {
-        code: "request_failed",
-        message: "تعذّر تحميل البيانات.",
-      };
+      const error = (payload as { error?: { code?: string; details?: Record<string, unknown> | null } } | null)?.error ?? { code: "request_failed" };
       throw new RequestFailed(response.status, error);
     }
     return payload;

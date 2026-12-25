@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
+import { normalizeEgyptPhone } from "@/lib/phone";
 
 function RegisterForm() {
   const router = useRouter();
@@ -19,10 +20,16 @@ function RegisterForm() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    const checked = normalizeEgyptPhone(phone);
+    if (!checked.ok) {
+      setError(checked.message);
+      return;
+    }
+    setPhone(checked.local);
     setBusy(true);
     try {
-      await api.post("/api/v1/auth/register/", { phone, password, name, role });
-      router.push(`/verify?phone=${encodeURIComponent(phone)}&role=${role}`);
+      await api.post("/api/v1/auth/register/", { phone: checked.local, password, name, role });
+      router.push(`/verify?phone=${encodeURIComponent(checked.local)}&role=${role}`);
     } catch (caught) {
       setError(caught instanceof RequestFailed ? caught.message : "تعذّر إنشاء الحساب. جرّب تاني.");
     } finally {

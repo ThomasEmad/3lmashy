@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
+import { normalizeEgyptPhone } from "@/lib/phone";
 import type { User } from "@/lib/types";
 
 function LoginForm() {
@@ -19,9 +20,16 @@ function LoginForm() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    const checked = normalizeEgyptPhone(phone);
+    if (!checked.ok) {
+      setError(checked.message);
+      return;
+    }
     setBusy(true);
     try {
-      const data = (await api.post("/api/v1/auth/login/", { phone, password })) as { user: User };
+      const data = (await api.post("/api/v1/auth/login/", { phone: checked.local, password })) as {
+        user: User;
+      };
       const destination =
         data.user.role === "STAFF" ? "/staff" : data.user.role === "EXECUTOR" ? "/available" : "/tasks";
       router.push(destination);

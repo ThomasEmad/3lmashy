@@ -108,7 +108,7 @@ export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 }
 
 export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`${control} ${props.className ?? ""}`} />;
+  return <select lang="ar" dir="rtl" {...props} className={`${control} ${props.className ?? ""}`} />;
 }
 
 export function Alert({
