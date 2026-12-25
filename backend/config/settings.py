@@ -133,6 +133,11 @@ OFFER_TTL_MINUTES = env_int("OFFER_TTL_MINUTES", 720)
 OFFER_MAX_ACTIVE_PER_EXECUTOR = env_int("OFFER_MAX_ACTIVE_PER_EXECUTOR", 10)
 OFFER_MAX_ETA_MINUTES = env_int("OFFER_MAX_ETA_MINUTES", 240)
 OFFER_NEW_EXECUTOR_BOOST = 0.05
+
+# Hand-over codes (pickup and delivery). The customer reads the code out; the
+# executor types it to prove the hand-over. Configuration, not policy.
+TASK_CODE_TTL_MINUTES = env_int("TASK_CODE_TTL_MINUTES", 240)
+TASK_CODE_MAX_ATTEMPTS = env_int("TASK_CODE_MAX_ATTEMPTS", 5)
 OFFER_RANKING_WEIGHTS = {
     "price": 0.40,
     "speed": 0.20,

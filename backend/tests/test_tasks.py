@@ -69,7 +69,9 @@ def test_direct_api_request_published_to_delivered_is_rejected(customer_client, 
     before = TaskStateHistory.objects.filter(task=task).count()
 
     response = customer_client.post(
-        f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": "DELIVERED"}, format="json"
+        f"/api/v1/tasks/{task.pk}/transitions/",
+        {"to_status": "DELIVERED", "code": "123456"},
+        format="json",
     )
 
     assert response.status_code == 409
@@ -279,9 +281,18 @@ def test_executor_accepts_and_walks_the_lifecycle(executor_client, executor, cus
         ("IN_TRANSIT", 200),
         ("DELIVERED", 200),
     ]
+    # Pickup and delivery hand something over, so they need the customer's code.
     for target, expected in steps:
+        body = {"to_status": target}
+        if target in {"PICKED_UP", "DELIVERED"}:
+            kind = "PICKUP" if target == "PICKED_UP" else "DELIVERY"
+            body["code"] = (
+                customer_client_for(customer)
+                .get(f"/api/v1/tasks/{task.pk}/codes/{kind}/")
+                .json()["code"]
+            )
         response = executor_client.post(
-            f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": target}, format="json"
+            f"/api/v1/tasks/{task.pk}/transitions/", body, format="json"
         )
         assert response.status_code == expected, (target, response.data)
 

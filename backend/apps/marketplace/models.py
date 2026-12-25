@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.db import models
 from django.db.models import F, Q
 from django.utils import timezone
@@ -222,3 +223,36 @@ class TaskEvidence(models.Model):
     class Meta:
         db_table = "marketplace_task_evidence"
         ordering = ["-created_at", "-id"]
+
+
+class TaskCode(models.Model):
+    """A hand-over code for pickup or delivery.
+
+    The customer reads it out; the executor types it to prove the hand-over
+    happened. Only the hash is stored, and a code stops working the moment it is
+    used, so a code cannot be replayed or read back out of the database.
+    """
+
+    PICKUP = "PICKUP"
+    DELIVERY = "DELIVERY"
+    KIND_CHOICES = [(PICKUP, "Pickup"), (DELIVERY, "Delivery")]
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="codes")
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "marketplace_task_code"
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["task", "kind"], name="task_code_task_kind_idx")]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"{self.kind} code for task {self.task_id}"
+
+    @property
+    def is_live(self) -> bool:
+        return self.consumed_at is None and self.expires_at > timezone.now()

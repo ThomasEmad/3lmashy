@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.marketplace.models import Task, TaskOffer, TaskStateHistory
+from apps.marketplace.models import Task, TaskEvidence, TaskOffer, TaskStateHistory
 from core.money import format_egp
-from core.statuses import TaskStatus
+from core.statuses import EvidenceKind, TaskStatus
 
 
 class TaskStateHistorySerializer(serializers.ModelSerializer):
@@ -166,6 +166,25 @@ class TaskDetailSerializer(TaskListSerializer):
 class TransitionSerializer(serializers.Serializer):
     to_status = serializers.ChoiceField(choices=TaskStatus.choices)
     reason = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
+    #: Required when the move is a hand-over: PICKED_UP and DELIVERED.
+    code = serializers.CharField(required=False, allow_blank=True, max_length=12, default="")
+
+
+class EvidenceCreateSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=EvidenceKind.choices)
+    file_reference = serializers.CharField(max_length=500)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
+
+
+class TaskEvidenceSerializer(serializers.ModelSerializer):
+    uploaded_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskEvidence
+        fields = ["id", "kind", "file_reference", "note", "uploaded_by", "uploaded_by_name", "created_at"]
+
+    def get_uploaded_by_name(self, obj) -> str | None:
+        return obj.uploaded_by.name if obj.uploaded_by_id else None
 
 
 class AcceptSerializer(serializers.Serializer):

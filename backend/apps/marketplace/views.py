@@ -8,7 +8,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.marketplace.models import Task, TaskOffer
+from django.utils import timezone
+
+from apps.marketplace.models import Task, TaskCode, TaskOffer
 from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
 from apps.marketplace.serializers import (
     AcceptSerializer,
@@ -16,6 +18,8 @@ from apps.marketplace.serializers import (
     RankedOfferSerializer,
     TaskCreateSerializer,
     TaskDetailSerializer,
+    EvidenceCreateSerializer,
+    TaskEvidenceSerializer,
     TaskListSerializer,
     TransitionSerializer,
 )
@@ -25,7 +29,11 @@ from apps.marketplace.services import (
     can_view_task,
     create_task,
     executor_histories,
+    issue_task_code,
+    live_task_code,
     publish_task,
+    record_evidence,
+    verify_task_code,
     ranked_offers_for,
     select_offer,
     submit_offer,
@@ -33,6 +41,7 @@ from apps.marketplace.services import (
     withdraw_offer,
 )
 from apps.marketplace.state_service import apply_transition
+from core import state_machine
 from core.exceptions import NotFound, RoleNotAllowed
 from core.statuses import TaskStatus, UserRole
 
@@ -149,18 +158,97 @@ class TaskTransitionView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    #: Moves that hand something over and therefore need the other side's code.
+    HANDOVER_CODES = {
+        TaskStatus.PICKED_UP: "PICKUP",
+        TaskStatus.DELIVERED: "DELIVERY",
+    }
+
     def post(self, request, pk: int):
         serializer = TransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        to_status = data["to_status"]
+
+        kind = self.HANDOVER_CODES.get(to_status)
+        if kind:
+            task_row = Task.objects.filter(pk=pk).first()
+            if task_row is None:
+                raise NotFound("Task not found.")
+            # The state machine answers first: a move that skips steps is an
+            # invalid transition, not a missing code.
+            state_machine.assert_allowed(
+                task_row.status, to_status, task_row.fraud_review_origin, task_row.intervention_origin
+            )
+            verify_task_code(task=task_row, kind=kind, code=data.get("code", ""))
+
         task = apply_transition(
             task_id=pk,
-            to_status=data["to_status"],
+            to_status=to_status,
             actor=request.user,
             reason=data.get("reason", ""),
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
         return Response(TaskDetailSerializer(task).data)
+
+
+class TaskCodeView(APIView):
+    """The customer's hand-over code for this task.
+
+    Asking again replaces the old code, so the digits on screen are always the
+    only ones that work.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int, kind: str):
+        kind = kind.upper()
+        if kind not in {"PICKUP", "DELIVERY"}:
+            raise NotFound("Unknown code kind.")
+        task = Task.objects.filter(pk=pk).first()
+        if task is None:
+            raise NotFound("Task not found.")
+        if task.customer_id != request.user.id and request.user.role != UserRole.STAFF:
+            raise RoleNotAllowed("Only the customer sees the hand-over code.")
+
+        TaskCode.objects.filter(task=task, kind=kind, consumed_at__isnull=True).update(
+            consumed_at=timezone.now()
+        )
+        code = issue_task_code(task, kind)
+        record = live_task_code(task, kind)
+        return Response(
+            {
+                "task": task.pk,
+                "kind": kind,
+                "code": code,
+                "expires_at": record.expires_at if record else None,
+            }
+        )
+
+
+class TaskEvidenceView(APIView):
+    """Evidence on a task: who is on the task can add it, and read it back."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        task = _offer_task_or_raise(request.user, pk)
+        rows = task.evidence.select_related("uploaded_by").all()
+        return Response(TaskEvidenceSerializer(rows, many=True).data)
+
+    def post(self, request, pk: int):
+        task = _offer_task_or_raise(request.user, pk)
+        serializer = EvidenceCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        row = record_evidence(
+            task=task,
+            uploader=request.user,
+            kind=data["kind"],
+            file_reference=data["file_reference"],
+            note=data.get("note", ""),
+        )
+        return Response(TaskEvidenceSerializer(row).data, status=status.HTTP_201_CREATED)
 
 
 class TaskOfferListCreateView(APIView):

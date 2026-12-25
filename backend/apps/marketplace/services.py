@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
+import secrets
 from decimal import Decimal
 from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Q
+from django.contrib.auth.hashers import check_password, make_password
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.catalog.models import Category
 from apps.catalog.validators import validate_category_data
 from apps.marketplace.contact_guard import assert_no_contact_details
-from apps.marketplace.models import Task, TaskOffer, TaskStateHistory
+from apps.marketplace.models import Task, TaskCode, TaskEvidence, TaskOffer, TaskStateHistory
 from apps.marketplace.offers import (
     ExecutorHistory,
     RankedOffer,
@@ -518,3 +520,81 @@ def ranked_offers_for(task: Task) -> list[RankedOffer]:
     )
     histories = executor_histories({offer.executor_id for offer in offers})
     return rank_offers(offers, task=task, histories=histories)
+
+
+# ---------------------------------------------------------------------------
+# Hand-over codes (pickup and delivery) and evidence
+# ---------------------------------------------------------------------------
+
+
+def _task_code_ttl_minutes() -> int:
+    return int(getattr(settings, "TASK_CODE_TTL_MINUTES", 240) or 240)
+
+
+def issue_task_code(task: Task, kind: str) -> str:
+    """Create a fresh code for *kind* and return it in the clear, once.
+
+    Only the hash is stored: the customer reads the digits off their own screen,
+    and nobody can recover them from the database afterwards.
+    """
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    TaskCode.objects.create(
+        task=task,
+        kind=kind,
+        code_hash=make_password(code),
+        expires_at=timezone.now() + timedelta(minutes=_task_code_ttl_minutes()),
+    )
+    return code
+
+
+def live_task_code(task: Task, kind: str) -> TaskCode | None:
+    return (
+        TaskCode.objects.filter(task=task, kind=kind, consumed_at__isnull=True)
+        .order_by("-created_at")
+        .first()
+    )
+
+
+def verify_task_code(*, task: Task, kind: str, code: str) -> None:
+    """Raise unless *code* is the live code for this task and kind."""
+    record = live_task_code(task, kind)
+    if record is None:
+        raise BusinessRuleViolation(
+            "No hand-over code is waiting for this task.",
+            code="task_code_missing",
+            details={"kind": kind},
+        )
+    if record.expires_at <= timezone.now():
+        raise BusinessRuleViolation(
+            "That hand-over code has expired.", code="task_code_expired", details={"kind": kind}
+        )
+    limit = int(getattr(settings, "TASK_CODE_MAX_ATTEMPTS", 5) or 5)
+    if record.attempts >= limit:
+        raise BusinessRuleViolation(
+            "Too many wrong tries on this code.", code="task_code_locked", details={"kind": kind}
+        )
+    if not check_password(code or "", record.code_hash):
+        TaskCode.objects.filter(pk=record.pk).update(attempts=F("attempts") + 1)
+        raise BusinessRuleViolation(
+            "That code is not right.", code="task_code_invalid", details={"kind": kind}
+        )
+    TaskCode.objects.filter(pk=record.pk).update(consumed_at=timezone.now())
+
+
+def record_evidence(*, task: Task, uploader, kind: str, file_reference: str, note: str = ""):
+    """Attach one piece of evidence to a task."""
+    from apps.marketplace.models import TaskEvidence
+
+    if not file_reference or len(file_reference) > 500:
+        raise ValidationFailed(
+            "Give the evidence a reference of up to 500 characters.",
+            details={"field": "file_reference"},
+        )
+    assert_no_contact_details([("note", note)])
+    return TaskEvidence.objects.create(
+        task=task,
+        kind=kind,
+        file_reference=file_reference,
+        note=note or "",
+        uploaded_by=uploader,
+    )
