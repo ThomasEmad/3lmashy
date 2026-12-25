@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Category, Task } from "@/lib/types";
 import { TaskMap } from "./TaskMap";
 import { TaskCard } from "./TaskCard";
@@ -17,20 +17,54 @@ const STATUS_FILTERS = [
 ];
 
 export function MapHome({ tasks, categories }: { tasks: MapTask[]; categories: Category[] }) {
+  const [live, setLive] = useState<MapTask[]>(tasks);
   const [view, setView] = useState<"map" | "list">("map");
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+
+  // The map is a surface people keep open, so the tasks on it refresh themselves
+  // instead of freezing at whatever the page loaded with.
+  useEffect(() => {
+    setLive(tasks);
+  }, [tasks]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const response = await fetch("/api/v1/tasks/?page_size=60", {
+          headers: { accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as { results?: MapTask[] };
+        if (!cancelled && Array.isArray(data.results)) {
+          setLive(data.results);
+          setRefreshedAt(new Date());
+        }
+      } catch {
+        /* a failed refresh leaves the last good list on screen */
+      }
+    };
+    const id = window.setInterval(tick, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, []);
+  const tasksLive = live;
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
 
   const visible = useMemo(
     () =>
-      tasks.filter((task) => {
+      tasksLive.filter((task) => {
         if (category && task.category_slug !== category) return false;
         if (status === "IN_TRANSIT") {
           if (!["GOING_TO_PICKUP", "PICKED_UP", "IN_TRANSIT"].includes(task.status)) return false;
         } else if (status && task.status !== status) return false;
         return true;
       }),
-    [tasks, category, status],
+    [tasksLive, category, status],
   );
 
   const onMap = visible.filter((task) => task.pickup_lat != null && task.pickup_lng != null);
@@ -55,7 +89,9 @@ export function MapHome({ tasks, categories }: { tasks: MapTask[]; categories: C
               لستة
             </button>
           </div>
-          <span className="num text-[11px] text-muted">{visible.length} مشوار على الخريطة</span>
+          <span className="num text-[11px] text-muted">
+            {visible.length} مشوار على الخريطة{refreshedAt ? " · بيتحدّث" : ""}
+          </span>
         </div>
 
         <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
@@ -91,7 +127,7 @@ export function MapHome({ tasks, categories }: { tasks: MapTask[]; categories: C
 
       {view === "map" ? (
         <div className="h-[calc(100dvh-13rem)] w-full">
-          <TaskMap tasks={onMap} className="h-full" />
+          <TaskMap tasks={onMap} className="h-full" live />
           {onMap.length === 0 ? (
             <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-surface/95 p-4 text-center text-sm text-ink-soft shadow-card">
               مفيش مشاوير على الخريطة بالفلتر ده. جرّب فلتر تاني، أو اعمل مشوارك إنت.

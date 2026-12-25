@@ -11,6 +11,7 @@ from django.db.models import Q
 
 from apps.catalog.models import Category
 from apps.catalog.validators import validate_category_data
+from apps.marketplace.contact_guard import assert_no_contact_details
 from apps.marketplace.models import Task, TaskOffer, TaskStateHistory
 from apps.marketplace.state_service import apply_transition, apply_transition_locked
 from core.exceptions import (
@@ -86,6 +87,20 @@ def create_task(
 
     cleaned_category_data = validate_category_data(category.required_fields, category_data)
 
+    cleaned_description = (description or "").strip()
+    cleaned_destination = (destination_address or "").strip()
+    # Nothing that lets a deal leave the platform: no phone numbers, emails or
+    # handles in any free-text field the customer controls.
+    assert_no_contact_details(
+        [
+            ("title", cleaned_title),
+            ("description", cleaned_description),
+            ("pickup_address", cleaned_pickup),
+            ("destination_address", cleaned_destination),
+            *[(f"category_data.{key}", value) for key, value in cleaned_category_data.items()],
+        ]
+    )
+
     budget_piasters = _money(budget_egp, "budget_egp")
     if budget_piasters <= 0:
         raise ValidationFailed(
@@ -127,13 +142,13 @@ def create_task(
         customer=customer,
         category=category,
         title=cleaned_title,
-        description=(description or "").strip(),
+        description=cleaned_description,
         category_data=cleaned_category_data,
         status=TaskStatus.CREATED,
         pickup_address=cleaned_pickup,
         pickup_lat=pickup_lat,
         pickup_lng=pickup_lng,
-        destination_address=(destination_address or "").strip(),
+        destination_address=cleaned_destination,
         destination_lat=destination_lat,
         destination_lng=destination_lng,
         scheduled_at=scheduled_at,
@@ -176,6 +191,7 @@ def accept_task(*, task_id: int, executor, message: str = "") -> Task:
     """
     require_role(executor, UserRole.EXECUTOR)
     _require_verified(executor, "can accept a task")
+    assert_no_contact_details([("message", message)])
 
     task = Task.objects.select_for_update().filter(pk=task_id).first()
     if task is None:

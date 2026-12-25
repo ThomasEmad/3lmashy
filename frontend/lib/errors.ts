@@ -26,6 +26,8 @@ const MESSAGES: Record<string, string> = {
   conflict: "حد تاني عدّل المشوار في نفس اللحظة. حدّث الصفحة وجرّب تاني.",
   otp_invalid: "الكود مش صح. اتأكد منه أو اطلب واحد جديد.",
   phone_not_verified: "أكد رقمك الأول، وبعدها نكمل.",
+  contact_details_blocked:
+    "شيل رقم التليفون أو أي وسيلة تواصل من كلام المشوار. التواصل والاتفاق بيحصل جوه عالماشي عشان حقك محفوظ.",
   phone_already_registered: "الرقم ده متسجل عندنا. ادخل بحسابك بدل ما تفتح واحد جديد.",
   otp_resend_too_soon: "استنى شوية قبل ما تطلب كود تاني.",
   server_error: "حصلت مشكلة عندنا. جرّب كمان شوية.",
@@ -48,6 +50,7 @@ const FIELD_LABELS: Record<string, string> = {
   fields: "بيانات الطلب",
   reason: "السبب",
   status: "الحالة",
+  message: "الرسالة",
 };
 
 export function arabicMessage(code?: string, details?: Record<string, unknown> | null): string {

@@ -86,7 +86,7 @@ class TaskListSerializer(serializers.ModelSerializer):
     category_name_ar = serializers.CharField(source="category.name_ar", read_only=True)
     budget_egp = serializers.SerializerMethodField()
     order_value_egp = serializers.SerializerMethodField()
-    customer_name = serializers.CharField(source="customer.name", read_only=True)
+    customer_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
@@ -112,6 +112,25 @@ class TaskListSerializer(serializers.ModelSerializer):
             "scheduled_at",
             "created_at",
         ]
+
+    def get_customer_name(self, obj: Task) -> str:
+        """A poster's name is not public.
+
+        The map and the list show what the task is, what it pays and where it
+        is; who posted it is only for the customer themselves, staff, and the
+        executor who has been accepted for it. Publishing the name would expose
+        people on a public map and hand anyone a way around the platform.
+        """
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is None or not getattr(user, "is_authenticated", False):
+            return ""
+        if user.id == obj.customer_id or getattr(user, "role", "") == "STAFF":
+            return obj.customer.name
+        accepted = getattr(obj, "accepted_offer", None)
+        if accepted is not None and getattr(accepted, "executor_id", None) == user.id:
+            return obj.customer.name
+        return ""
 
     def get_budget_egp(self, obj: Task) -> str:
         return format_egp(obj.budget_piasters)

@@ -35,7 +35,7 @@ function LoginForm() {
       router.push(destination);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof RequestFailed ? caught.message : "تعذّر تسجيل اليلا ندخل. جرّب تاني.");
+      setError(caught instanceof RequestFailed ? caught.message : "تعذّر تسجيل الدخول. جرّب تاني.");
     } finally {
       setBusy(false);
     }
@@ -79,7 +79,7 @@ export default function LoginPage() {
   return (
     <div className="container-page max-w-md">
       <div className="mb-6 mt-4 text-center">
-        <h1 className="text-2xl font-bold">تسجيل اليلا ندخل</h1>
+        <h1 className="text-2xl font-bold">تسجيل الدخول</h1>
         <p className="mt-2 text-sm text-muted">ادخل برقم الموبايل وكلمة السر.</p>
       </div>
       <Suspense fallback={<Card>…</Card>}>

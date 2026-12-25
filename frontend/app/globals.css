@@ -27,6 +27,15 @@
   font-family: inherit;
   background: #e8ece6;
   z-index: 0;
+  /* Leaflet lays tiles out in LTR pixel space; inside an RTL page the tile pane
+     ends up offset and the map paints as a strip. Keep the canvas LTR and put
+     Arabic back on the bits that show text. */
+  direction: ltr;
+}
+.leaflet-control-attribution,
+.leaflet-popup-content {
+  direction: rtl;
+  text-align: right;
 }
 .map-pin span {
   display: inline-flex;

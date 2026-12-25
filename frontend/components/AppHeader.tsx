@@ -27,7 +27,7 @@ export function AppHeader({ user }: { user: User | null }) {
               href="/login"
               className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-ink-soft hover:bg-line/40 sm:block"
             >
-              تسجيل اليلا ندخل
+              تسجيل الدخول
             </Link>
             <Link
               href="/register"
