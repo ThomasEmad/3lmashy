@@ -149,7 +149,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
           </p>
           {isOwner && offers.length > 0 ? (
             <p className="mt-2 text-[11px] leading-relaxed text-muted">
-              الترتيب جاي من السعر والسرعة والالتزام والثقة والتوثيق، مش من السعر لوحده.
+              الأعمدة بتقارن العرض ده بالعروض التانية اللي هنا: السعر أرخص، والسرعة أسرع، والباقي من سجل المنفّذ. الترتيب بيجمع الخمسة، مش السعر لوحده.
             </p>
           ) : null}
         </div>

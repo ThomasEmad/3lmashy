@@ -25,6 +25,7 @@ from apps.marketplace.offers import (
     rank_offers,
 )
 from apps.marketplace.state_service import apply_transition, apply_transition_locked
+from apps.notifications.services import notify_new_offer, notify_offer_selected
 from core.exceptions import (
     BusinessRuleViolation,
     InvalidTransition,
@@ -425,6 +426,7 @@ def submit_offer(
         for key, value in fields.items():
             setattr(offer, key, value)
         offer.save(update_fields=[*fields, "updated_at"])
+    notify_new_offer(task=task, offer=offer)
     return offer
 
 
@@ -487,6 +489,8 @@ def select_offer(*, offer_id: int, customer) -> Task:
 
     task.accepted_offer = offer
     task.save(update_fields=["accepted_offer", "updated_at"])
+
+    notify_offer_selected(task=task, offer=offer)
 
     apply_transition_locked(
         task,

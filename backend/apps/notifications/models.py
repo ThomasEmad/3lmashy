@@ -1,4 +1,11 @@
-"""In-app notifications (delivery workers arrive in a later stage)."""
+"""In-app notifications.
+
+The PRD (section 15) asks for notifications on verification, offers, offer
+acceptance, task status changes, pickup, delivery, disputes and security. The
+model deliberately stores a machine ``kind`` plus a small ``payload`` rather
+than a rendered sentence: the text is system generated, so it is written in
+Arabic for display only and the stored record never carries a person's words.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +13,13 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from core.statuses import NotificationKind
+
+class NotificationKind(models.TextChoices):
+    ACCOUNT_VERIFICATION = "ACCOUNT_VERIFICATION", "Account verification"
+    TASK_STATUS_CHANGED = "TASK_STATUS_CHANGED", "Task status changed"
+    NEW_OFFER = "NEW_OFFER", "New offer"
+    OFFER_ACCEPTED = "OFFER_ACCEPTED", "Offer accepted"
+    SECURITY_ALERT = "SECURITY_ALERT", "Security alert"
 
 
 class Notification(models.Model):
@@ -24,3 +37,15 @@ class Notification(models.Model):
         indexes = [
             models.Index(fields=["user", "read_at"], name="notification_user_read_idx"),
         ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"{self.kind} for {self.user_id}"
+
+    @property
+    def is_read(self) -> bool:
+        return self.read_at is not None
+
+    def mark_read(self) -> None:
+        if self.read_at is None:
+            self.read_at = timezone.now()
+            self.save(update_fields=["read_at"])

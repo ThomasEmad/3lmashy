@@ -239,3 +239,37 @@ def test_amount_is_stored_as_integer_piasters(seeded, customer, executor):
     task = published_task(customer)
     offer = submit_offer(task_id=task.pk, executor=executor, amount_egp=Decimal("42.50"))
     assert offer.amount_piasters == 4250
+
+
+def test_price_factor_tells_two_offers_apart(seeded, customer):
+    """Two offers under budget must not both score full on price.
+
+    Judging price against the budget made both a 65 and a 78 pound offer draw a
+    full bar; the customer read that as "equal on price", which was wrong.
+    """
+    task = published_task(customer)
+    cheap_executor = ExecutorFactory()
+    dear_executor = ExecutorFactory()
+    submit_offer(task_id=task.pk, executor=cheap_executor, amount_egp="65.00", eta_minutes=45)
+    submit_offer(task_id=task.pk, executor=dear_executor, amount_egp="78.00", eta_minutes=20)
+
+    client = APIClient()
+    client.force_login(customer)
+    payload = client.get(f"/api/v1/tasks/{task.pk}/offers/").json()
+    by_executor = {row["executor"]: row for row in payload["offers"]}
+
+    cheap = by_executor[cheap_executor.pk]["factors"]["price"]
+    dear = by_executor[dear_executor.pk]["factors"]["price"]
+    assert cheap == pytest.approx(1.0)
+    assert dear == pytest.approx(65 / 78, abs=1e-3)
+    assert cheap > dear
+
+
+def test_single_offer_scores_full_on_price(seeded, customer, executor):
+    """With nothing to compare against, the executor's own view is neutral."""
+    task = published_task(customer)
+    offer = submit_offer(task_id=task.pk, executor=executor, amount_egp="78.00")
+    from apps.marketplace.services import ranked_offers_for
+
+    ranked = ranked_offers_for(task)
+    assert ranked[0].factors["price"] == pytest.approx(1.0)

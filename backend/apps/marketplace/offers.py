@@ -177,14 +177,24 @@ def score_offer(
     history: ExecutorHistory,
     weights: Mapping[str, float] | None = None,
     max_eta_minutes: int | None = None,
+    cheapest_piasters: int | None = None,
 ) -> tuple[float, dict[str, float]]:
     """Score one offer in [0, 1] and return its factor breakdown."""
     weights = dict(weights or ranking_weights())
     max_eta = max_eta_minutes or int(getattr(settings, "OFFER_MAX_ETA_MINUTES", 240)) or 240
 
-    # Price: an offer at or under the budget earns full marks. Ranking cannot
-    # fall back on price alone because the other factors carry 60% of the total.
-    price = 1.0 if amount_piasters <= 0 else budget_piasters / amount_piasters
+    # Price is judged against the cheapest live offer, not against the budget.
+    # Judging against the budget made every offer at or under it score a full
+    # 1.0, so a 65 pound offer and a 78 pound offer drew the same bar - a bar
+    # that says "equal" when one is a fifth dearer is worse than no bar. With no
+    # comparison set (an executor looking at their own offer) there is nothing
+    # to be cheaper than, so the offer simply scores full on price.
+    if cheapest_piasters is None:
+        price = 1.0
+    elif amount_piasters <= 0:
+        price = 1.0
+    else:
+        price = cheapest_piasters / amount_piasters
     price = max(0.0, min(1.0, price))
 
     if eta_minutes is None:
@@ -213,6 +223,8 @@ def rank_offers(offers: Iterable[Any], *, task, histories: Mapping[int, Executor
     stable between refreshes.
     """
     weights = ranking_weights()
+    offers = list(offers)
+    cheapest = min((offer.amount_piasters for offer in offers), default=None)
     ranked: list[RankedOffer] = []
     for offer in offers:
         history = histories.get(offer.executor_id, ExecutorHistory())
@@ -222,6 +234,7 @@ def rank_offers(offers: Iterable[Any], *, task, histories: Mapping[int, Executor
             eta_minutes=offer.eta_minutes,
             history=history,
             weights=weights,
+            cheapest_piasters=cheapest,
         )
         ranked.append(RankedOffer(offer=offer, score=score, factors=factors, history=history))
     ranked.sort(key=lambda item: (-item.score, item.offer.amount_piasters, item.offer.created_at))

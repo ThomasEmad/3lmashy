@@ -125,3 +125,12 @@ export type Dashboard = {
   };
   categories: { total: number; active: number };
 };
+
+export type NotificationRow = {
+  id: number;
+  kind: string;
+  payload: Record<string, unknown>;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+};
