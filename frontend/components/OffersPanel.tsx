@@ -17,6 +17,15 @@ const FACTOR_LABELS: Record<string, string> = {
 
 const FACTOR_ORDER = ["price", "speed", "reliability", "trust", "verification"];
 
+const ETA_CHOICES = [
+  { value: "15", label: "ربع ساعة" },
+  { value: "30", label: "نص ساعة" },
+  { value: "45", label: "تلات تربع" },
+  { value: "60", label: "ساعة" },
+  { value: "90", label: "ساعة ونص" },
+  { value: "120", label: "ساعتين" },
+];
+
 type Payload = {
   task: number;
   task_status: string;
@@ -176,12 +185,15 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                 onChange={(event) => setEta(event.target.value)}
                 className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
               >
-                <option value="15">ربع ساعة</option>
-                <option value="30">نص ساعة</option>
-                <option value="45">تلات تربع</option>
-                <option value="60">ساعة</option>
-                <option value="90">ساعة ونص</option>
-                <option value="120">ساعتين</option>
+                {ETA_CHOICES.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+                {/* an offer already made at a value the list does not carry */}
+                {mine?.eta_minutes && !ETA_CHOICES.some((c) => c.value === String(mine.eta_minutes)) ? (
+                  <option value={String(mine.eta_minutes)}>{mine.eta_minutes} دقيقة</option>
+                ) : null}
                 <option value="">مش متأكد</option>
               </select>
             </label>
