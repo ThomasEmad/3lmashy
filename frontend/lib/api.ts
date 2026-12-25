@@ -33,6 +33,21 @@ export async function getCategories(): Promise<Category[]> {
   return result.ok && result.data ? result.data : [];
 }
 
+/** The public marketplace: the live map, read without the viewer's session. */
+export async function getPublicTasks(query = ""): Promise<Task[]> {
+  try {
+    const response = await fetch(`${API_BASE}/api/v1/tasks/${query}`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as Paginated<Task>;
+    return data.results;
+  } catch {
+    return [];
+  }
+}
+
 export async function getTasks(query = ""): Promise<Task[]> {
   const result = await apiGet<Paginated<Task>>(`/api/v1/tasks/${query}`);
   return result.ok && result.data ? result.data.results : [];
