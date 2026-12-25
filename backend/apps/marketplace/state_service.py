@@ -1,0 +1,201 @@
+"""The single gateway for task status changes.
+
+Every transition in the system - API, admin intervention, or internal service -
+goes through :func:`apply_transition`. It locks the task row, asks the state
+machine whether the move is legal, applies the change and writes the
+``TaskStateHistory`` row in the same database transaction.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.marketplace.models import Task, TaskStateHistory
+from core import state_machine
+from core.exceptions import InvalidTransition, NotFound, RoleNotAllowed
+from core.statuses import TaskStatus, UserRole
+
+#: Statuses from which a customer may cancel their own task. PRD 6.4: ordinary
+#: cancellation is restricted once the executor has the goods.
+CUSTOMER_CANCELLABLE = frozenset(
+    {
+        TaskStatus.CREATED,
+        TaskStatus.PUBLISHED,
+        TaskStatus.RECEIVING_OFFERS,
+        TaskStatus.OFFER_SELECTED,
+        TaskStatus.ACCEPTED,
+        TaskStatus.GOING_TO_PICKUP,
+    }
+)
+
+EXECUTOR_PROGRESS_TARGETS = frozenset(
+    {
+        TaskStatus.ACCEPTED,  # the executor's own acceptance step
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+        TaskStatus.FAILED_DELIVERY,
+    }
+)
+
+STAFF_TARGETS = frozenset(
+    {TaskStatus.INTERVENTION_REQUIRED, TaskStatus.FRAUD_REVIEW, TaskStatus.EXPIRED}
+)
+
+
+def _assigned_executor_id(task: Task) -> int | None:
+    offer = task.accepted_offer
+    return offer.executor_id if offer is not None else None
+
+
+def authorize_transition(actor, task: Task, to_status: str) -> None:
+    """Role and ownership policy for a legal transition.
+
+    Called after the state machine has accepted the move, so an illegal
+    transition always fails as ``invalid_transition`` rather than as a role
+    error.
+    """
+    if actor is None or not getattr(actor, "is_authenticated", False):
+        from core.exceptions import AuthenticationRequired
+
+        raise AuthenticationRequired()
+
+    role = actor.role
+    from_status = task.status
+
+    if role == UserRole.STAFF:
+        if to_status in STAFF_TARGETS:
+            return
+        if from_status == TaskStatus.FRAUD_REVIEW:
+            # Returning a task from fraud review to its recorded origin.
+            return
+        raise RoleNotAllowed(
+            "Staff can move tasks into intervention, fraud review or expiry, and back out of "
+            "fraud review.",
+            details={"to": to_status, "from": from_status},
+        )
+
+    if role == UserRole.CUSTOMER:
+        if task.customer_id != actor.id:
+            raise RoleNotAllowed("This task belongs to another customer.")
+        if to_status == TaskStatus.PUBLISHED and from_status == TaskStatus.CREATED:
+            return
+        if to_status == TaskStatus.CANCELLED and from_status in CUSTOMER_CANCELLABLE:
+            return
+        if from_status == TaskStatus.DELIVERED and to_status in {
+            TaskStatus.COMPLETED,
+            TaskStatus.DISPUTED,
+        }:
+            return
+        if from_status == TaskStatus.COMPLETED and to_status == TaskStatus.DISPUTED:
+            return
+        raise RoleNotAllowed(
+            "A customer cannot make that status change.",
+            details={"to": to_status, "from": from_status},
+        )
+
+    if role == UserRole.EXECUTOR:
+        if to_status not in EXECUTOR_PROGRESS_TARGETS:
+            raise RoleNotAllowed(
+                "An executor cannot make that status change.",
+                details={"to": to_status, "from": from_status},
+            )
+        if _assigned_executor_id(task) != actor.id:
+            raise RoleNotAllowed("This task is not assigned to you.")
+        return
+
+    raise RoleNotAllowed(details={"to": to_status, "from": from_status})
+
+
+def _apply_locked(
+    task: Task,
+    to_status: str,
+    *,
+    actor,
+    reason: str = "",
+    metadata: dict[str, Any] | None = None,
+    system: bool = False,
+) -> TaskStateHistory:
+    """Apply one transition to an already-locked task row.
+
+    ``system=True`` is used only for steps the platform performs itself (for
+    example opening offers when an executor accepts in stage 1, where there is
+    no separate offer window). Such steps still pass through the transition
+    table; they only skip the human role policy.
+    """
+    from_status = task.status
+    if from_status == to_status:
+        raise InvalidTransition(
+            f"The task is already {to_status}.", details={"from": from_status, "to": to_status}
+        )
+
+    state_machine.assert_allowed(from_status, to_status, task.fraud_review_origin)
+    if not system:
+        authorize_transition(actor, task, to_status)
+
+    update_fields = ["status", "updated_at"]
+    task.status = to_status
+
+    if to_status == TaskStatus.FRAUD_REVIEW:
+        task.fraud_review_origin = from_status
+        update_fields.append("fraud_review_origin")
+    elif from_status == TaskStatus.FRAUD_REVIEW:
+        task.fraud_review_origin = ""
+        update_fields.append("fraud_review_origin")
+
+    if to_status == TaskStatus.PUBLISHED and task.published_at is None:
+        task.published_at = timezone.now()
+        update_fields.append("published_at")
+
+    task.save(update_fields=update_fields)
+
+    return TaskStateHistory.objects.create(
+        task=task,
+        from_status=from_status,
+        to_status=to_status,
+        actor=actor if getattr(actor, "pk", None) else None,
+        actor_role=getattr(actor, "role", "SYSTEM") if getattr(actor, "pk", None) else "SYSTEM",
+        reason=reason or "",
+        metadata=metadata or {},
+    )
+
+
+@transaction.atomic
+def apply_transition(
+    *,
+    task_id: int,
+    to_status: str,
+    actor,
+    reason: str = "",
+    metadata: dict[str, Any] | None = None,
+) -> Task:
+    """Move one task to *to_status*, or raise.
+
+    The row is locked for the duration of the transaction, so two concurrent
+    requests cannot both act on the same status.
+    """
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    _apply_locked(task, to_status, actor=actor, reason=reason, metadata=metadata)
+    task.refresh_from_db()
+    return task
+
+
+@transaction.atomic
+def apply_transition_locked(
+    task: Task,
+    to_status: str,
+    *,
+    actor,
+    reason: str = "",
+    metadata: dict[str, Any] | None = None,
+    system: bool = False,
+) -> Task:
+    """Apply a transition on a task row the caller already locked."""
+    _apply_locked(task, to_status, actor=actor, reason=reason, metadata=metadata, system=system)
+    return task

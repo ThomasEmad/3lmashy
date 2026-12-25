@@ -1,0 +1,91 @@
+"""Domain exceptions.
+
+They carry a stable machine-readable ``code`` and an HTTP status so the API
+layer can translate them without the service layer importing DRF.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+class DomainError(Exception):
+    code = "domain_error"
+    status_code = 400
+    default_message = "The request could not be completed."
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        code: str | None = None,
+        status_code: int | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        self.message = message or self.default_message
+        if code is not None:
+            self.code = code
+        if status_code is not None:
+            self.status_code = status_code
+        self.details = details or {}
+        super().__init__(self.message)
+
+
+class ValidationFailed(DomainError):
+    code = "validation_error"
+    status_code = 400
+    default_message = "The submitted data is not valid."
+
+
+class InvalidTransition(DomainError):
+    code = "invalid_transition"
+    status_code = 409
+    default_message = "That status change is not allowed."
+
+
+class OrderValueExceeded(DomainError):
+    code = "order_value_exceeded"
+    status_code = 422
+    default_message = "The task's total value exceeds the platform limit."
+
+
+class BusinessRuleViolation(DomainError):
+    code = "business_rule_violation"
+    status_code = 422
+    default_message = "A business rule prevents this action."
+
+
+class RoleNotAllowed(DomainError):
+    code = "forbidden_role"
+    status_code = 403
+    default_message = "Your account is not allowed to perform this action."
+
+
+class ResourceConflict(DomainError):
+    code = "conflict"
+    status_code = 409
+    default_message = "The resource changed while this request was being processed."
+
+
+class NotFound(DomainError):
+    code = "not_found"
+    status_code = 404
+    default_message = "The requested resource does not exist."
+
+
+class AuthenticationRequired(DomainError):
+    code = "authentication_required"
+    status_code = 401
+    default_message = "Authentication is required."
+
+
+class InvalidCredentials(DomainError):
+    code = "invalid_credentials"
+    status_code = 401
+    default_message = "The phone number or password is incorrect."
+
+
+class OTPError(DomainError):
+    code = "otp_invalid"
+    status_code = 400
+    default_message = "The verification code is not valid."

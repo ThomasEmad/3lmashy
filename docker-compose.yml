@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: threelmashy
+      POSTGRES_USER: threelmashy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U threelmashy -d threelmashy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://threelmashy:${POSTGRES_PASSWORD:-local-dev-password}@db:5432/threelmashy
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-secret-change-me}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,0.0.0.0
+      COMMISSION_RATE_BPS: ${COMMISSION_RATE_BPS:-0}
+      SERVICE_FEE_PIASTERS: ${SERVICE_FEE_PIASTERS:-0}
+      OTP_PROVIDER: apps.accounts.otp.DevOTPProvider
+      SEED_STAGE1: "true"
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:

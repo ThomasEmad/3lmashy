@@ -1,0 +1,214 @@
+"""Task, offers, state history and evidence."""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+from django.utils import timezone
+
+from apps.catalog.models import Category
+from core.statuses import EvidenceKind, OfferStatus, TaskStatus
+
+#: PRD 6.2. Mirrors settings.MAX_ORDER_VALUE_PIASTERS; the database enforces it
+#: independently of the application so an application bug cannot store an
+#: over-limit order. A test asserts the two values agree.
+MAX_ORDER_VALUE_PIASTERS = 100_000
+
+
+class Task(models.Model):
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="tasks"
+    )
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="tasks")
+
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    category_data = models.JSONField(default=dict, blank=True)
+
+    status = models.CharField(
+        max_length=24, choices=TaskStatus.choices, default=TaskStatus.CREATED
+    )
+
+    pickup_address = models.CharField(max_length=300)
+    pickup_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    pickup_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    destination_address = models.CharField(max_length=300, blank=True)
+    destination_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    destination_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+
+    scheduled_at = models.DateTimeField(null=True, blank=True)
+
+    budget_piasters = models.BigIntegerField()
+    approved_purchase_amount_piasters = models.BigIntegerField(default=0)
+    commission_rate_bps = models.PositiveIntegerField(default=0)
+    commission_piasters = models.BigIntegerField(default=0)
+    service_fee_piasters = models.BigIntegerField(default=0)
+    order_value_piasters = models.BigIntegerField()
+    currency = models.CharField(max_length=3, default="EGP")
+
+    fraud_review_origin = models.CharField(max_length=24, blank=True)
+    accepted_offer = models.ForeignKey(
+        "marketplace.TaskOffer",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "marketplace_task"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(budget_piasters__gte=1, budget_piasters__lte=MAX_ORDER_VALUE_PIASTERS),
+                name="task_budget_within_limit",
+            ),
+            models.CheckConstraint(
+                condition=Q(approved_purchase_amount_piasters__gte=0),
+                name="task_approved_purchase_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(commission_piasters__gte=0), name="task_commission_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(service_fee_piasters__gte=0), name="task_service_fee_non_negative"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    order_value_piasters=(
+                        F("budget_piasters")
+                        + F("approved_purchase_amount_piasters")
+                        + F("commission_piasters")
+                        + F("service_fee_piasters")
+                    )
+                ),
+                name="task_order_value_matches_components",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    order_value_piasters__gte=1,
+                    order_value_piasters__lte=MAX_ORDER_VALUE_PIASTERS,
+                ),
+                name="task_order_value_within_limit",
+            ),
+            models.CheckConstraint(
+                condition=Q(pickup_lat__isnull=True)
+                | Q(pickup_lat__gte=-90, pickup_lat__lte=90),
+                name="task_pickup_lat_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(pickup_lng__isnull=True)
+                | Q(pickup_lng__gte=-180, pickup_lng__lte=180),
+                name="task_pickup_lng_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(destination_lat__isnull=True)
+                | Q(destination_lat__gte=-90, destination_lat__lte=90),
+                name="task_destination_lat_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(destination_lng__isnull=True)
+                | Q(destination_lng__gte=-180, destination_lng__lte=180),
+                name="task_destination_lng_range",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=TaskStatus.FRAUD_REVIEW) | ~Q(fraud_review_origin=""),
+                name="task_fraud_review_records_origin",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["customer", "status"], name="task_customer_status_idx"),
+            models.Index(fields=["status", "created_at"], name="task_status_created_idx"),
+            models.Index(fields=["category", "status"], name="task_category_status_idx"),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"Task {self.pk} [{self.status}]"
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in {TaskStatus.COMPLETED, TaskStatus.CANCELLED, TaskStatus.EXPIRED}
+
+
+class TaskOffer(models.Model):
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="offers")
+    executor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="offers"
+    )
+    amount_piasters = models.BigIntegerField()
+    eta_minutes = models.PositiveIntegerField(null=True, blank=True)
+    message = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=16, choices=OfferStatus.choices, default=OfferStatus.PENDING
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "marketplace_task_offer"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["task", "executor"], name="task_offer_unique_executor"),
+            models.CheckConstraint(
+                condition=Q(amount_piasters__gte=1), name="task_offer_amount_positive"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["task", "status"], name="offer_task_status_idx"),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"Offer {self.pk} on task {self.task_id}"
+
+
+class TaskStateHistory(models.Model):
+    """One row per status change. Written only by the state machine."""
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="state_history")
+    from_status = models.CharField(max_length=24, blank=True)
+    to_status = models.CharField(max_length=24, choices=TaskStatus.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="task_state_changes",
+    )
+    actor_role = models.CharField(max_length=16, blank=True)
+    reason = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "marketplace_task_state_history"
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["task", "created_at"], name="history_task_created_idx"),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"{self.from_status or 'NEW'} -> {self.to_status}"
+
+
+class TaskEvidence(models.Model):
+    """Evidence attached to a task (receipts, photos, approvals).
+
+    Stage 1 stores a reference rather than uploading files; the storage backend
+    arrives with the evidence milestone.
+    """
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="evidence")
+    kind = models.CharField(max_length=32, choices=EvidenceKind.choices)
+    file_reference = models.CharField(max_length=500)
+    note = models.TextField(blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="uploaded_evidence",
+    )
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "marketplace_task_evidence"
+        ordering = ["-created_at", "-id"]

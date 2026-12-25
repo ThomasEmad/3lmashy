@@ -1,0 +1,44 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: threelmashy
+          POSTGRES_USER: threelmashy
+          POSTGRES_PASSWORD: threelmashy
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U threelmashy"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://threelmashy:threelmashy@localhost:5432/threelmashy
+      DB_TEST_NAME: test_threelmashy
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-for-production
+      DJANGO_DEBUG: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Check migrations are complete
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+      - name: Run migrations from an empty database
+        working-directory: backend
+        run: python manage.py migrate --noinput
+      - name: Seed stage 1
+        working-directory: backend
+        run: python manage.py seed_stage1 --staff-password "CiOnly!2026"
+      - name: Tests
+        working-directory: backend
+        run: pytest -q

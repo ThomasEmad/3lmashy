@@ -1,0 +1,200 @@
+"""Account, session and OTP services.
+
+Business rules live here, not in views or serializers.
+"""
+
+from __future__ import annotations
+
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import AuthSession, OTPCode, User
+from apps.accounts.otp import get_otp_provider
+from apps.accounts.phones import PhoneError, normalize_phone
+from core.exceptions import (
+    BusinessRuleViolation,
+    InvalidCredentials,
+    NotFound,
+    OTPError,
+    ValidationFailed,
+)
+from core.statuses import OTPPurpose, UserRole, VerificationStatus
+
+PUBLIC_REGISTRATION_ROLES = (UserRole.CUSTOMER, UserRole.EXECUTOR)
+VERIFYING_PURPOSES = (OTPPurpose.REGISTRATION, OTPPurpose.LOGIN)
+
+
+def _generate_code() -> str:
+    digits = settings.OTP_CODE_LENGTH
+    upper = 10**digits
+    return str(secrets.randbelow(upper)).zfill(digits)
+
+
+def normalize_or_fail(phone: str) -> str:
+    try:
+        return normalize_phone(phone)
+    except PhoneError as exc:
+        raise ValidationFailed(str(exc), details={"field": "phone"}) from exc
+
+
+@transaction.atomic
+def register_user(
+    *,
+    phone: str,
+    password: str,
+    name: str,
+    role: str = UserRole.CUSTOMER,
+    request_ip: str | None = None,
+) -> User:
+    """Create an account and send a registration OTP."""
+    if role not in PUBLIC_REGISTRATION_ROLES:
+        raise ValidationFailed(
+            "Public registration is limited to customer and executor accounts.",
+            details={"field": "role"},
+        )
+
+    normalized = normalize_or_fail(phone)
+    if User.objects.filter(phone=normalized).exists():
+        raise BusinessRuleViolation(
+            "An account already exists for this phone number.",
+            code="phone_already_registered",
+            details={"field": "phone"},
+        )
+
+    cleaned_name = (name or "").strip()
+    if len(cleaned_name) < 2:
+        raise ValidationFailed("Enter your name.", details={"field": "name"})
+
+    try:
+        validate_password(password)
+    except Exception as exc:  # django.core.exceptions.ValidationError
+        raise ValidationFailed(
+            " ".join(exc.messages) if hasattr(exc, "messages") else str(exc),
+            details={"field": "password"},
+        ) from exc
+
+    user = User.objects.create_user(
+        phone=normalized, password=password, name=cleaned_name, role=role
+    )
+    start_otp(phone=normalized, purpose=OTPPurpose.REGISTRATION, request_ip=request_ip)
+    return user
+
+
+def authenticate_user(*, phone: str, password: str) -> User:
+    normalized = normalize_or_fail(phone)
+    user = User.objects.filter(phone=normalized).first()
+    if user is None or not user.check_password(password):
+        raise InvalidCredentials()
+    if not user.is_active:
+        raise InvalidCredentials("This account is not active.")
+    return user
+
+
+def start_otp(*, phone: str, purpose: str, request_ip: str | None = None) -> OTPCode:
+    """Create an OTP and hand it to the configured provider."""
+    if purpose not in OTPPurpose.values:
+        raise ValidationFailed("Unknown verification purpose.", details={"field": "purpose"})
+
+    normalized = normalize_or_fail(phone)
+    now = timezone.now()
+
+    cooldown = settings.OTP_RESEND_COOLDOWN_SECONDS
+    recent = (
+        OTPCode.objects.filter(phone=normalized, purpose=purpose, consumed_at__isnull=True)
+        .order_by("-created_at")
+        .first()
+    )
+    if recent and (now - recent.created_at).total_seconds() < cooldown:
+        raise BusinessRuleViolation(
+            "A verification code was sent moments ago. Wait before requesting another.",
+            code="otp_resend_too_soon",
+            details={"retry_after_seconds": int(cooldown - (now - recent.created_at).total_seconds())},
+        )
+
+    code = _generate_code()
+    otp = OTPCode.objects.create(
+        phone=normalized,
+        code_hash=make_password(code),
+        purpose=purpose,
+        expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS),
+        max_attempts=settings.OTP_MAX_ATTEMPTS,
+        request_ip=request_ip,
+    )
+    get_otp_provider().send(phone=normalized, code=code, purpose=purpose)
+    return otp
+
+
+@transaction.atomic
+def verify_otp(*, phone: str, purpose: str, code: str) -> OTPCode:
+    """Consume a valid OTP or raise. Failed attempts are counted."""
+    normalized = normalize_or_fail(phone)
+    otp = (
+        OTPCode.objects.select_for_update()
+        .filter(phone=normalized, purpose=purpose)
+        .order_by("-created_at")
+        .first()
+    )
+    if otp is None:
+        raise OTPError("No verification code was requested for this number.")
+    if otp.is_consumed:
+        raise OTPError("This verification code has already been used.")
+    if otp.is_expired:
+        raise OTPError("This verification code has expired. Request a new one.")
+    if otp.attempts >= otp.max_attempts:
+        raise OTPError("Too many incorrect attempts. Request a new code.")
+
+    if not check_password(code, otp.code_hash):
+        otp.attempts += 1
+        otp.save(update_fields=["attempts"])
+        remaining = max(otp.max_attempts - otp.attempts, 0)
+        raise OTPError(
+            "The verification code is incorrect.",
+            details={"attempts_remaining": remaining},
+        )
+
+    otp.consumed_at = timezone.now()
+    otp.save(update_fields=["consumed_at"])
+
+    if purpose in VERIFYING_PURPOSES:
+        user = User.objects.filter(phone=normalized).first()
+        if user is None:
+            raise NotFound("No account exists for this phone number.")
+        user.phone_verified_at = otp.consumed_at
+        if user.verification_status == VerificationStatus.UNVERIFIED:
+            user.verification_status = VerificationStatus.VERIFIED
+        user.save(update_fields=["phone_verified_at", "verification_status", "updated_at"])
+
+    return otp
+
+
+def create_auth_session(
+    *, user: User, session_key: str, ip_address: str | None, user_agent: str = ""
+) -> AuthSession:
+    return AuthSession.objects.create(
+        user=user,
+        session_key=session_key,
+        ip_address=ip_address,
+        user_agent=(user_agent or "")[:300],
+    )
+
+
+def revoke_auth_session(*, session_key: str) -> int:
+    if not session_key:
+        return 0
+    return AuthSession.objects.filter(session_key=session_key, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+
+
+def touch_auth_session(*, session_key: str) -> None:
+    if not session_key:
+        return
+    AuthSession.objects.filter(session_key=session_key, revoked_at__isnull=True).update(
+        last_seen_at=timezone.now()
+    )
