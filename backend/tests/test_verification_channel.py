@@ -73,6 +73,7 @@ def test_email_code_verifies_an_account(api_client, settings, mailoutbox):
     from django.core.mail import EmailMessage
 
     settings.DEBUG = False
+    settings.EMAIL_OTP_PROVIDER = "apps.accounts.otp.SmtpEmailProvider"
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     settings.EMAIL_HOST_PASSWORD = "app-password-for-tests"
     settings.DEFAULT_FROM_EMAIL = "3lmashy@example.com"
@@ -112,6 +113,7 @@ def test_email_code_verifies_an_account(api_client, settings, mailoutbox):
 @pytest.mark.django_db
 def test_a_second_account_cannot_take_the_same_email(api_client, settings, mailoutbox):
     settings.DEBUG = True
+    settings.EMAIL_OTP_PROVIDER = "apps.accounts.otp.SmtpEmailProvider"
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     settings.EMAIL_HOST_PASSWORD = "app-password-for-tests"
     first = api_client.post(
@@ -144,3 +146,43 @@ def test_smtp_provider_turns_a_blocked_host_into_the_honest_answer(settings, mon
     with pytest.raises(VerificationChannelUnavailable) as caught:
         SmtpEmailProvider().send(email="someone@example.com", code="654321", purpose="REGISTRATION")
     assert caught.value.details["reason"] == "OSError"
+
+
+@pytest.mark.django_db
+def test_the_relay_provider_posts_the_code_to_our_own_route(settings, monkeypatch):
+    from apps.accounts.otp import VercelRelayEmailProvider
+
+    settings.MAIL_RELAY_SECRET = "relay-secret"
+    settings.FRONTEND_URL = "https://3lmashy.vercel.app"
+    captured = {}
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(request, timeout=0):
+        captured["url"] = request.full_url
+        captured["auth"] = request.headers.get("Authorization")
+        captured["body"] = request.data.decode()
+        return FakeResponse()
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    VercelRelayEmailProvider().send(email="someone@example.com", code="112233", purpose="REGISTRATION")
+
+    assert captured["url"] == "https://3lmashy.vercel.app/api/mail/send"
+    assert captured["auth"] == "Bearer relay-secret"
+    assert "112233" in captured["body"]
+
+
+@pytest.mark.django_db
+def test_the_relay_provider_refuses_without_a_secret(settings):
+    from apps.accounts.otp import VercelRelayEmailProvider
+
+    settings.MAIL_RELAY_SECRET = ""
+    with pytest.raises(VerificationChannelUnavailable):
+        VercelRelayEmailProvider().send(email="someone@example.com", code="1", purpose="REGISTRATION")

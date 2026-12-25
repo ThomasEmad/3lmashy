@@ -159,6 +159,69 @@ class SmtpEmailProvider(BaseEmailProvider):
         )
 
 
+class VercelRelayEmailProvider(BaseEmailProvider):
+    """Sends mail through this project's own Vercel route, over HTTPS.
+
+    The API host cannot open an outbound SMTP connection; the frontend host can.
+    So the code is posted to ``/api/mail/send`` with a shared secret, and the
+    SMTP credentials live only in that deployment's environment.
+    """
+
+    name = "vercel-relay"
+
+    def send(self, *, email: str, code: str, purpose: str) -> None:
+        import json
+        import urllib.error
+        import urllib.request
+
+        from django.conf import settings as django_settings
+
+        from core.exceptions import VerificationChannelUnavailable
+
+        secret = getattr(django_settings, "MAIL_RELAY_SECRET", "")
+        base = (getattr(django_settings, "FRONTEND_URL", "") or "").rstrip("/")
+        if not secret or not base:
+            raise VerificationChannelUnavailable(
+                "The email channel is not configured for this deployment.",
+                details={"channel": "email", "provider": self.name},
+            )
+
+        subject = "كود التحقق بتاع عالماشي"
+        body = (
+            f"كود التحقق بتاعك في عالماشي: {code}\n\n"
+            "الكود صالح لخمس دقايق وبيشتغل مرة واحدة.\n"
+            "لو مطلبتش الكود ده، متعملهوش حاجة."
+        )
+        payload = json.dumps({"to": email, "subject": subject, "text": body}).encode()
+        request = urllib.request.Request(
+            f"{base}/api/mail/send",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {secret}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 - own host
+                if response.status >= 300:
+                    raise VerificationChannelUnavailable(
+                        "The email channel could not deliver the code.",
+                        details={"channel": "email", "provider": self.name},
+                    )
+        except VerificationChannelUnavailable:
+            raise
+        except Exception as exc:  # noqa: BLE001 - any failure is a delivery failure
+            logger.error(
+                "email relay failed",
+                extra={"event": "otp.email_failed", "reason": type(exc).__name__},
+            )
+            raise VerificationChannelUnavailable(
+                "The email channel could not deliver the code.",
+                details={"channel": "email", "provider": self.name, "reason": type(exc).__name__},
+            ) from exc
+
+
 def get_email_provider() -> BaseEmailProvider:
     """The configured email provider, built from settings."""
     provider_class = import_string(settings.EMAIL_OTP_PROVIDER)
@@ -171,6 +234,11 @@ def email_delivery_channel() -> str:
         provider = get_email_provider()
     except Exception:  # pragma: no cover - misconfiguration surfaces elsewhere
         return "unavailable"
+    if provider.name == "vercel-relay":
+        configured = bool(getattr(settings, "MAIL_RELAY_SECRET", "")) and bool(
+            getattr(settings, "FRONTEND_URL", "")
+        )
+        return provider.name if configured else "unavailable"
     if not getattr(settings, "EMAIL_HOST_PASSWORD", ""):
         return "unavailable"
     return provider.name
