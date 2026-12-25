@@ -34,6 +34,12 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
         الإشعارات
       </Link>
       <Link
+        href="/settings/phone"
+        className="hidden rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40 sm:block"
+      >
+        رقمي
+      </Link>
+      <Link
         href="/settings/security"
         className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
       >

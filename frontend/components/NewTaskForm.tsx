@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
@@ -32,6 +34,8 @@ export function NewTaskForm() {
   const [scheduledMeridiem, setScheduledMeridiem] = useState("AM");
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [error, setError] = useState<string | null>(null);
+  // A Google account can browse without a number; posting is where we ask.
+  const [needsPhone, setNeedsPhone] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -122,10 +126,38 @@ export function NewTaskForm() {
       router.push(`/tasks/${created.id}`);
       router.refresh();
     } catch (caught) {
+      if (caught instanceof RequestFailed && caught.code === "phone_required") {
+        setNeedsPhone(true);
+        setError(null);
+        setBusy(false);
+        return;
+      }
       setError(caught instanceof RequestFailed ? caught.message : "تعذّر إنشاء الطلب. جرّب تاني.");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (needsPhone) {
+    return (
+      <Card>
+        <h2 className="font-display text-lg font-bold">محتاجين رقم موبايل الأول</h2>
+        <p className="mt-2 text-sm leading-6 text-ink-soft">
+          تقدر تتفرج على الخريطة والمشاوير من غير رقم. بس عشان تنشر مشوار، لازم يكون على حسابك رقم
+          نوصل بيه الطرف التاني.
+        </p>
+        <Link href="/settings/phone" className="mt-4 inline-block">
+          <Button type="button">ضيف رقمي</Button>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setNeedsPhone(false)}
+          className="mt-3 block text-xs text-muted hover:text-ink"
+        >
+          رجوع للتفاصيل
+        </button>
+      </Card>
+    );
   }
 
   return (
