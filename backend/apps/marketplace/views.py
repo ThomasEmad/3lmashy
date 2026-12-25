@@ -8,24 +8,33 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.marketplace.models import Task
+from apps.marketplace.models import Task, TaskOffer
+from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
 from apps.marketplace.serializers import (
     AcceptSerializer,
+    OfferCreateSerializer,
+    RankedOfferSerializer,
     TaskCreateSerializer,
     TaskDetailSerializer,
     TaskListSerializer,
     TransitionSerializer,
 )
 from apps.marketplace.services import (
+    EXECUTOR_VISIBLE_STATUSES,
     accept_task,
     can_view_task,
     create_task,
+    executor_histories,
     publish_task,
+    ranked_offers_for,
+    select_offer,
+    submit_offer,
     visible_tasks_for,
+    withdraw_offer,
 )
 from apps.marketplace.state_service import apply_transition
 from core.exceptions import NotFound, RoleNotAllowed
-from core.statuses import TaskStatus
+from core.statuses import TaskStatus, UserRole
 
 
 PUBLIC_STATUSES = [
@@ -152,3 +161,100 @@ class TaskTransitionView(APIView):
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
         return Response(TaskDetailSerializer(task).data)
+
+
+class TaskOfferListCreateView(APIView):
+    """Offers on one task.
+
+    An executor sends an offer here. The task's customer (and staff) read the
+    ranked list; an executor reading it sees only their own offer, because a
+    competing price is not theirs to see.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        task = _offer_task_or_raise(request.user, pk)
+        if request.user.role == UserRole.EXECUTOR and task.customer_id != request.user.id:
+            own = TaskOffer.objects.filter(task=task, executor=request.user).first()
+            payload = {
+                "task": task.pk,
+                "task_status": task.status,
+                "can_offer": task.status in EXECUTOR_VISIBLE_STATUSES,
+                "offers": (
+                    [RankedOfferSerializer.from_ranked(_single_ranked(own, task), 1)] if own else []
+                ),
+                "weights": ranking_weights(),
+                "ranking_factors": list(RANKING_FACTORS),
+            }
+            return Response(payload)
+
+        ranked = ranked_offers_for(task)
+        return Response(
+            {
+                "task": task.pk,
+                "task_status": task.status,
+                "can_offer": False,
+                "offers": [
+                    RankedOfferSerializer.from_ranked(item, position)
+                    for position, item in enumerate(ranked, start=1)
+                ],
+                "weights": ranking_weights(),
+                "ranking_factors": list(RANKING_FACTORS),
+                "offer_window_closes_at": offer_window_closes_at(task),
+            }
+        )
+
+    def post(self, request, pk: int):
+        serializer = OfferCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        offer = submit_offer(
+            task_id=pk,
+            executor=request.user,
+            amount_egp=data["amount_egp"],
+            eta_minutes=data.get("eta_minutes"),
+            message=data.get("message", ""),
+        )
+        task = Task.objects.get(pk=pk)
+        return Response(
+            RankedOfferSerializer.from_ranked(_single_ranked(offer, task), 1),
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class OfferWithdrawView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        offer = withdraw_offer(offer_id=pk, executor=request.user)
+        return Response({"id": offer.pk, "status": offer.status})
+
+
+class OfferSelectView(APIView):
+    """The customer chooses one offer; the task is assigned in the same call."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        offer = TaskOffer.objects.filter(pk=pk).only("task_id").first()
+        if offer is None:
+            raise NotFound("Offer not found.")
+        task = select_offer(offer_id=pk, customer=request.user)
+        task = Task.objects.select_related("category", "customer").get(pk=task.pk)
+        return Response(TaskDetailSerializer(task).data, status=status.HTTP_200_OK)
+
+
+def _offer_task_or_raise(user, pk: int):
+    task = Task.objects.filter(pk=pk).select_related("category", "customer").first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if not can_view_task(user, task):
+        raise RoleNotAllowed("You do not have access to this task.")
+    return task
+
+
+def _single_ranked(offer, task):
+    histories = executor_histories({offer.executor_id})
+    ranked = rank_offers([offer], task=task, histories=histories)
+    return ranked[0]

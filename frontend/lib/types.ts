@@ -56,6 +56,23 @@ export type Offer = {
   created_at: string;
 };
 
+export type RankedOffer = {
+  id: number;
+  executor: number;
+  executor_name: string;
+  amount_piasters: number;
+  amount_egp: string;
+  eta_minutes: number | null;
+  message: string;
+  status: string;
+  created_at: string;
+  expires_at: string | null;
+  score: number;
+  factors: Record<string, number>;
+  executor_history: { completed: number; cancelled: number; is_new: boolean };
+  rank: number;
+};
+
 export type Task = {
   id: number;
   title: string;

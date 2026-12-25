@@ -152,6 +152,9 @@ class TaskOffer(models.Model):
     status = models.CharField(
         max_length=16, choices=OfferStatus.choices, default=OfferStatus.PENDING
     )
+    #: When this offer stops counting. Set from ``OFFER_TTL_MINUTES`` at submit
+    #: time; a PENDING offer past it is marked EXPIRED and drops out of ranking.
+    expires_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -166,6 +169,7 @@ class TaskOffer(models.Model):
         ]
         indexes = [
             models.Index(fields=["task", "status"], name="offer_task_status_idx"),
+            models.Index(fields=["executor", "status"], name="offer_executor_status_idx"),
         ]
 
     def __str__(self) -> str:  # pragma: no cover - representation only

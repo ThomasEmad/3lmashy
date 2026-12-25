@@ -1,0 +1,289 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Alert, Button, Card, EmptyState, Input, Textarea } from "@/components/ui";
+import { RequestFailed, api } from "@/lib/client";
+import { money } from "@/lib/format";
+import type { RankedOffer, Role, Task } from "@/lib/types";
+
+const FACTOR_LABELS: Record<string, string> = {
+  price: "السعر",
+  speed: "السرعة",
+  reliability: "الالتزام",
+  trust: "الثقة",
+  verification: "التوثيق",
+};
+
+const FACTOR_ORDER = ["price", "speed", "reliability", "trust", "verification"];
+
+type Payload = {
+  task: number;
+  task_status: string;
+  can_offer: boolean;
+  offers: RankedOffer[];
+  weights?: Record<string, number>;
+  offer_window_closes_at?: string | null;
+};
+
+function etaLabel(minutes: number | null): string {
+  if (!minutes) return "مش محدد";
+  if (minutes < 60) return `يوصل في ${minutes} دقيقة`;
+  const hours = Math.round((minutes / 60) * 10) / 10;
+  return `يوصل في ${hours} ساعة`;
+}
+
+function factorPercent(value: number): number {
+  return Math.round(Math.max(0, Math.min(1, value)) * 100);
+}
+
+export function OffersPanel({ task, role, userId }: { task: Task; role: Role; userId: number }) {
+  const router = useRouter();
+  const [payload, setPayload] = useState<Payload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [amount, setAmount] = useState<string>((task.budget_piasters / 100).toFixed(0));
+  const [eta, setEta] = useState<string>("30");
+  const [message, setMessage] = useState<string>("");
+
+  const isOwner = task.customer === userId;
+  const isExecutor = role === "EXECUTOR";
+  const canOffer = isExecutor && !isOwner && ["PUBLISHED", "RECEIVING_OFFERS"].includes(task.status);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get(`/api/v1/tasks/${task.id}/offers/`)
+      .then((data) => {
+        if (alive) setPayload(data as Payload);
+      })
+      .catch((caught) => {
+        if (alive && caught instanceof RequestFailed) setError(caught.message);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [task.id]);
+
+  async function sendOffer(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      await api.post(`/api/v1/tasks/${task.id}/offers/`, {
+        amount_egp: amount,
+        eta_minutes: eta ? Number(eta) : null,
+        message,
+      });
+      const fresh = (await api.get(`/api/v1/tasks/${task.id}/offers/`)) as Payload;
+      setPayload(fresh);
+      router.refresh();
+    } catch (caught) {
+      if (caught instanceof RequestFailed) setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function withdraw(offerId: number) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.post(`/api/v1/offers/${offerId}/withdraw/`);
+      const fresh = (await api.get(`/api/v1/tasks/${task.id}/offers/`)) as Payload;
+      setPayload(fresh);
+    } catch (caught) {
+      if (caught instanceof RequestFailed) setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function choose(offerId: number) {
+    setError(null);
+    setBusy(true);
+    try {
+      await api.post(`/api/v1/offers/${offerId}/select/`);
+      router.refresh();
+    } catch (caught) {
+      if (caught instanceof RequestFailed) setError(caught.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const offers = payload?.offers ?? [];
+  const mine = isExecutor ? offers.find((offer) => offer.executor === userId) : undefined;
+
+  if (!isOwner && !isExecutor) return null;
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-base font-bold">العروض</h2>
+          <p className="mt-1 text-xs text-muted">
+            {isOwner
+              ? "المنفذين بيقولوا سعرهم ووقتهم، وانت تختار. الترتيب مش بالسعر لوحده."
+              : "قول سعرك وممكن توصل امتى، وصاحب المشوار هو اللي يختار."}
+          </p>
+        </div>
+        {isOwner && offers.length > 0 ? (
+          <span className="num rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+            {offers.length} عرض
+          </span>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div className="mt-4">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      ) : null}
+
+      {canOffer ? (
+        <form onSubmit={sendOffer} className="mt-4 space-y-3 rounded-xl bg-sand p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-ink-soft">سعرك (ج.م)</span>
+              <Input
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                inputMode="decimal"
+                required
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-ink-soft">توصل في قد ايه؟</span>
+              <select
+                value={eta}
+                onChange={(event) => setEta(event.target.value)}
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+              >
+                <option value="15">ربع ساعة</option>
+                <option value="30">نص ساعة</option>
+                <option value="45">تلات تربع</option>
+                <option value="60">ساعة</option>
+                <option value="90">ساعة ونص</option>
+                <option value="120">ساعتين</option>
+                <option value="">مش متأكد</option>
+              </select>
+            </label>
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-ink-soft">كلمة لصاحب المشوار (اختياري)</span>
+            <Textarea
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              rows={2}
+              maxLength={1000}
+              placeholder="مثال: أنا في نفس الشارع وهخلصه على طول."
+            />
+          </label>
+          <p className="text-[11px] text-muted">
+            متكتبش رقم تليفون ولا لينك تواصل. التواصل كله جوه عالماشي.
+          </p>
+          <Button type="submit" disabled={busy}>
+            {busy ? "بنبعت..." : mine ? "حدّث عرضي" : "ابعت العرض"}
+          </Button>
+        </form>
+      ) : null}
+
+      {isExecutor && mine ? (
+        <div className="mt-4 rounded-xl border border-line p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-bold">عرضك الحالي</span>
+            <span className="num text-lg font-bold text-brand-700">{money(mine.amount_piasters)}</span>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            {etaLabel(mine.eta_minutes)} · {mine.status === "PENDING" ? "مستني اختيار صاحب المشوار" : mine.status}
+          </p>
+          {mine.status === "PENDING" ? (
+            <button
+              type="button"
+              onClick={() => withdraw(mine.id)}
+              disabled={busy}
+              className="mt-3 text-xs font-bold text-red-600 hover:underline"
+            >
+              اسحب عرضي
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {isOwner ? (
+        offers.length === 0 ? (
+          <div className="mt-4">
+            <EmptyState
+              title="لسه محدش قدّم عرض"
+              body="أول ما منفّذ يبعت عرضه هتلاقيه هنا مرتب، وتختار اللي يناسبك."
+            />
+          </div>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {offers.map((offer) => (
+              <li key={offer.id} className="rounded-xl border border-line p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="num flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white">
+                      {offer.rank}
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold">{offer.executor_name}</p>
+                      <p className="text-[11px] text-muted">
+                        {etaLabel(offer.eta_minutes)}
+                        {offer.executor_history.is_new ? " · منفّذ جديد" : ""}
+                        {offer.executor_history.completed
+                          ? ` · خلّص ${offer.executor_history.completed} مشوار`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-end">
+                    <p className="num text-lg font-bold text-brand-700">{money(offer.amount_piasters)}</p>
+                    <p className="text-[11px] text-muted">
+                      {offer.amount_piasters <= task.budget_piasters ? "في حدود ميزانيتك" : "أعلى من ميزانيتك"}
+                    </p>
+                  </div>
+                </div>
+
+                {offer.message ? (
+                  <p className="mt-3 rounded-lg bg-sand p-3 text-xs leading-relaxed text-ink-soft">
+                    {offer.message}
+                  </p>
+                ) : null}
+
+                <div className="mt-3 grid grid-cols-5 gap-2">
+                  {FACTOR_ORDER.map((factor) => (
+                    <div key={factor} className="text-center">
+                      <div className="mx-auto h-1.5 w-full overflow-hidden rounded-full bg-line">
+                        <div
+                          className="h-full rounded-full bg-brand-500"
+                          style={{ width: `${factorPercent(offer.factors[factor] ?? 0)}%` }}
+                        />
+                      </div>
+                      <p className="mt-1 text-[10px] text-muted">{FACTOR_LABELS[factor]}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p className="text-[11px] text-muted">
+                    ترتيب العرض جاي من السعر والسرعة والالتزام والثقة والتوثيق، مش من السعر لوحده.
+                  </p>
+                  <Button
+                    type="button"
+                    onClick={() => choose(offer.id)}
+                    disabled={busy || task.status !== "RECEIVING_OFFERS"}
+                  >
+                    اختار العرض ده
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : null}
+    </Card>
+  );
+}

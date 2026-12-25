@@ -104,6 +104,13 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
             raise RoleNotAllowed("This task belongs to another customer.")
         if to_status == TaskStatus.PUBLISHED and from_status == TaskStatus.CREATED:
             return
+        # PRD 7.3: the customer chooses the offer. Choosing one is the step that
+        # turns a reverse auction into an assignment, so the customer drives
+        # RECEIVING_OFFERS -> OFFER_SELECTED -> ACCEPTED in one action.
+        if to_status == TaskStatus.OFFER_SELECTED and from_status == TaskStatus.RECEIVING_OFFERS:
+            return
+        if to_status == TaskStatus.ACCEPTED and from_status == TaskStatus.OFFER_SELECTED:
+            return
         if to_status == TaskStatus.CANCELLED and from_status in CUSTOMER_CANCELLABLE:
             return
         if from_status == TaskStatus.DELIVERED and to_status in {

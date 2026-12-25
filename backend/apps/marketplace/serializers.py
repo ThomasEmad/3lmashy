@@ -170,3 +170,54 @@ class TransitionSerializer(serializers.Serializer):
 
 class AcceptSerializer(serializers.Serializer):
     message = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
+
+
+class OfferCreateSerializer(serializers.Serializer):
+    """What an executor sends to offer on a task."""
+
+    amount_egp = serializers.DecimalField(max_digits=9, decimal_places=2)
+    eta_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=10080)
+    message = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
+
+
+class RankedOfferSerializer(serializers.Serializer):
+    """One offer as the customer sees it: the facts plus why it ranks there."""
+
+    id = serializers.IntegerField()
+    executor = serializers.IntegerField()
+    executor_name = serializers.CharField()
+    amount_piasters = serializers.IntegerField()
+    amount_egp = serializers.CharField()
+    eta_minutes = serializers.IntegerField(allow_null=True)
+    message = serializers.CharField()
+    status = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    expires_at = serializers.DateTimeField(allow_null=True)
+    score = serializers.FloatField()
+    factors = serializers.DictField(child=serializers.FloatField())
+    executor_history = serializers.DictField()
+    rank = serializers.IntegerField()
+
+    @staticmethod
+    def from_ranked(ranked, position: int) -> dict:
+        offer = ranked.offer
+        return {
+            "id": offer.pk,
+            "executor": offer.executor_id,
+            "executor_name": offer.executor.name if offer.executor_id else "",
+            "amount_piasters": offer.amount_piasters,
+            "amount_egp": format_egp(offer.amount_piasters),
+            "eta_minutes": offer.eta_minutes,
+            "message": offer.message,
+            "status": offer.status,
+            "created_at": offer.created_at,
+            "expires_at": offer.expires_at,
+            "score": round(ranked.score, 4),
+            "factors": ranked.factors,
+            "executor_history": {
+                "completed": ranked.history.completed,
+                "cancelled": ranked.history.cancelled,
+                "is_new": ranked.history.is_new,
+            },
+            "rank": position,
+        }

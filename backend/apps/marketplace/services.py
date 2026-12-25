@@ -3,22 +3,34 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.catalog.models import Category
 from apps.catalog.validators import validate_category_data
 from apps.marketplace.contact_guard import assert_no_contact_details
 from apps.marketplace.models import Task, TaskOffer, TaskStateHistory
+from apps.marketplace.offers import (
+    ExecutorHistory,
+    RankedOffer,
+    assert_eta_allowed,
+    assert_offer_amount_allowed,
+    assert_offer_window_open,
+    rank_offers,
+)
 from apps.marketplace.state_service import apply_transition, apply_transition_locked
 from core.exceptions import (
     BusinessRuleViolation,
     InvalidTransition,
     NotFound,
     OrderValueExceeded,
+    RoleNotAllowed,
     ValidationFailed,
 )
 from core.money import (
@@ -284,3 +296,221 @@ def task_snapshot(task: Task) -> dict:
         "intervention_origin": task.intervention_origin or None,
         "updated_at": task.updated_at.isoformat() if task.updated_at else None,
     }
+
+
+# ---------------------------------------------------------------------------
+# Offers (PRD section 7)
+# ---------------------------------------------------------------------------
+
+
+def _offer_expiry(now=None):
+    minutes = int(getattr(settings, "OFFER_TTL_MINUTES", 0) or 0)
+    if not minutes:
+        return None
+    return (now or timezone.now()) + timedelta(minutes=minutes)
+
+
+def expire_stale_offers(task: Task, now=None) -> int:
+    """Mark this task's timed-out offers EXPIRED. Returns how many changed."""
+    now = now or timezone.now()
+    return TaskOffer.objects.filter(
+        task=task, status=OfferStatus.PENDING, expires_at__isnull=False, expires_at__lte=now
+    ).update(status=OfferStatus.EXPIRED, updated_at=now)
+
+
+def executor_histories(executor_ids) -> dict[int, ExecutorHistory]:
+    """Completed and cancelled work per executor, in two queries."""
+    ids = [int(pk) for pk in executor_ids]
+    if not ids:
+        return {}
+    completed = dict(
+        Task.objects.filter(accepted_offer__executor_id__in=ids, status=TaskStatus.COMPLETED)
+        .values_list("accepted_offer__executor_id")
+        .annotate(total=Count("id"))
+    )
+    cancelled = dict(
+        Task.objects.filter(accepted_offer__executor_id__in=ids, status=TaskStatus.CANCELLED)
+        .values_list("accepted_offer__executor_id")
+        .annotate(total=Count("id"))
+    )
+    histories: dict[int, ExecutorHistory] = {}
+    for user in User.objects.filter(pk__in=ids).only(
+        "pk", "risk_score", "verification_status"
+    ):
+        histories[user.pk] = ExecutorHistory(
+            completed=completed.get(user.pk, 0),
+            cancelled=cancelled.get(user.pk, 0),
+            risk_score=user.risk_score,
+            verification_status=user.verification_status,
+        )
+    return histories
+
+
+@transaction.atomic
+def submit_offer(
+    *,
+    task_id: int,
+    executor,
+    amount_egp,
+    eta_minutes: int | None = None,
+    message: str = "",
+) -> TaskOffer:
+    """An executor offers to do a published task.
+
+    One row per executor per task, so a second offer replaces the first while it
+    is still pending; an offer that was accepted, rejected or expired cannot be
+    reopened.
+    """
+    require_role(executor, UserRole.EXECUTOR)
+    _require_verified(executor, "can send offers")
+    assert_no_contact_details([("message", message)])
+
+    amount_piasters = _money(amount_egp, "amount_egp")
+    assert_offer_amount_allowed(amount_piasters)
+    assert_eta_allowed(eta_minutes)
+
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.customer_id == executor.id:
+        raise BusinessRuleViolation(
+            "You cannot send an offer on your own task.", code="own_task_offer"
+        )
+    if task.status not in EXECUTOR_VISIBLE_STATUSES:
+        raise InvalidTransition(
+            f"A task in {task.status} is not taking offers.",
+            code="offer_window_closed",
+            details={"from": task.status},
+        )
+    assert_offer_window_open(task)
+
+    active = TaskOffer.objects.filter(executor=executor, status=OfferStatus.PENDING).exclude(
+        task=task
+    ).count()
+    limit = int(getattr(settings, "OFFER_MAX_ACTIVE_PER_EXECUTOR", 0) or 0)
+    if limit and active >= limit:
+        raise BusinessRuleViolation(
+            "You are already offering on as many tasks as one executor may.",
+            code="offer_limit_reached",
+            details={"limit": limit},
+        )
+
+    offer = TaskOffer.objects.select_for_update().filter(task=task, executor=executor).first()
+    if offer is not None and offer.status not in (OfferStatus.PENDING, OfferStatus.WITHDRAWN):
+        raise BusinessRuleViolation(
+            "This offer is closed and cannot be changed.",
+            code="offer_not_reopenable",
+            details={"status": offer.status},
+        )
+
+    if task.status == TaskStatus.PUBLISHED:
+        apply_transition_locked(
+            task,
+            TaskStatus.RECEIVING_OFFERS,
+            actor=None,
+            reason="Offers opened",
+            system=True,
+        )
+
+    fields = {
+        "amount_piasters": amount_piasters,
+        "eta_minutes": eta_minutes,
+        "message": message or "",
+        "status": OfferStatus.PENDING,
+        "expires_at": _offer_expiry(),
+    }
+    if offer is None:
+        offer = TaskOffer.objects.create(task=task, executor=executor, **fields)
+    else:
+        for key, value in fields.items():
+            setattr(offer, key, value)
+        offer.save(update_fields=[*fields, "updated_at"])
+    return offer
+
+
+@transaction.atomic
+def withdraw_offer(*, offer_id: int, executor) -> TaskOffer:
+    offer = TaskOffer.objects.select_for_update().filter(pk=offer_id).first()
+    if offer is None:
+        raise NotFound("Offer not found.")
+    if offer.executor_id != executor.id:
+        raise RoleNotAllowed("This offer belongs to another executor.")
+    if offer.status != OfferStatus.PENDING:
+        raise BusinessRuleViolation(
+            "Only a pending offer can be withdrawn.",
+            code="offer_not_pending",
+            details={"status": offer.status},
+        )
+    offer.status = OfferStatus.WITHDRAWN
+    offer.save(update_fields=["status", "updated_at"])
+    return offer
+
+
+@transaction.atomic
+def select_offer(*, offer_id: int, customer) -> Task:
+    """The customer picks one offer; the rest close and the task is assigned.
+
+    The task walks RECEIVING_OFFERS -> OFFER_SELECTED -> ACCEPTED in the same
+    transaction, which is the path the transition table already defines for a
+    chosen offer.
+    """
+    require_role(customer, UserRole.CUSTOMER)
+    offer = TaskOffer.objects.select_for_update().filter(pk=offer_id).first()
+    if offer is None:
+        raise NotFound("Offer not found.")
+
+    task = Task.objects.select_for_update().filter(pk=offer.task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.customer_id != customer.id:
+        raise RoleNotAllowed("This task belongs to another customer.")
+    if task.status != TaskStatus.RECEIVING_OFFERS:
+        raise InvalidTransition(
+            f"A task in {task.status} cannot have an offer selected.",
+            details={"from": task.status},
+        )
+
+    expire_stale_offers(task)
+    offer.refresh_from_db()
+    if offer.status != OfferStatus.PENDING:
+        raise BusinessRuleViolation(
+            "That offer is no longer available.",
+            code="offer_not_pending",
+            details={"status": offer.status},
+        )
+
+    offer.status = OfferStatus.ACCEPTED
+    offer.save(update_fields=["status", "updated_at"])
+    TaskOffer.objects.filter(task=task, status=OfferStatus.PENDING).exclude(pk=offer.pk).update(
+        status=OfferStatus.REJECTED, updated_at=timezone.now()
+    )
+
+    task.accepted_offer = offer
+    task.save(update_fields=["accepted_offer", "updated_at"])
+
+    apply_transition_locked(
+        task,
+        TaskStatus.OFFER_SELECTED,
+        actor=customer,
+        reason="Customer selected an offer",
+        metadata={"offer_id": offer.pk, "amount_piasters": offer.amount_piasters},
+    )
+    apply_transition_locked(
+        task,
+        TaskStatus.ACCEPTED,
+        actor=customer,
+        reason="Selected offer accepted",
+        metadata={"offer_id": offer.pk},
+    )
+    task.refresh_from_db()
+    return task
+
+
+def ranked_offers_for(task: Task) -> list[RankedOffer]:
+    """This task's live offers, best first, with the factor breakdown."""
+    expire_stale_offers(task)
+    offers = list(
+        TaskOffer.objects.filter(task=task, status=OfferStatus.PENDING).select_related("executor")
+    )
+    histories = executor_histories({offer.executor_id for offer in offers})
+    return rank_offers(offers, task=task, histories=histories)

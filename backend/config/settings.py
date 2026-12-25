@@ -121,6 +121,26 @@ EGP = "EGP"
 COMMISSION_RATE_BPS = env_int("COMMISSION_RATE_BPS", 0)
 SERVICE_FEE_PIASTERS = env_int("SERVICE_FEE_PIASTERS", 0)
 
+# --- Offers (PRD 7) -------------------------------------------------------
+# The reverse auction is configuration, not hardcoded policy: bounds, the
+# window, expiry and the ranking weights all move without a code change. The
+# weights are validated in apps.marketplace.offers, which refuses a setup that
+# would rank on price alone.
+OFFER_MIN_PIASTERS = env_int("OFFER_MIN_PIASTERS", 2_000)
+OFFER_MAX_PIASTERS = env_int("OFFER_MAX_PIASTERS", 100_000)
+OFFER_WINDOW_HOURS = env_int("OFFER_WINDOW_HOURS", 24)
+OFFER_TTL_MINUTES = env_int("OFFER_TTL_MINUTES", 720)
+OFFER_MAX_ACTIVE_PER_EXECUTOR = env_int("OFFER_MAX_ACTIVE_PER_EXECUTOR", 10)
+OFFER_MAX_ETA_MINUTES = env_int("OFFER_MAX_ETA_MINUTES", 240)
+OFFER_NEW_EXECUTOR_BOOST = 0.05
+OFFER_RANKING_WEIGHTS = {
+    "price": 0.40,
+    "speed": 0.20,
+    "reliability": 0.20,
+    "trust": 0.10,
+    "verification": 0.10,
+}
+
 OTP_CODE_LENGTH = 6
 OTP_TTL_SECONDS = env_int("OTP_TTL_SECONDS", 300)
 OTP_MAX_ATTEMPTS = env_int("OTP_MAX_ATTEMPTS", 5)
