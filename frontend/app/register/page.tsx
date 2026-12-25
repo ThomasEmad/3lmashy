@@ -12,6 +12,7 @@ function RegisterForm() {
   const params = useSearchParams();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState(params.get("role") === "EXECUTOR" ? "EXECUTOR" : "CUSTOMER");
   const [error, setError] = useState<string | null>(null);
@@ -28,8 +29,17 @@ function RegisterForm() {
     setPhone(checked.local);
     setBusy(true);
     try {
-      await api.post("/api/v1/auth/register/", { phone: checked.local, password, name, role });
-      router.push(`/verify?phone=${encodeURIComponent(checked.local)}&role=${role}`);
+      await api.post("/api/v1/auth/register/", {
+        phone: checked.local,
+        email: email.trim(),
+        password,
+        name,
+        role,
+      });
+      const target = email.trim()
+        ? `/verify?email=${encodeURIComponent(email.trim())}&phone=${encodeURIComponent(checked.local)}&role=${role}`
+        : `/verify?phone=${encodeURIComponent(checked.local)}&role=${role}`;
+      router.push(target);
     } catch (caught) {
       setError(caught instanceof RequestFailed ? caught.message : "تعذّر افتح حساب. جرّب تاني.");
     } finally {
@@ -52,6 +62,20 @@ function RegisterForm() {
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="01xxxxxxxxx"
+          />
+        </Field>
+        <Field
+          label="الإيميل (اختياري)"
+          htmlFor="email"
+          hint="لو كتبته، كود التأكيد يوصلك على الإيميل بدل الموبايل"
+        >
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="name@example.com"
           />
         </Field>
         <Field label="كلمة السر" htmlFor="password" hint="8 حروف على الأقل، مش أرقام بس">

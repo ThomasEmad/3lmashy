@@ -11,6 +11,8 @@ function VerifyForm() {
   const router = useRouter();
   const params = useSearchParams();
   const phone = params.get("phone") ?? "";
+  const email = params.get("email") ?? "";
+  const channel = email ? { email } : { phone };
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,11 @@ function VerifyForm() {
     setError(null);
     setBusy(true);
     try {
-      await api.post("/api/v1/auth/otp/verify/", { phone, purpose: "REGISTRATION", code });
+      await api.post("/api/v1/auth/otp/verify/", {
+        ...channel,
+        purpose: "REGISTRATION",
+        code,
+      });
       router.push(`/login?verified=1&phone=${encodeURIComponent(phone)}`);
     } catch (caught) {
       setError(caught instanceof RequestFailed ? caught.message : "تعذّر التحقق. جرّب تاني.");
@@ -52,7 +58,8 @@ function VerifyForm() {
       <form onSubmit={submit} className="space-y-4">
         {error ? <Alert>{error}</Alert> : null}
         <p className="text-sm text-ink-soft">
-          بعتنا كود تأكيد على <span className="num font-semibold">{phone || "رقمك"}</span>. اكتبه تحت.
+          بعتنا كود تأكيد على{" "}
+          <span className="num font-semibold">{email || phone || "رقمك"}</span>. اكتبه تحت.
         </p>
         {SHOW_DEV_CODE ? (
           <Alert tone="info">
