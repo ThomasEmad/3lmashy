@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/client";
@@ -25,6 +27,12 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
         <p className="text-sm font-semibold leading-tight">{name}</p>
         <p className="text-[11px] text-muted">{roleLabel}</p>
       </div>
+      <Link
+        href="/settings/security"
+        className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
+      >
+        الأمان
+      </Link>
       <button
         onClick={logout}
         disabled={busy}

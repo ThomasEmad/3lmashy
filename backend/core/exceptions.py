@@ -55,6 +55,14 @@ class BusinessRuleViolation(DomainError):
     default_message = "A business rule prevents this action."
 
 
+class TotpRequired(DomainError):
+    """The account must confirm an authenticator code before it can continue."""
+
+    code = "totp_required"
+    status_code = 403
+    default_message = "Confirm your authenticator code to continue."
+
+
 class RoleNotAllowed(DomainError):
     code = "forbidden_role"
     status_code = 403

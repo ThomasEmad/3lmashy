@@ -13,4 +13,9 @@ urlpatterns = [
     path("otp/send/", views.OTPRequestView.as_view(), name="otp-send"),
     path("otp/verify/", views.OTPVerifyView.as_view(), name="otp-verify"),
     path("otp/dev-code/", views.DevOTPCodeView.as_view(), name="otp-dev-code"),
+    path("totp/status/", views.TotpStatusView.as_view(), name="totp-status"),
+    path("totp/enroll/", views.TotpEnrollView.as_view(), name="totp-enroll"),
+    path("totp/confirm/", views.TotpConfirmView.as_view(), name="totp-confirm"),
+    path("totp/disable/", views.TotpDisableView.as_view(), name="totp-disable"),
+    path("totp/verify/", views.TotpVerifyLoginView.as_view(), name="totp-verify"),
 ]

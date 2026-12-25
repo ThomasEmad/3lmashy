@@ -14,6 +14,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.serializers import (
     LoginSerializer,
+    TotpCodeSerializer,
+    TotpVerifySerializer,
     OTPRequestSerializer,
     OTPVerifySerializer,
     RegisterSerializer,
@@ -21,6 +23,8 @@ from apps.accounts.serializers import (
 )
 from apps.accounts.services import (
     authenticate_user,
+    read_totp_challenge,
+    totp_challenge,
     create_auth_session,
     register_user,
     revoke_auth_session,
@@ -164,6 +168,153 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         user = authenticate_user(phone=data["phone"], password=data["password"])
+        device = getattr(user, "totp_device", None)
+        if device is not None and device.is_active:
+            # Password accepted, but the session is not created yet: the caller
+            # must confirm an authenticator code first.
+            return Response(
+                {
+                    "totp_required": True,
+                    "challenge": totp_challenge(user),
+                    "user": {"phone": user.phone},
+                }
+            )
+        django_login(request, user)
+        if not request.session.session_key:
+            request.session.save()
+        create_auth_session(
+            user=user,
+            session_key=request.session.session_key,
+            ip_address=_client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
+        return Response({"user": UserSerializer(user).data})
+
+
+class TotpStatusView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        device = getattr(request.user, "totp_device", None)
+        return Response(
+            {
+                "enrolled": bool(device and device.is_active),
+                "required": request.user.role == "STAFF",
+                "recovery_codes_left": len(device.recovery_codes) if device else 0,
+            }
+        )
+
+
+class TotpEnrollView(APIView):
+    """Start enrolment: a fresh secret, returned once as a QR-able URI."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_send"
+
+    def post(self, request):
+        from apps.accounts import totp
+        from apps.accounts.models import TOTPDevice
+
+        device = getattr(request.user, "totp_device", None)
+        if device is not None and device.is_active:
+            from core.exceptions import BusinessRuleViolation
+
+            raise BusinessRuleViolation(
+                "An authenticator is already confirmed for this account.",
+                code="totp_already_enrolled",
+            )
+        secret = totp.generate_secret()
+        if device is None:
+            device = TOTPDevice(user=request.user)
+        device.set_secret(secret)
+        device.confirmed_at = None
+        device.last_used_step = 0
+        device.failed_attempts = 0
+        device.save()
+        return Response(
+            {
+                "secret": secret,
+                "otpauth_uri": totp.provisioning_uri(secret, request.user.phone),
+                "digits": totp.DIGITS,
+                "period": totp.STEP_SECONDS,
+            }
+        )
+
+
+class TotpConfirmView(APIView):
+    """Switch the device on only once a live code proves the app was scanned."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_verify"
+
+    def post(self, request):
+        from django.utils import timezone
+
+        from apps.accounts import totp
+        from core.exceptions import ValidationFailed
+
+        serializer = TotpCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        device = getattr(request.user, "totp_device", None)
+        if device is None:
+            raise ValidationFailed("Start enrolment first.", details={"field": "code"})
+        if not device.verify(serializer.validated_data["code"]):
+            raise ValidationFailed("That code is not right. Try the current one.", details={"field": "code"})
+
+        device.confirmed_at = timezone.now()
+        codes = totp.generate_recovery_codes()
+        device.recovery_codes = [totp.hash_recovery_code(code) for code in codes]
+        device.save(update_fields=["confirmed_at", "recovery_codes", "updated_at"])
+        return Response({"enrolled": True, "recovery_codes": codes})
+
+
+class TotpDisableView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_verify"
+
+    def post(self, request):
+        from core.exceptions import BusinessRuleViolation, ValidationFailed
+
+        serializer = TotpCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        device = getattr(request.user, "totp_device", None)
+        if device is None or not device.is_active:
+            raise ValidationFailed("No authenticator is set up on this account.")
+        if request.user.role == "STAFF":
+            raise BusinessRuleViolation(
+                "Staff accounts must keep an authenticator. Ask a super administrator to remove it.",
+                code="totp_required_for_staff",
+            )
+        code = serializer.validated_data["code"]
+        if not device.verify(code) and not device.consume_recovery_code(code):
+            raise ValidationFailed("That code is not right.", details={"field": "code"})
+        device.delete()
+        return Response({"enrolled": False})
+
+
+class TotpVerifyLoginView(APIView):
+    """Second step of login: exchange the challenge and a code for a session."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        from core.exceptions import AuthenticationRequired, ValidationFailed
+
+        serializer = TotpVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = read_totp_challenge(serializer.validated_data["challenge"])
+        device = getattr(user, "totp_device", None)
+        if device is None or not device.is_active:
+            raise AuthenticationRequired("This account has no confirmed authenticator.")
+        code = serializer.validated_data["code"]
+        if not device.verify(code) and not device.consume_recovery_code(code):
+            raise ValidationFailed("That code is not right.", details={"field": "code"})
         django_login(request, user)
         if not request.session.session_key:
             request.session.save()

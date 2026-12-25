@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Circle, CircleMarker, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Pin } from "./LocationPicker";
@@ -46,6 +47,16 @@ export function MapPicker({
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<PlaceHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  // The picker lives inside the task form in the DOM. Rendered there, its
+  // buttons and its search box belong to that form: pressing Enter in the
+  // search submitted the task instead of searching, and the page lost whatever
+  // had been typed. A portal puts the picker on the body, outside the form.
+  useEffect(() => {
+    setMounted(true);
+    return () => setMounted(false);
+  }, []);
 
   // Build the map once per open, at the real size of the screen it fills.
   useEffect(() => {
@@ -187,9 +198,9 @@ export function MapPicker({
     setCenter({ lat: hit.lat, lng: hit.lng });
   }
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[1200] flex flex-col bg-surface" role="dialog" aria-modal="true" aria-label={label}>
       <div className="relative min-h-0 flex-1">
         <div ref={container} className="absolute inset-0" aria-hidden="true" />
@@ -312,6 +323,7 @@ export function MapPicker({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

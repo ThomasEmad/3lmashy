@@ -6,6 +6,7 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.conf import settings
 
 from apps.accounts.managers import UserManager
 from core.statuses import OTPPurpose, StaffRole, UserRole, VerificationStatus
@@ -140,3 +141,71 @@ class OTPCode(models.Model):
     @property
     def is_consumed(self) -> bool:
         return self.consumed_at is not None
+
+class TOTPDevice(models.Model):
+    """A confirmed authenticator device for one account.
+
+    The shared secret is encrypted, never returned by the API after enrolment,
+    and the last accepted step is stored so the same code cannot be used twice.
+    Recovery codes are stored only as hashes and are consumed one at a time.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="totp_device"
+    )
+    secret_encrypted = models.TextField()
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_used_step = models.BigIntegerField(default=0)
+    recovery_codes = models.JSONField(default=list, blank=True)
+    failed_attempts = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "TOTP device"
+
+    def __str__(self) -> str:  # pragma: no cover - admin convenience
+        return f"TOTP for {self.user_id}"
+
+    @property
+    def is_active(self) -> bool:
+        return self.confirmed_at is not None
+
+    @property
+    def secret(self) -> str:
+        from core.crypto import decrypt
+
+        return decrypt(self.secret_encrypted)
+
+    def set_secret(self, secret: str) -> None:
+        from core.crypto import encrypt
+
+        self.secret_encrypted = encrypt(secret)
+
+    def verify(self, code: str, *, moment: float | None = None) -> bool:
+        """Check a code, remember the step, and count failures."""
+        from apps.accounts import totp
+
+        step = totp.verify(
+            self.secret, code, last_used_step=self.last_used_step, moment=moment
+        )
+        if step is None:
+            self.failed_attempts += 1
+            self.save(update_fields=["failed_attempts", "updated_at"])
+            return False
+        self.last_used_step = step
+        self.failed_attempts = 0
+        self.save(update_fields=["last_used_step", "failed_attempts", "updated_at"])
+        return True
+
+    def consume_recovery_code(self, code: str) -> bool:
+        from apps.accounts import totp
+
+        digest = totp.hash_recovery_code(code)
+        if digest not in self.recovery_codes:
+            return False
+        remaining = [item for item in self.recovery_codes if item != digest]
+        self.recovery_codes = remaining
+        self.save(update_fields=["recovery_codes", "updated_at"])
+        return True
+

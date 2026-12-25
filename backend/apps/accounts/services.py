@@ -204,3 +204,37 @@ def touch_auth_session(*, session_key: str) -> None:
     AuthSession.objects.filter(session_key=session_key, revoked_at__isnull=True).update(
         last_seen_at=timezone.now()
     )
+
+
+TOTP_CHALLENGE_SALT = "3lmashy.totp.challenge"
+TOTP_CHALLENGE_MAX_AGE = 300
+
+
+def totp_challenge(user) -> str:
+    """A short-lived signed token that says "password already accepted"."""
+    from django.core import signing
+
+    return signing.dumps({"uid": user.pk}, salt=TOTP_CHALLENGE_SALT)
+
+
+def read_totp_challenge(token: str):
+    """Resolve a challenge back to the user, or refuse it."""
+    from django.contrib.auth import get_user_model
+    from django.core import signing
+
+    from core.exceptions import AuthenticationRequired
+
+    try:
+        payload = signing.loads(token, salt=TOTP_CHALLENGE_SALT, max_age=TOTP_CHALLENGE_MAX_AGE)
+    except signing.SignatureExpired as exc:
+        raise AuthenticationRequired(
+            "That sign-in took too long. Enter your password again.",
+            code="totp_challenge_expired",
+        ) from exc
+    except signing.BadSignature as exc:
+        raise AuthenticationRequired("Sign in again.", code="totp_challenge_invalid") from exc
+
+    user = get_user_model().objects.filter(pk=payload.get("uid"), is_active=True).first()
+    if user is None:
+        raise AuthenticationRequired("Sign in again.", code="totp_challenge_invalid")
+    return user

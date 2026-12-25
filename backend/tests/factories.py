@@ -37,6 +37,20 @@ class StaffFactory(UserFactory):
     role = UserRole.STAFF
     staff_role = StaffRole.SUPER_ADMIN
 
+    @factory.post_generation
+    def totp_device(self, create, extracted, **kwargs):
+        """Staff carry a confirmed authenticator: the server refuses staff tools without one."""
+        if not create:
+            return
+        from django.utils import timezone
+
+        from apps.accounts import totp
+        from apps.accounts.models import TOTPDevice
+
+        device = TOTPDevice(user=self, confirmed_at=timezone.now())
+        device.set_secret(totp.generate_secret())
+        device.save()
+
 
 class CategoryFactory(DjangoModelFactory):
     class Meta:

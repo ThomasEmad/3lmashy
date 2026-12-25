@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from rest_framework.permissions import BasePermission
 
-from core.exceptions import AuthenticationRequired, RoleNotAllowed
+from core.exceptions import AuthenticationRequired, RoleNotAllowed, TotpRequired
 from core.statuses import UserRole
 
 
@@ -35,14 +35,26 @@ class IsExecutor(BasePermission):
 
 
 class IsStaffMember(BasePermission):
+    """Staff only, and only with a confirmed authenticator device.
+
+    Two-factor is mandatory for staff. The check lives here, on the server, so a
+    staff account without a device is refused every staff endpoint however the
+    request arrives - not merely hidden from in the interface.
+    """
+
     message = "Staff access only."
 
     def has_permission(self, request, view) -> bool:
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == UserRole.STAFF
-        )
+        user = request.user
+        if not (user and user.is_authenticated and user.role == UserRole.STAFF):
+            return False
+        device = getattr(user, "totp_device", None)
+        if device is None or not device.is_active:
+            raise TotpRequired(
+                "Staff accounts must confirm an authenticator app before using staff tools.",
+                details={"enrol_path": "/api/v1/auth/totp/enroll/"},
+            )
+        return True
 
 
 def require_role(user, *roles: str) -> None:

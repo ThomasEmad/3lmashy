@@ -48,3 +48,12 @@ class OTPVerifySerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20)
     purpose = serializers.ChoiceField(choices=OTPPurpose.choices, default=OTPPurpose.REGISTRATION)
     code = serializers.RegexField(r"^\d{4,8}$", error_messages={"invalid": "Enter the numeric code."})
+
+
+class TotpCodeSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=20)
+
+
+class TotpVerifySerializer(serializers.Serializer):
+    challenge = serializers.CharField(max_length=400)
+    code = serializers.CharField(max_length=20)

@@ -16,6 +16,8 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState("");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -27,9 +29,13 @@ function LoginForm() {
     }
     setBusy(true);
     try {
-      const data = (await api.post("/api/v1/auth/login/", { phone: checked.local, password })) as {
-        user: User;
-      };
+      const data = (await api.post("/api/v1/auth/login/", { phone: checked.local, password })) as
+        | { user: User }
+        | { totp_required: true; challenge: string };
+      if ("totp_required" in data) {
+        setChallenge(data.challenge);
+        return;
+      }
       const destination =
         data.user.role === "STAFF" ? "/staff" : data.user.role === "EXECUTOR" ? "/available" : "/tasks";
       router.push(destination);
@@ -39,6 +45,54 @@ function LoginForm() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function submitCode(event: React.FormEvent) {
+    event.preventDefault();
+    if (!challenge) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const data = (await api.post("/api/v1/auth/totp/verify/", { challenge, code })) as {
+        user: User;
+      };
+      const destination =
+        data.user.role === "STAFF" ? "/staff" : data.user.role === "EXECUTOR" ? "/available" : "/tasks";
+      router.push(destination);
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof RequestFailed ? caught.message : "الكود مش مظبوط. جرّب اللي في التطبيق دلوقتي.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (challenge) {
+    return (
+      <Card>
+        <form onSubmit={submitCode} className="space-y-4">
+          {error ? <Alert>{error}</Alert> : null}
+          <p className="text-sm leading-6 text-ink-soft">
+            افتح تطبيق المصادقة واكتب الكود اللي ظاهر دلوقتي.
+          </p>
+          <Field label="كود التحقق" htmlFor="totp-code">
+            <Input
+              id="totp-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="123456"
+            />
+          </Field>
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? "بنتأكد…" : "كمّل الدخول"}
+          </Button>
+        </form>
+      </Card>
+    );
   }
 
   return (
