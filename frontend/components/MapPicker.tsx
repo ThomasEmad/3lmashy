@@ -41,7 +41,15 @@ export function MapPicker({
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [address, setAddress] = useState(initial?.address ?? "");
   const [resolving, setResolving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    // Set up front, not after a failure: on iPhone Safari the prompt itself may
+    // never appear, and the person should not be left wondering why nothing
+    // happened. The map works by typing an address or moving it by hand.
+    typeof navigator !== "undefined" && !navigator.geolocation
+      ? "المتصفح مش بيدينا مكانك. اكتب العنوان أو حرّك الخريطة وحدد مكانك بنفسك."
+      : null,
+  );
+  const [located, setLocated] = useState(false);
   const [locating, setLocating] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -183,6 +191,7 @@ export function MapPicker({
       haloRef.current?.setLatLng(point);
       mapRef.current?.setView(point, 16);
       setCenter({ lat: point[0], lng: point[1] });
+      setLocated(true);
     } catch (error) {
       setNotice(geoErrorMessage(error));
       setSearchOpen(true);
@@ -264,6 +273,11 @@ export function MapPicker({
           </p>
         ) : null}
 
+        {!located && !notice ? (
+          <p className="mt-2 text-[11px] leading-5 text-muted">
+            مش لازم نعرف مكانك. اكتب العنوان فوق، أو حرّك الخريطة والعلامة في النص هي مكانك.
+          </p>
+        ) : null}
         {notice ? (
           <p className="mt-2 rounded-xl bg-sand px-3 py-2 text-[11px] leading-5 text-ink-soft">{notice}</p>
         ) : null}
