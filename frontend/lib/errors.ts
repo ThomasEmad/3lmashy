@@ -26,6 +26,8 @@ const MESSAGES: Record<string, string> = {
   conflict: "حد تاني عدّل المشوار في نفس اللحظة. حدّث الصفحة وجرّب تاني.",
   otp_invalid: "الكود مش صح. اتأكد منه أو اطلب واحد جديد.",
   phone_not_verified: "أكد رقمك الأول، وبعدها نكمل.",
+  // The gate moved here from sign-up: browsing needs no number, posting does.
+  phone_required: "ضيف رقم موبايل لحسابك الأول، وبعدها تقدر تنشر أو تاخد مشوار.",
   contact_details_blocked:
     "شيل رقم التليفون أو أي وسيلة تواصل من كلام المشوار. التواصل والاتفاق بيحصل جوه عالماشي عشان حقك محفوظ.",
   phone_already_registered: "الرقم ده متسجل عندنا. ادخل بحسابك بدل ما تفتح واحد جديد.",
