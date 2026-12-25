@@ -25,6 +25,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     # verified address, and the email channel needs somewhere to send a code.
     email = models.EmailField(blank=True, null=True, unique=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    # The Google account this login is bound to, once someone signs in with it.
+    google_sub = models.CharField(max_length=64, blank=True, null=True, unique=True)
     name = models.CharField(max_length=150)
     role = models.CharField(max_length=16, choices=UserRole.choices, default=UserRole.CUSTOMER)
     staff_role = models.CharField(max_length=32, choices=StaffRole.choices, blank=True)

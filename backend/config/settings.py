@@ -133,6 +133,14 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = True
 # A blocked SMTP port otherwise hangs until the worker is killed.
 EMAIL_TIMEOUT = 10
+
+# Sign in with Google (OAuth 2.0 / OpenID Connect, basic scopes only).
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "")
+FRONTEND_URL = env("FRONTEND_URL", "https://3lmashy.vercel.app")
+GOOGLE_REDIRECT_URI = env(
+    "GOOGLE_REDIRECT_URI", "https://3lmashy.vercel.app/api/v1/auth/google/callback"
+)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "عالماشي <no-reply@3lmashy.app>")
 OTP_RESEND_COOLDOWN_SECONDS = env_int("OTP_RESEND_COOLDOWN_SECONDS", 30)
 

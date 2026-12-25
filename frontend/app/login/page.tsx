@@ -12,6 +12,17 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const justVerified = params.get("verified") === "1";
+  const googleState = params.get("google");
+  const googleNotice =
+    googleState === "no_account"
+      ? "الحساب ده مش مسجل عندنا لسه. سجّل برقم موبايلك الأول، وبعدها تقدر تدخل بجوجل."
+      : googleState === "cancelled"
+        ? "لغيت الدخول بجوجل. جرّب تاني أو ادخل بكلمة السر."
+        : googleState === "suspended"
+          ? "الحساب ده موقوف. كلّمنا ونشوف إيه المشكلة."
+          : googleState === "failed"
+            ? "الدخول بجوجل مكمّلش. جرّب تاني."
+            : null;
   const [phone, setPhone] = useState(params.get("phone") ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +55,18 @@ function LoginForm() {
       setError(caught instanceof RequestFailed ? caught.message : "تعذّر تسجيل الدخول. جرّب تاني.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function googleSignIn() {
+    setError(null);
+    try {
+      const data = (await api.get("/api/v1/auth/google/start/")) as { authorize_url: string };
+      window.location.href = data.authorize_url;
+    } catch (caught) {
+      setError(
+        caught instanceof RequestFailed ? caught.message : "الدخول بجوجل مش متظبّط دلوقتي. جرّب بكلمة السر.",
+      );
     }
   }
 
@@ -98,6 +121,7 @@ function LoginForm() {
   return (
     <Card>
       <form onSubmit={submit} className="space-y-4">
+        {googleNotice ? <Alert>{googleNotice}</Alert> : null}
         {justVerified ? <Alert tone="success">تم تأكيد رقمك. ادخل بكلمة السر بتاعتك.</Alert> : null}
         {error ? <Alert>{error}</Alert> : null}
         <Field label="رقم الموبايل" htmlFor="phone" hint="مثال: 01012345678">
@@ -124,6 +148,19 @@ function LoginForm() {
         <Button type="submit" disabled={busy} className="w-full">
           {busy ? "بندخل…" : "يلا ندخل"}
         </Button>
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" />
+          <span className="text-[11px] text-muted">أو</span>
+          <span className="h-px flex-1 bg-line" />
+        </div>
+        <button
+          type="button"
+          onClick={googleSignIn}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink"
+        >
+          <span className="font-bold text-[#4285F4]">G</span>
+          كمّل بحساب جوجل
+        </button>
       </form>
     </Card>
   );

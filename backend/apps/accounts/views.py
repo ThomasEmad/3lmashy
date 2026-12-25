@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.contrib.auth import login as django_login
+from django.utils import timezone
 from django.contrib.auth import logout as django_logout
 from django.middleware.csrf import get_token
 from rest_framework import status
@@ -338,6 +339,78 @@ class TotpVerifyLoginView(APIView):
             user_agent=request.META.get("HTTP_USER_AGENT", ""),
         )
         return Response({"user": UserSerializer(user).data})
+
+
+class GoogleStartView(APIView):
+    """Hand the browser the Google consent URL, with a state we will check back."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from apps.accounts import google
+
+        state = google.new_state()
+        request.session["google_state"] = state
+        return Response({"authorize_url": google.authorize_url(state)})
+
+
+class GoogleCallbackView(APIView):
+    """Google sends the browser back here: prove the identity, then sign in.
+
+    A Google account never creates an account on its own. It signs in an account
+    that already exists, either bound to that Google identity or matching its
+    verified email; anything else is told plainly that it has to register with a
+    phone first, because the phone is how the two sides reach each other.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from django.conf import settings as django_settings
+        from django.shortcuts import redirect
+
+        from apps.accounts import google
+        from apps.accounts.models import User
+
+        frontend = django_settings.FRONTEND_URL.rstrip("/")
+        state = request.GET.get("state", "")
+        expected = request.session.pop("google_state", None)
+        if not expected or state != expected:
+            return redirect(f"{frontend}/login?google=failed")
+        code = request.GET.get("code", "")
+        if not code:
+            return redirect(f"{frontend}/login?google=cancelled")
+
+        try:
+            profile = google.exchange_code(code)
+        except Exception:  # noqa: BLE001 - the frontend shows one honest line
+            return redirect(f"{frontend}/login?google=failed")
+
+        user = User.objects.filter(google_sub=profile["sub"]).first()
+        if user is None:
+            user = User.objects.filter(email=profile["email"]).first()
+            if user is not None:
+                user.google_sub = profile["sub"]
+                user.email_verified_at = user.email_verified_at or timezone.now()
+                user.save(update_fields=["google_sub", "email_verified_at", "updated_at"])
+        if user is None:
+            return redirect(f"{frontend}/login?google=no_account")
+        if not user.is_active:
+            return redirect(f"{frontend}/login?google=suspended")
+
+        django_login(request, user)
+        if not request.session.session_key:
+            request.session.save()
+        create_auth_session(
+            user=user,
+            session_key=request.session.session_key,
+            ip_address=_client_ip(request),
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
+        destination = "staff" if user.role == "STAFF" else "available" if user.role == "EXECUTOR" else "tasks"
+        return redirect(f"{frontend}/{destination}")
 
 
 class LogoutView(APIView):
