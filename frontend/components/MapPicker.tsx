@@ -103,23 +103,10 @@ export function MapPicker({
       setCenter({ lat: start[0], lng: start[1] });
       requestAnimationFrame(() => instance.invalidateSize());
 
-      if (typeof navigator !== "undefined" && navigator.geolocation) {
-        watchRef.current = navigator.geolocation.watchPosition(
-          (position) => {
-            const point: [number, number] = [position.coords.latitude, position.coords.longitude];
-            dotRef.current?.setLatLng(point);
-            haloRef.current?.setLatLng(point);
-            haloRef.current?.setRadius(Math.max(25, Math.min(position.coords.accuracy || 40, 400)));
-            if (!startPin && firstFix.current) {
-              firstFix.current = false;
-              instance.setView(point, 16);
-              setNotice(null);
-            }
-          },
-          (error) => setNotice(geoErrorMessage(error)),
-          { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
-        );
-      }
+      // No location request here on purpose. Safari only asks for permission
+      // when the request comes from a real tap, and it can ignore one that does
+      // not without showing anything at all - which looks like a dead map. The
+      // watch starts from مكاني instead, and says so if the browser refuses.
     })();
 
     return () => {
@@ -162,9 +149,33 @@ export function MapPicker({
     };
   }, [open]);
 
+  const startWatch = useCallback(() => {
+    if (watchRef.current !== null || typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
+    watchRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const point: [number, number] = [position.coords.latitude, position.coords.longitude];
+        dotRef.current?.setLatLng(point);
+        haloRef.current?.setLatLng(point);
+        haloRef.current?.setRadius(Math.max(25, Math.min(position.coords.accuracy || 40, 400)));
+      },
+      (error) => setNotice(geoErrorMessage(error)),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+  }, []);
+
   const recenter = useCallback(async () => {
     setLocating(true);
     setNotice(null);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setNotice("المتصفح ده مش بيدينا مكانك. دوّر على المكان بالاسم.");
+      setSearchOpen(true);
+      setLocating(false);
+      return;
+    }
+    // Inside the tap, which is where Safari wants it.
+    startWatch();
     try {
       const position = await getPosition();
       const point: [number, number] = [position.coords.latitude, position.coords.longitude];
@@ -178,7 +189,7 @@ export function MapPicker({
     } finally {
       setLocating(false);
     }
-  }, []);
+  }, [startWatch]);
 
   async function runSearch(event: React.FormEvent) {
     event.preventDefault();
