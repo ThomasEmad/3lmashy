@@ -127,3 +127,20 @@ def test_a_second_account_cannot_take_the_same_email(api_client, settings, mailo
     )
     assert second.status_code == 422
     assert second.data["error"]["code"] == "email_already_registered"
+
+
+@pytest.mark.django_db
+def test_smtp_provider_turns_a_blocked_host_into_the_honest_answer(settings, monkeypatch):
+    """Render blocks outbound SMTP; that must be a 503, never a 500."""
+    from apps.accounts.otp import SmtpEmailProvider
+
+    settings.EMAIL_HOST_PASSWORD = "app-password-for-tests"
+
+    def explode(*args, **kwargs):
+        raise OSError("Network is unreachable")
+
+    monkeypatch.setattr("django.core.mail.send_mail", explode)
+
+    with pytest.raises(VerificationChannelUnavailable) as caught:
+        SmtpEmailProvider().send(email="someone@example.com", code="654321", purpose="REGISTRATION")
+    assert caught.value.details["reason"] == "OSError"

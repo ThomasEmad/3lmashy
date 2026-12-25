@@ -133,7 +133,26 @@ class SmtpEmailProvider(BaseEmailProvider):
             "الكود صالح لخمس دقايق وبيشتغل مرة واحدة.\n"
             "لو مطلبتش الكود ده، متعملهوش حاجة."
         )
-        send_mail(subject, body, django_settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+        try:
+            send_mail(
+                subject,
+                body,
+                django_settings.DEFAULT_FROM_EMAIL,
+                [email],
+                fail_silently=False,
+            )
+        except Exception as exc:  # noqa: BLE001 - every failure is a delivery failure
+            # A blocked or unreachable SMTP host must not surface as a 500: the
+            # person gets the same honest answer as an unconfigured channel, and
+            # the reason is logged for whoever runs the deployment.
+            logger.error(
+                "email OTP delivery failed",
+                extra={"event": "otp.email_failed", "reason": type(exc).__name__},
+            )
+            raise VerificationChannelUnavailable(
+                "The email channel could not deliver the code.",
+                details={"channel": "email", "provider": self.name, "reason": type(exc).__name__},
+            ) from exc
         logger.info(
             "email OTP delivered",
             extra={"event": "otp.email_delivery", "purpose": purpose, "to_domain": email.split("@")[-1]},
