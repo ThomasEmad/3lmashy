@@ -17,7 +17,13 @@ Updated: 2026-12-25
 | Audit trail + append-only triggers | Done | `tests/test_schema.py` |
 | Concurrency: simultaneous acceptance | Done | `tests/test_concurrency.py` (2 threads, Postgres) |
 
-Suite: **81 tests, all passing** against PostgreSQL.
+Suite: **95 tests, all passing** against PostgreSQL — run in full locally (29s) and
+verified on Neon across the same suite in chunks (95 passed, 0 failed).
+
+Neon: `threelmashy_stage1` on the 3LMashy project, Frankfurt, Postgres 17. All 24
+migrations applied from empty through the pooled endpoint; the schema is 22 public
+tables. The pre-existing `neondb` database from the earlier z.ai build was left
+untouched.
 
 ## Not built yet (out of stage-1 scope)
 
