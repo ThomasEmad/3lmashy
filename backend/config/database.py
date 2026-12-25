@@ -49,12 +49,16 @@ def database_from_url(
     if not database_name:
         raise ImproperlyConfigured("DATABASE_URL is missing a database name.")
 
+    query = dict(parse_qsl(parsed.query))
     options: dict[str, str] = {}
     for key, value in parse_qsl(parsed.query):
         if key in PASSTHROUGH_QUERY_OPTIONS:
             options[key] = value
 
-    host = parsed.hostname or ""
+    # A PostgreSQL host may also be a unix socket directory (``?host=/tmp/pg``),
+    # which libpq accepts and a URL's authority cannot express. The local test
+    # rig runs Postgres that way, so honour the query parameter when present.
+    host = query.get("host") or parsed.hostname or ""
     # Neon's pooled endpoint runs PgBouncer in transaction mode, where
     # server-side cursors are not supported.
     disable_cursors = "-pooler" in host

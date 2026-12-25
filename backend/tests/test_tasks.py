@@ -230,9 +230,39 @@ def test_customer_cannot_accept_a_task(customer_client, customer, seeded):
     assert task.status == "PUBLISHED"
 
 
-def test_anonymous_access_is_refused(api_client, seeded):
-    assert api_client.get("/api/v1/tasks/").status_code in {401, 403}
+def test_anonymous_sees_the_public_map_but_no_private_data(api_client, customer, seeded):
+    """The task map is public; the admin side and the poster's name are not.
+
+    Anyone may read what a task is, what it pays and where it is, because that
+    is what the map shows before login. Nothing that identifies the customer
+    travels with it, and every staff surface still refuses an anonymous caller.
+    """
+    from apps.marketplace.models import Task
+
+    task = _published_task(customer, seeded["delivery"])
+    Task.objects.create(
+        customer=customer,
+        category=seeded["delivery"],
+        title="مسودة مش منشورة",
+        status="CREATED",
+        pickup_address="شارع الجيش",
+        budget_piasters=5_000,
+        commission_rate_bps=1_000,
+        commission_piasters=500,
+        service_fee_piasters=0,
+        order_value_piasters=5_500,
+        currency="EGP",
+    )
+
+    listing = api_client.get("/api/v1/tasks/")
+    assert listing.status_code == 200
+    titles = [row["title"] for row in listing.data["results"]]
+    assert task.title in titles
+    assert "مسودة مش منشورة" not in titles
+    assert all(row["customer_name"] == "" for row in listing.data["results"])
+
     assert api_client.get("/api/v1/admin/dashboard/").status_code in {401, 403}
+    assert api_client.get("/api/v1/admin/tasks/").status_code in {401, 403}
 
 
 def test_executor_accepts_and_walks_the_lifecycle(executor_client, executor, customer, seeded):
