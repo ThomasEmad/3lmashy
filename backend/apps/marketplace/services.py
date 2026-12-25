@@ -265,5 +265,6 @@ def task_snapshot(task: Task) -> dict:
         "order_value_piasters": task.order_value_piasters,
         "accepted_offer_id": task.accepted_offer_id,
         "fraud_review_origin": task.fraud_review_origin or None,
+        "intervention_origin": task.intervention_origin or None,
         "updated_at": task.updated_at.isoformat() if task.updated_at else None,
     }

@@ -7,7 +7,7 @@ import pytest
 from apps.audit.models import AuditLog
 from apps.marketplace.models import TaskStateHistory
 from apps.marketplace.services import accept_task, create_task, publish_task
-from tests.factories import UserFactory
+from tests.factories import TaskFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -70,14 +70,8 @@ def test_intervention_requires_a_real_reason(staff_client, customer, executor, s
 
 
 def test_intervention_on_an_illegal_status_changes_nothing(staff_client, customer, seeded):
-    task = create_task(
-        customer=customer,
-        category_id=seeded["delivery"].id,
-        title="مسودة",
-        category_data={"item_description": "حاجة"},
-        pickup_address="شارع الجيش",
-        budget_egp="40.00",
-    )
+    # A completed task is terminal: intervention cannot reach it.
+    task = TaskFactory(customer=customer, category=seeded["delivery"], status="COMPLETED")
     response = staff_client.post(
         f"/api/v1/admin/tasks/{task.pk}/intervene/",
         {"reason": "سبب واضح ومكتوب بالتفصيل"},
@@ -87,7 +81,7 @@ def test_intervention_on_an_illegal_status_changes_nothing(staff_client, custome
     assert response.data["error"]["code"] == "invalid_transition"
     assert AuditLog.objects.filter(action="task.intervene").count() == 0
     task.refresh_from_db()
-    assert task.status == "CREATED"
+    assert task.status == "COMPLETED"
 
 
 def test_dashboard_counters(staff_client, customer, executor, seeded):

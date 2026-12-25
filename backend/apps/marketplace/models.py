@@ -48,6 +48,7 @@ class Task(models.Model):
     currency = models.CharField(max_length=3, default="EGP")
 
     fraud_review_origin = models.CharField(max_length=24, blank=True)
+    intervention_origin = models.CharField(max_length=24, blank=True)
     accepted_offer = models.ForeignKey(
         "marketplace.TaskOffer",
         on_delete=models.SET_NULL,
@@ -119,6 +120,11 @@ class Task(models.Model):
             models.CheckConstraint(
                 condition=~Q(status=TaskStatus.FRAUD_REVIEW) | ~Q(fraud_review_origin=""),
                 name="task_fraud_review_records_origin",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=TaskStatus.INTERVENTION_REQUIRED)
+                | ~Q(intervention_origin=""),
+                name="task_intervention_records_origin",
             ),
         ]
         indexes = [

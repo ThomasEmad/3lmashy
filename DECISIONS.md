@@ -38,22 +38,28 @@ mechanical migration (join table plus guard update) rather than a rewrite.
   constraint, mirrored by `settings.MAX_ORDER_VALUE_PIASTERS`, with a test that the two
   agree.
 
-## D5. The transition table is implemented literally, and it has gaps
+## D5. Transition table: the two gaps were closed by decision
 
-Two consequences the product owner must decide on:
+Stage 1 first implemented the specified table literally, which left two holes:
+staff could not stop a task that had not been accepted, and
+`INTERVENTION_REQUIRED`, `DISPUTED`, `EXPIRED` and `FAILED_DELIVERY` had no
+outgoing edges, so they were terminal.
 
-1. **Staff cannot intervene on a task that has not been accepted.** The table allows
-   `INTERVENTION_REQUIRED` only from `ACCEPTED`, `GOING_TO_PICKUP`, `PICKED_UP` and
-   `IN_TRANSIT`. A published task with prohibited contents cannot be moved into
-   intervention through the state machine; the API returns `invalid_transition` with
-   the allowed targets. If staff must be able to stop a task at any point, the table
-   needs those edges added.
-2. **`INTERVENTION_REQUIRED` has no outgoing transitions.** The table defines no exit,
-   so a task in intervention is terminal until the table says otherwise. The same is
-   true for `DISPUTED`, `EXPIRED` and `FAILED_DELIVERY`.
+The product owner approved closing both on 2026-12-25, and the table now carries:
 
-The machine was not extended beyond the specified table, because "implement exactly
-this table" was explicit and silently adding edges would hide the gap.
+- `INTERVENTION_REQUIRED` reachable from `CREATED`, `PUBLISHED`,
+  `RECEIVING_OFFERS`, `OFFER_SELECTED` as well as the four post-acceptance statuses.
+- `INTERVENTION_REQUIRED -> CANCELLED`, or back to the status it was entered from.
+  The origin is stored in `Task.intervention_origin` (check constraint: it must be
+  set whenever the status is `INTERVENTION_REQUIRED`) and cleared on exit.
+- `DISPUTED -> COMPLETED | CANCELLED`.
+- `EXPIRED -> CANCELLED | PUBLISHED` (relist).
+- `FAILED_DELIVERY -> INTERVENTION_REQUIRED | CANCELLED`.
+
+Every one of those edges is staff-only: `STAFF_ONLY_SOURCES` in
+`state_service.py` refuses a customer or executor before the machine is even
+consulted, and the tests assert that a refused attempt writes neither a status
+change nor a history row. `COMPLETED` and `CANCELLED` remain terminal.
 
 ## D6. Where the fraud-review origin is stored
 

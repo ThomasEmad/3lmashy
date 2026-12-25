@@ -46,6 +46,17 @@ STAFF_TARGETS = frozenset(
     {TaskStatus.INTERVENTION_REQUIRED, TaskStatus.FRAUD_REVIEW, TaskStatus.EXPIRED}
 )
 
+#: Statuses only staff may move a task out of. Customers and executors can never
+#: drive an exit from intervention, dispute, expiry or a failed delivery.
+STAFF_ONLY_SOURCES = frozenset(
+    {
+        TaskStatus.INTERVENTION_REQUIRED,
+        TaskStatus.DISPUTED,
+        TaskStatus.EXPIRED,
+        TaskStatus.FAILED_DELIVERY,
+    }
+)
+
 
 def _assigned_executor_id(task: Task) -> int | None:
     offer = task.accepted_offer
@@ -67,15 +78,24 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
     role = actor.role
     from_status = task.status
 
+    if from_status in STAFF_ONLY_SOURCES and role != UserRole.STAFF:
+        raise RoleNotAllowed(
+            f"Only staff can move a task out of {from_status}.",
+            details={"to": to_status, "from": from_status},
+        )
+
     if role == UserRole.STAFF:
         if to_status in STAFF_TARGETS:
+            return
+        if from_status in STAFF_ONLY_SOURCES:
+            # Resolving an intervention, dispute, expiry or failed delivery.
             return
         if from_status == TaskStatus.FRAUD_REVIEW:
             # Returning a task from fraud review to its recorded origin.
             return
         raise RoleNotAllowed(
-            "Staff can move tasks into intervention, fraud review or expiry, and back out of "
-            "fraud review.",
+            "Staff can move tasks into intervention, fraud review or expiry, and resolve "
+            "intervention, dispute, expiry, failed delivery and fraud review.",
             details={"to": to_status, "from": from_status},
         )
 
@@ -133,7 +153,9 @@ def _apply_locked(
             f"The task is already {to_status}.", details={"from": from_status, "to": to_status}
         )
 
-    state_machine.assert_allowed(from_status, to_status, task.fraud_review_origin)
+    state_machine.assert_allowed(
+        from_status, to_status, task.fraud_review_origin, task.intervention_origin
+    )
     if not system:
         authorize_transition(actor, task, to_status)
 
@@ -146,6 +168,13 @@ def _apply_locked(
     elif from_status == TaskStatus.FRAUD_REVIEW:
         task.fraud_review_origin = ""
         update_fields.append("fraud_review_origin")
+
+    if to_status == TaskStatus.INTERVENTION_REQUIRED:
+        task.intervention_origin = from_status
+        update_fields.append("intervention_origin")
+    elif from_status == TaskStatus.INTERVENTION_REQUIRED:
+        task.intervention_origin = ""
+        update_fields.append("intervention_origin")
 
     if to_status == TaskStatus.PUBLISHED and task.published_at is None:
         task.published_at = timezone.now()

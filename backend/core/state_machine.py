@@ -17,14 +17,28 @@ from core.statuses import TaskStatus
 #: The transition table. A status absent from this mapping, or mapped to an
 #: empty set, is terminal.
 TRANSITIONS: dict[str, frozenset[str]] = {
-    TaskStatus.CREATED: frozenset({TaskStatus.PUBLISHED, TaskStatus.CANCELLED}),
+    TaskStatus.CREATED: frozenset(
+        {TaskStatus.PUBLISHED, TaskStatus.CANCELLED, TaskStatus.INTERVENTION_REQUIRED}
+    ),
     TaskStatus.PUBLISHED: frozenset(
-        {TaskStatus.RECEIVING_OFFERS, TaskStatus.EXPIRED, TaskStatus.CANCELLED}
+        {
+            TaskStatus.RECEIVING_OFFERS,
+            TaskStatus.EXPIRED,
+            TaskStatus.CANCELLED,
+            TaskStatus.INTERVENTION_REQUIRED,
+        }
     ),
     TaskStatus.RECEIVING_OFFERS: frozenset(
-        {TaskStatus.OFFER_SELECTED, TaskStatus.EXPIRED, TaskStatus.CANCELLED}
+        {
+            TaskStatus.OFFER_SELECTED,
+            TaskStatus.EXPIRED,
+            TaskStatus.CANCELLED,
+            TaskStatus.INTERVENTION_REQUIRED,
+        }
     ),
-    TaskStatus.OFFER_SELECTED: frozenset({TaskStatus.ACCEPTED, TaskStatus.CANCELLED}),
+    TaskStatus.OFFER_SELECTED: frozenset(
+        {TaskStatus.ACCEPTED, TaskStatus.CANCELLED, TaskStatus.INTERVENTION_REQUIRED}
+    ),
     TaskStatus.ACCEPTED: frozenset(
         {TaskStatus.GOING_TO_PICKUP, TaskStatus.CANCELLED, TaskStatus.INTERVENTION_REQUIRED}
     ),
@@ -40,11 +54,14 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     TaskStatus.DELIVERED: frozenset({TaskStatus.COMPLETED, TaskStatus.DISPUTED}),
     TaskStatus.COMPLETED: frozenset({TaskStatus.DISPUTED}),
     TaskStatus.CANCELLED: frozenset(),
-    TaskStatus.EXPIRED: frozenset(),
-    TaskStatus.DISPUTED: frozenset(),
-    TaskStatus.INTERVENTION_REQUIRED: frozenset(),
+    TaskStatus.EXPIRED: frozenset({TaskStatus.CANCELLED, TaskStatus.PUBLISHED}),
+    TaskStatus.DISPUTED: frozenset({TaskStatus.COMPLETED, TaskStatus.CANCELLED}),
+    # CANCELLED, plus a return to the status it was entered from (dynamic).
+    TaskStatus.INTERVENTION_REQUIRED: frozenset({TaskStatus.CANCELLED}),
     TaskStatus.FRAUD_REVIEW: frozenset(),
-    TaskStatus.FAILED_DELIVERY: frozenset(),
+    TaskStatus.FAILED_DELIVERY: frozenset(
+        {TaskStatus.INTERVENTION_REQUIRED, TaskStatus.CANCELLED}
+    ),
 }
 
 #: FRAUD_REVIEW is reachable from every status except these two.
@@ -58,7 +75,11 @@ def _can_enter_fraud_review(from_status: str) -> bool:
     )
 
 
-def allowed_targets(from_status: str, fraud_review_origin: str | None = None) -> frozenset[str]:
+def allowed_targets(
+    from_status: str,
+    fraud_review_origin: str | None = None,
+    intervention_origin: str | None = None,
+) -> frozenset[str]:
     """Return every status reachable from *from_status* in one step."""
     if from_status == TaskStatus.FRAUD_REVIEW:
         # The only exit is the status the machine recorded as the origin.
@@ -67,19 +88,31 @@ def allowed_targets(from_status: str, fraud_review_origin: str | None = None) ->
         return frozenset()
 
     targets = set(TRANSITIONS.get(from_status, frozenset()))
+
+    if from_status == TaskStatus.INTERVENTION_REQUIRED:
+        # Intervention can resume the task where it was interrupted, or cancel it.
+        if intervention_origin and intervention_origin != TaskStatus.INTERVENTION_REQUIRED:
+            targets.add(intervention_origin)
+
     if _can_enter_fraud_review(from_status):
         targets.add(TaskStatus.FRAUD_REVIEW)
     return frozenset(targets)
 
 
-def is_allowed(from_status: str, to_status: str, fraud_review_origin: str | None = None) -> bool:
-    return to_status in allowed_targets(from_status, fraud_review_origin)
+def is_allowed(
+    from_status: str,
+    to_status: str,
+    fraud_review_origin: str | None = None,
+    intervention_origin: str | None = None,
+) -> bool:
+    return to_status in allowed_targets(from_status, fraud_review_origin, intervention_origin)
 
 
 def assert_allowed(
     from_status: str,
     to_status: str,
     fraud_review_origin: str | None = None,
+    intervention_origin: str | None = None,
 ) -> None:
     """Raise :class:`InvalidTransition` unless the move is in the table."""
     if to_status not in TaskStatus.values:
@@ -87,13 +120,15 @@ def assert_allowed(
             f"{to_status!r} is not a task status.",
             details={"from": from_status, "to": to_status},
         )
-    if is_allowed(from_status, to_status, fraud_review_origin):
+    if is_allowed(from_status, to_status, fraud_review_origin, intervention_origin):
         return
     raise InvalidTransition(
         f"A task cannot move from {from_status} to {to_status}.",
         details={
             "from": from_status,
             "to": to_status,
-            "allowed": sorted(allowed_targets(from_status, fraud_review_origin)),
+            "allowed": sorted(
+                allowed_targets(from_status, fraud_review_origin, intervention_origin)
+            ),
         },
     )

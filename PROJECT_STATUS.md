@@ -32,13 +32,13 @@ Suite: **81 tests, all passing** against PostgreSQL.
 
 ## Known issues / open questions
 
-1. `INTERVENTION_REQUIRED`, `DISPUTED`, `EXPIRED`, `FAILED_DELIVERY` have no outgoing
-   transitions in the specified table — see DECISIONS.md D5. Needs a product decision.
-2. Staff cannot intervene before a task is accepted (same D5).
-3. One role per account; PRD implies a user may be customer and executor (D3).
-4. Neon has not been exercised yet: the pooled `DATABASE_URL` in the vault needs the
-   user's sandbox-approval before the agent can read it. All results above are from a
-   local PostgreSQL 16 instance. The Neon run is the remaining verification step.
+1. ~~Transition-table gaps~~ — closed by decision (DECISIONS.md D5): staff can intervene
+   from any live status, and intervention, dispute, expiry and failed delivery all have
+   exits. Eleven tests cover the new edges and the staff-only policy.
+2. One role per account; PRD implies a user may be customer and executor (D3).
+3. Neon carries a pre-existing schema in `neondb` from the earlier z.ai build (18 tables,
+   UUID primary keys, one user row). It was left untouched; the stage-1 schema lives in a
+   separate database, `threelmashy_stage1`, on the same project.
 
 ## Next concrete tasks
 
