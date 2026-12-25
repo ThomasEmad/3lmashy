@@ -27,6 +27,11 @@ class BaseOTPProvider(ABC):
         """Deliver *code* to *phone*. Raise on delivery failure."""
 
 
+#: Development-only store of the most recent code per phone, so the local UI can
+#: show it. Never populated in production and never read outside DEBUG.
+DEV_LAST_CODES: dict[str, str] = {}
+
+
 class DevOTPProvider(BaseOTPProvider):
     """Development provider: writes the code to the server log, costs nothing.
 
@@ -37,6 +42,7 @@ class DevOTPProvider(BaseOTPProvider):
     name = "dev-log"
 
     def send(self, *, phone: str, code: str, purpose: str) -> None:
+        DEV_LAST_CODES[phone] = code
         if not settings.DEBUG:
             logger.warning(
                 "development OTP provider is active while DEBUG is false",

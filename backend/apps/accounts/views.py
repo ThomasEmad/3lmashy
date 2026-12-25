@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
+from django.middleware.csrf import get_token
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -33,6 +34,55 @@ def _client_ip(request) -> str | None:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.META.get("REMOTE_ADDR")
+
+
+class CsrfTokenView(APIView):
+    """Hand a browser client a CSRF token and set the cookie.
+
+    DRF session authentication requires the header on authenticated writes; the
+    Next.js client fetches this once and sends ``X-CSRFToken``.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        token = get_token(request)
+        response = Response({"csrfToken": token})
+        response.set_cookie(
+            settings.CSRF_COOKIE_NAME,
+            token,
+            samesite=settings.CSRF_COOKIE_SAMESITE,
+            secure=settings.CSRF_COOKIE_SECURE,
+            httponly=False,
+        )
+        return response
+
+
+class DevOTPCodeView(APIView):
+    """Development-only: return the last OTP code for a phone.
+
+    Hard-gated: it exists only when DEBUG is on *and* the development provider is
+    the configured one. In production this returns 404 and the module-level code
+    store is never written.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from apps.accounts.otp import DEV_LAST_CODES
+        from apps.accounts.phones import normalize_phone
+        from core.exceptions import NotFound
+
+        if not settings.DEBUG or not settings.OTP_PROVIDER.endswith("DevOTPProvider"):
+            raise NotFound("Not available.")
+
+        phone = normalize_phone(request.query_params.get("phone", ""))
+        code = DEV_LAST_CODES.get(phone)
+        if code is None:
+            raise NotFound("No development code was issued for this number yet.")
+        return Response({"code": code, "provider": "development"})
 
 
 class RegisterView(APIView):
@@ -115,6 +165,8 @@ class LoginView(APIView):
         data = serializer.validated_data
         user = authenticate_user(phone=data["phone"], password=data["password"])
         django_login(request, user)
+        if not request.session.session_key:
+            request.session.save()
         create_auth_session(
             user=user,
             session_key=request.session.session_key,

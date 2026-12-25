@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser, getTasks } from "@/lib/api";
+import { AcceptTaskButton } from "@/components/AcceptTaskButton";
+import { EmptyState } from "@/components/ui";
+import { dateTime, money } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+export default async function AvailableTasksPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "EXECUTOR") redirect("/tasks");
+
+  const tasks = await getTasks("?status=PUBLISHED&status=RECEIVING_OFFERS");
+
+  return (
+    <div className="container-page">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold">طلبات متاحة</h1>
+        <p className="mt-2 text-sm text-muted">
+          الطلبات المنشورة اللي تقدر تستلمها دلوقتي. أول ما تستلم، بتتحول لصفحة طلباتك.
+        </p>
+      </div>
+
+      {tasks.length === 0 ? (
+        <EmptyState
+          title="مفيش طلبات متاحة الآن"
+          body="الطلبات الجديدة بتظهر هنا أول ما العملاء ينشروها. ارجع بعد شوية."
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {tasks.map((task) => (
+            <article key={task.id} className="card flex flex-col p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <Link href={`/tasks/${task.id}`} className="min-w-0">
+                  <p className="truncate font-display text-base font-bold">{task.title}</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {task.category_name_ar} · #{task.id}
+                  </p>
+                </Link>
+                <span className="num shrink-0 rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-700">
+                  {money(task.budget_piasters)}
+                </span>
+              </div>
+              <div className="mt-4 space-y-2 text-xs text-ink-soft">
+                <p className="flex items-start gap-2">
+                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-600" />
+                  {task.pickup_address}
+                </p>
+                {task.destination_address ? (
+                  <p className="flex items-start gap-2">
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-saffron-400" />
+                    {task.destination_address}
+                  </p>
+                ) : null}
+              </div>
+              <p className="mt-3 text-[11px] text-muted">
+                {task.scheduled_at ? `ميعاد التنفيذ: ${dateTime(task.scheduled_at)}` : "من غير ميعاد محدد"}
+              </p>
+              <div className="mt-4 border-t border-line pt-3">
+                <AcceptTaskButton taskId={task.id} />
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-body: "IBM Plex Sans Arabic";
+  --font-display: "Noto Kufi Arabic";
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-sand text-ink font-sans antialiased; }
+  h1, h2, h3, h4 { @apply font-display text-ink; letter-spacing: -0.01em; }
+  ::selection { @apply bg-brand-100 text-brand-900; }
+  :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-sand; }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
+  .card { @apply rounded-2xl border border-line bg-surface shadow-card; }
+  .num { font-variant-numeric: tabular-nums; }
+  .skeleton { @apply animate-pulse rounded-lg bg-line/60; }
+}

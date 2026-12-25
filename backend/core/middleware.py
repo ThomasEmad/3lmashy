@@ -46,3 +46,22 @@ class StructuredRequestLogMiddleware:
             },
         )
         return response
+
+
+class ApiSlashMiddleware:
+    """Accept ``/api/...`` paths with or without a trailing slash.
+
+    The Next.js rewrite proxy forwards ``/api/v1/auth/login/`` as
+    ``/api/v1/auth/login`` (it drops the trailing slash). With APPEND_SLASH on,
+    Django answered with a 308 back to the slashed path and the browser looped.
+    Normalising the path here keeps both callers working and avoids redirects.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = request.path_info
+        if path.startswith("/api/") and not path.endswith("/"):
+            request.path_info = f"{path}/"
+        return self.get_response(request)

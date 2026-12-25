@@ -46,8 +46,11 @@ INSTALLED_APPS = [
     "apps.audit",
 ]
 
+APPEND_SLASH = False
+
 MIDDLEWARE = [
     "core.middleware.RequestIDMiddleware",
+    "core.middleware.ApiSlashMiddleware",
     "core.middleware.StructuredRequestLogMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

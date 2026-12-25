@@ -1,0 +1,42 @@
+import Link from "next/link";
+import type { Task } from "@/lib/types";
+import { dateTime, money } from "@/lib/format";
+import { StatusChip } from "./StatusChip";
+
+export function TaskCard({ task, href }: { task: Task; href?: string }) {
+  return (
+    <Link
+      href={href ?? `/tasks/${task.id}`}
+      className="card block p-4 transition hover:border-brand-300 hover:shadow-lift sm:p-5"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-display text-base font-bold">{task.title}</p>
+          <p className="mt-1 text-xs text-muted">
+            {task.category_name_ar} · #{task.id}
+          </p>
+        </div>
+        <StatusChip status={task.status} />
+      </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <dt className="text-muted">الميزانية</dt>
+          <dd className="num mt-0.5 font-semibold">{money(task.budget_piasters)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">الإجمالي</dt>
+          <dd className="num mt-0.5 font-semibold">{money(task.order_value_piasters)}</dd>
+        </div>
+        <div className="col-span-2">
+          <dt className="text-muted">من</dt>
+          <dd className="mt-0.5 truncate">{task.pickup_address}</dd>
+        </div>
+      </dl>
+
+      <p className="mt-3 border-t border-line/70 pt-3 text-[11px] text-muted">
+        {task.scheduled_at ? `ميعاد التنفيذ: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
+      </p>
+    </Link>
+  );
+}

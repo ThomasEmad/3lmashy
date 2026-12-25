@@ -1,0 +1,151 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getCurrentUser, getTask } from "@/lib/api";
+import { StatusChip } from "@/components/StatusChip";
+import { Timeline } from "@/components/Timeline";
+import { TaskActions } from "@/components/TaskActions";
+import { Card } from "@/components/ui";
+import { dateTime, money, STATUS_LABELS } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const task = await getTask(id);
+  if (!task) notFound();
+
+  const history = task.state_history ?? [];
+  const acceptedOffer = task.offers?.find((offer) => offer.id === task.accepted_offer);
+  const breakdown = [
+    { label: "ميزانية التنفيذ", value: task.budget_piasters ?? 0 },
+    { label: "مبلغ الشراء", value: task.approved_purchase_amount_piasters ?? 0 },
+    { label: "عمولة المنصة", value: task.commission_piasters ?? 0 },
+    { label: "رسوم الخدمة", value: task.service_fee_piasters ?? 0 },
+  ];
+
+  return (
+    <div className="container-page max-w-4xl space-y-5">
+      <Link href={user.role === "STAFF" ? "/staff/tasks" : "/tasks"} className="text-sm text-muted hover:text-ink">
+        ← رجوع للطلبات
+      </Link>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <StatusChip status={task.status} />
+              <span className="text-xs text-muted">#{task.id}</span>
+            </div>
+            <h1 className="mt-3 font-display text-2xl font-bold">{task.title}</h1>
+            <p className="mt-1 text-sm text-muted">
+              {task.category_name_ar} · صاحب الطلب: {task.customer_name}
+            </p>
+          </div>
+          <div className="text-end">
+            <p className="text-xs text-muted">إجمالي قيمة الطلب</p>
+            <p className="num text-xl font-bold text-brand-700">{money(task.order_value_piasters)}</p>
+          </div>
+        </div>
+
+        {task.description ? (
+          <p className="mt-4 rounded-xl bg-sand p-4 text-sm leading-relaxed text-ink-soft">{task.description}</p>
+        ) : null}
+
+        <div className="mt-5">
+          <TaskActions task={task} role={user.role} userId={user.id} />
+        </div>
+      </Card>
+
+      <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <Card>
+          <h2 className="font-display text-base font-bold">مسار الطلب</h2>
+          <p className="mb-4 mt-1 text-xs text-muted">
+            كل تغيير في الحالة بيتسجل بوقته وصاحبه، ومفيش خطوة بتتخطى.
+          </p>
+          <Timeline rows={history} />
+        </Card>
+
+        <div className="space-y-5">
+          <Card>
+            <h2 className="font-display text-base font-bold">التفاصيل</h2>
+            <dl className="mt-4 space-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted">الاستلام</dt>
+                <dd className="mt-0.5">{task.pickup_address}</dd>
+              </div>
+              {task.destination_address ? (
+                <div>
+                  <dt className="text-xs text-muted">الوصول</dt>
+                  <dd className="mt-0.5">{task.destination_address}</dd>
+                </div>
+              ) : null}
+              <div>
+                <dt className="text-xs text-muted">ميعاد التنفيذ</dt>
+                <dd className="mt-0.5">{dateTime(task.scheduled_at)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">المنفّذ</dt>
+                <dd className="mt-0.5">
+                  {acceptedOffer ? acceptedOffer.executor_name : "لسه مفيش منفّذ مستلم الطلب"}
+                </dd>
+              </div>
+              {task.category_data && Object.keys(task.category_data).length > 0 ? (
+                <div>
+                  <dt className="text-xs text-muted">بيانات التصنيف</dt>
+                  <dd className="mt-1 space-y-1">
+                    {Object.entries(task.category_data).map(([key, value]) => (
+                      <p key={key} className="text-xs">
+                        <span className="text-muted">{key}: </span>
+                        {String(value)}
+                      </p>
+                    ))}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </Card>
+
+          <Card>
+            <h2 className="font-display text-base font-bold">حساب القيمة</h2>
+            <ul className="mt-4 space-y-2 text-sm">
+              {breakdown.map((row) => (
+                <li key={row.label} className="flex items-center justify-between">
+                  <span className="text-muted">{row.label}</span>
+                  <span className="num">{money(row.value)}</span>
+                </li>
+              ))}
+              <li className="flex items-center justify-between border-t border-line pt-2 font-bold">
+                <span>الإجمالي</span>
+                <span className="num text-brand-700">{money(task.order_value_piasters)}</span>
+              </li>
+            </ul>
+            <p className="mt-3 text-[11px] text-muted">
+              الحد الأقصى لقيمة الطلب 1,000 ج.م، والقرش هو وحدة الحساب داخل النظام.
+            </p>
+          </Card>
+
+          {task.fraud_review_origin || task.intervention_origin ? (
+            <Card>
+              <h2 className="font-display text-base font-bold">ملاحظات إدارية</h2>
+              {task.intervention_origin ? (
+                <p className="mt-2 text-xs text-ink-soft">
+                  الطلب دخل مرحلة التدخل وهو في حالة:{" "}
+                  {STATUS_LABELS[task.intervention_origin] ?? task.intervention_origin}
+                </p>
+              ) : null}
+              {task.fraud_review_origin ? (
+                <p className="mt-2 text-xs text-ink-soft">
+                  الطلب تحت مراجعة الأمان، وجاي من:{" "}
+                  {STATUS_LABELS[task.fraud_review_origin] ?? task.fraud_review_origin}
+                </p>
+              ) : null}
+            </Card>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

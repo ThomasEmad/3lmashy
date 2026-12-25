@@ -176,12 +176,18 @@ def verify_otp(*, phone: str, purpose: str, code: str) -> OTPCode:
 def create_auth_session(
     *, user: User, session_key: str, ip_address: str | None, user_agent: str = ""
 ) -> AuthSession:
-    return AuthSession.objects.create(
-        user=user,
+    # A second login in the same browser session reuses the same key, so this
+    # must upsert rather than insert.
+    session, _ = AuthSession.objects.update_or_create(
         session_key=session_key,
-        ip_address=ip_address,
-        user_agent=(user_agent or "")[:300],
+        defaults={
+            "user": user,
+            "ip_address": ip_address,
+            "user_agent": (user_agent or "")[:300],
+            "revoked_at": None,
+        },
     )
+    return session
 
 
 def revoke_auth_session(*, session_key: str) -> int:
