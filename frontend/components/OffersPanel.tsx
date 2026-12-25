@@ -40,6 +40,7 @@ function factorPercent(value: number): number {
 export function OffersPanel({ task, role, userId }: { task: Task; role: Role; userId: number }) {
   const router = useRouter();
   const [payload, setPayload] = useState<Payload | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [amount, setAmount] = useState<string>((task.budget_piasters / 100).toFixed(0));
@@ -55,7 +56,8 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
     api
       .get(`/api/v1/tasks/${task.id}/offers/`)
       .then((data) => {
-        if (alive) setPayload(data as Payload);
+        if (!alive) return;
+        setPayload(data as Payload);
       })
       .catch((caught) => {
         if (alive && caught instanceof RequestFailed) setError(caught.message);
@@ -115,6 +117,15 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
   const offers = payload?.offers ?? [];
   const mine = isExecutor ? offers.find((offer) => offer.executor === userId) : undefined;
 
+  // An executor who already has an offer edits it, so the form starts from
+  // what they said rather than from the customer's budget.
+  if (!hydrated && mine && mine.status === "PENDING") {
+    setHydrated(true);
+    setAmount((mine.amount_piasters / 100).toFixed(0));
+    setEta(mine.eta_minutes ? String(mine.eta_minutes) : "");
+    setMessage(mine.message ?? "");
+  }
+
   if (!isOwner && !isExecutor) return null;
 
   return (
@@ -127,6 +138,11 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
               ? "المنفذين بيقولوا سعرهم ووقتهم، وانت تختار. الترتيب مش بالسعر لوحده."
               : "قول سعرك وممكن توصل امتى، وصاحب المشوار هو اللي يختار."}
           </p>
+          {isOwner && offers.length > 0 ? (
+            <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              الترتيب جاي من السعر والسرعة والالتزام والثقة والتوثيق، مش من السعر لوحده.
+            </p>
+          ) : null}
         </div>
         {isOwner && offers.length > 0 ? (
           <span className="num rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
@@ -267,14 +283,12 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                   ))}
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <p className="text-[11px] text-muted">
-                    ترتيب العرض جاي من السعر والسرعة والالتزام والثقة والتوثيق، مش من السعر لوحده.
-                  </p>
+                <div className="mt-3">
                   <Button
                     type="button"
                     onClick={() => choose(offer.id)}
                     disabled={busy || task.status !== "RECEIVING_OFFERS"}
+                    className="w-full sm:w-auto"
                   >
                     اختار العرض ده
                   </Button>
