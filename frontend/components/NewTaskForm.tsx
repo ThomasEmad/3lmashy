@@ -18,7 +18,10 @@ export function NewTaskForm() {
   const [description, setDescription] = useState("");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledHour, setScheduledHour] = useState("10");
+  const [scheduledMinute, setScheduledMinute] = useState("00");
+  const [scheduledMeridiem, setScheduledMeridiem] = useState("AM");
   const [budget, setBudget] = useState("");
   const [purchase, setPurchase] = useState("");
   const [values, setValues] = useState<Record<string, string | boolean>>({});
@@ -37,6 +40,33 @@ export function NewTaskForm() {
   }, [slug]);
 
   const category = useMemo(() => categories.find((item) => item.slug === slug), [categories, slug]);
+
+  const dayOptions = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat("ar-EG", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Array.from({ length: 30 }, (_, index) => {
+      const day = new Date(today);
+      day.setDate(today.getDate() + index);
+      const value = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(
+        day.getDate(),
+      ).padStart(2, "0")}`;
+      const prefix = index === 0 ? "اليوم — " : index === 1 ? "غدًا — " : "";
+      return { value, label: `${prefix}${formatter.format(day)}` };
+    });
+  }, []);
+
+  const scheduledIso = useMemo(() => {
+    if (!scheduledDate) return null;
+    const [year, month, day] = scheduledDate.split("-").map(Number);
+    const hour = Number(scheduledHour) % 12 + (scheduledMeridiem === "PM" ? 12 : 0);
+    const date = new Date(year, month - 1, day, hour, Number(scheduledMinute));
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }, [scheduledDate, scheduledHour, scheduledMinute, scheduledMeridiem]);
   const budgetPiasters = egpToPiasters(budget);
   const purchasePiasters = egpToPiasters(purchase);
   const total = budgetPiasters + purchasePiasters;
@@ -67,7 +97,7 @@ export function NewTaskForm() {
         category_data: categoryData,
         pickup_address: pickup,
         destination_address: destination,
-        scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+        scheduled_at: scheduledIso,
         budget_egp: budget,
         approved_purchase_amount_egp: purchase || "0.00",
       })) as Task;
@@ -183,13 +213,69 @@ export function NewTaskForm() {
             placeholder="مثال: ٥ شارع الهرم، الجيزة"
           />
         </Field>
-        <Field label="ميعاد التنفيذ" htmlFor="scheduled" hint="اختياري">
-          <Input
-            id="scheduled"
-            type="datetime-local"
-            value={scheduledAt}
-            onChange={(event) => setScheduledAt(event.target.value)}
-          />
+        <Field label="ميعاد التنفيذ" htmlFor="scheduled-date" hint="اختياري — اختار اليوم والساعة">
+          <div className="space-y-2">
+            <Select
+              id="scheduled-date"
+              value={scheduledDate}
+              onChange={(event) => setScheduledDate(event.target.value)}
+            >
+              <option value="">من غير ميعاد محدد</option>
+              {dayOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <div className="grid grid-cols-3 gap-2">
+              <Select
+                aria-label="الساعة"
+                value={scheduledHour}
+                disabled={!scheduledDate}
+                onChange={(event) => setScheduledHour(event.target.value)}
+              >
+                {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
+                  <option key={hour} value={hour}>
+                    الساعة {hour}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="الدقيقة"
+                value={scheduledMinute}
+                disabled={!scheduledDate}
+                onChange={(event) => setScheduledMinute(event.target.value)}
+              >
+                {Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, "0")).map(
+                  (minute) => (
+                    <option key={minute} value={minute}>
+                      {minute} دقيقة
+                    </option>
+                  ),
+                )}
+              </Select>
+              <Select
+                aria-label="صباحًا أم مساءً"
+                value={scheduledMeridiem}
+                disabled={!scheduledDate}
+                onChange={(event) => setScheduledMeridiem(event.target.value)}
+              >
+                <option value="AM">صباحًا</option>
+                <option value="PM">مساءً</option>
+              </Select>
+            </div>
+            <p className="text-xs text-muted">
+              {scheduledDate
+                ? `الطلب مجدول: ${new Intl.DateTimeFormat("ar-EG", {
+                    weekday: "long",
+                    day: "numeric",
+                    month: "long",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }).format(new Date(scheduledIso ?? Date.now()))}`
+                : "لو سيبته فاضي، الطلب بيتنشر من غير ميعاد محدد."}
+            </p>
+          </div>
         </Field>
       </Card>
 

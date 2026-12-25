@@ -5,7 +5,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { Timeline } from "@/components/Timeline";
 import { TaskActions } from "@/components/TaskActions";
 import { Card } from "@/components/ui";
-import { dateTime, money, STATUS_LABELS } from "@/lib/format";
+import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,15 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
   const history = task.state_history ?? [];
   const acceptedOffer = task.offers?.find((offer) => offer.id === task.accepted_offer);
+  const specLabels = new Map(
+    (task.category_data_spec ?? []).map((field) => [field.key, field.label_ar]),
+  );
+  const categoryRows = Object.entries(task.category_data ?? {}).map(([key, value]) => ({
+    key,
+    label: specLabels.get(key) ?? key,
+    value: fieldValueLabel(value),
+  }));
+
   const breakdown = [
     { label: "ميزانية التنفيذ", value: task.budget_piasters ?? 0 },
     { label: "مبلغ الشراء", value: task.approved_purchase_amount_piasters ?? 0 },
@@ -92,14 +101,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                   {acceptedOffer ? acceptedOffer.executor_name : "لسه مفيش منفّذ مستلم الطلب"}
                 </dd>
               </div>
-              {task.category_data && Object.keys(task.category_data).length > 0 ? (
+              {categoryRows.length > 0 ? (
                 <div>
                   <dt className="text-xs text-muted">بيانات التصنيف</dt>
                   <dd className="mt-1 space-y-1">
-                    {Object.entries(task.category_data).map(([key, value]) => (
-                      <p key={key} className="text-xs">
-                        <span className="text-muted">{key}: </span>
-                        {String(value)}
+                    {categoryRows.map((row) => (
+                      <p key={row.key} className="text-xs">
+                        <span className="text-muted">{row.label}: </span>
+                        {row.value}
                       </p>
                     ))}
                   </dd>

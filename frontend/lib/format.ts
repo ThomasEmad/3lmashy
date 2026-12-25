@@ -81,3 +81,28 @@ export function shortDate(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(date);
 }
+
+/**
+ * System-generated state reasons are stored in English in the audit record.
+ * This maps them for display only; a reason typed by a person is shown exactly
+ * as typed, and the stored history is never rewritten.
+ */
+export const SYSTEM_REASON_LABELS: Record<string, string> = {
+  "Task created": "تم إنشاء الطلب",
+  "Customer published the task": "نشر العميل الطلب",
+  "Offers opened": "بدأ استقبال العروض",
+  "Offer selected": "تم اختيار عرض المنفّذ",
+  "Executor accepted the task": "استلم المنفّذ الطلب",
+};
+
+export function reasonLabel(reason: string): string {
+  if (!reason) return "";
+  return SYSTEM_REASON_LABELS[reason.trim()] ?? reason;
+}
+
+export function fieldValueLabel(value: unknown): string {
+  if (typeof value === "boolean") return value ? "أيوه" : "لأ";
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}

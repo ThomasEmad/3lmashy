@@ -75,6 +75,7 @@ export type Task = {
   created_at: string;
   description?: string;
   category_data?: Record<string, unknown>;
+  category_data_spec?: FieldSpec[];
   approved_purchase_amount_piasters?: number;
   commission_piasters?: number;
   service_fee_piasters?: number;

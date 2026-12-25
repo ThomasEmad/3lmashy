@@ -1,4 +1,4 @@
-import { STATUS_LABELS, dateTime } from "@/lib/format";
+import { STATUS_LABELS, dateTime, reasonLabel } from "@/lib/format";
 import type { StateHistoryRow } from "@/lib/types";
 
 export function Timeline({ rows }: { rows: StateHistoryRow[] }) {
@@ -25,7 +25,7 @@ export function Timeline({ rows }: { rows: StateHistoryRow[] }) {
             </div>
             <p className="mt-0.5 text-xs text-muted">
               {row.actor_name ?? (row.actor_role === "SYSTEM" ? "النظام" : "—")}
-              {row.reason ? ` · ${row.reason}` : ""}
+              {row.reason ? ` · ${reasonLabel(row.reason)}` : ""}
             </p>
           </li>
         );
