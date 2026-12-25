@@ -42,6 +42,16 @@ class OTPLogCapture(logging.Handler):
 
 
 @pytest.fixture(autouse=True)
+def _clear_throttle_cache():
+    """Rate-limit counters live in the cache; clear them so tests do not inherit them."""
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _dev_otp_provider(settings):
     """Tests run the development provider, which only delivers with DEBUG on.
 

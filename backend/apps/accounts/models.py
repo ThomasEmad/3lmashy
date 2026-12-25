@@ -24,6 +24,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Optional until the account is linked to one: Google Sign-In supplies a
     # verified address, and the email channel needs somewhere to send a code.
     email = models.EmailField(blank=True, null=True, unique=True)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
     name = models.CharField(max_length=150)
     role = models.CharField(max_length=16, choices=UserRole.choices, default=UserRole.CUSTOMER)
     staff_role = models.CharField(max_length=32, choices=StaffRole.choices, blank=True)
@@ -109,9 +110,16 @@ class AuthSession(models.Model):
 
 
 class OTPCode(models.Model):
-    """A one-time code, stored only as a hash."""
+    """A one-time code, stored only as a hash.
 
-    phone = models.CharField(max_length=20)
+    A code is delivered over exactly one channel: ``sms`` to a phone number or
+    ``email`` to an address. Both columns exist on every row so the same table
+    serves either route without a second model.
+    """
+
+    channel = models.CharField(max_length=10, default="sms")
+    phone = models.CharField(max_length=20, blank=True, default="")
+    email = models.EmailField(blank=True, default="")
     code_hash = models.CharField(max_length=128)
     purpose = models.CharField(max_length=32, choices=OTPPurpose.choices)
     expires_at = models.DateTimeField()
@@ -126,6 +134,7 @@ class OTPCode(models.Model):
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["phone", "purpose", "created_at"], name="otp_lookup_idx"),
+            models.Index(fields=["email", "purpose", "created_at"], name="otp_email_lookup_idx"),
         ]
         constraints = [
             models.CheckConstraint(
@@ -135,7 +144,7 @@ class OTPCode(models.Model):
         ]
 
     def __str__(self) -> str:  # pragma: no cover - representation only
-        return f"OTP {self.purpose} for {self.phone}"
+        return f"OTP {self.purpose} for {self.email or self.phone}"
 
     @property
     def is_expired(self) -> bool:

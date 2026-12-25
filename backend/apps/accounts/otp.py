@@ -140,8 +140,27 @@ class SmtpEmailProvider(BaseEmailProvider):
         )
 
 
-def delivery_channel() -> str:
+def get_email_provider() -> BaseEmailProvider:
+    """The configured email provider, built from settings."""
+    provider_class = import_string(settings.EMAIL_OTP_PROVIDER)
+    return provider_class()
+
+
+def email_delivery_channel() -> str:
+    """What the configured email provider really is, for honest status."""
+    try:
+        provider = get_email_provider()
+    except Exception:  # pragma: no cover - misconfiguration surfaces elsewhere
+        return "unavailable"
+    if not getattr(settings, "EMAIL_HOST_PASSWORD", ""):
+        return "unavailable"
+    return provider.name
+
+
+def delivery_channel(channel: str = "sms") -> str:
     """What the configured provider actually is, for honest status reporting."""
+    if channel == "email":
+        return email_delivery_channel()
     from django.conf import settings as django_settings
     from django.utils.module_loading import import_string
 

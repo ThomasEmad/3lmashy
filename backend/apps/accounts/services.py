@@ -50,6 +50,7 @@ def register_user(
     password: str,
     name: str,
     role: str = UserRole.CUSTOMER,
+    email: str = "",
     request_ip: str | None = None,
 ) -> User:
     """Create an account and send a registration OTP."""
@@ -79,10 +80,27 @@ def register_user(
             details={"field": "password"},
         ) from exc
 
+    cleaned_email = _clean_email(email) if email else ""
+    if cleaned_email and User.objects.filter(email=cleaned_email).exists():
+        raise BusinessRuleViolation(
+            "An account already uses this email address.",
+            code="email_already_registered",
+            details={"field": "email"},
+        )
+
     user = User.objects.create_user(
-        phone=normalized, password=password, name=cleaned_name, role=role
+        phone=normalized, password=password, name=cleaned_name, role=role, email=cleaned_email or None
     )
-    start_otp(phone=normalized, purpose=OTPPurpose.REGISTRATION, request_ip=request_ip)
+    # The code goes to the email when one was given, because that is the channel
+    # a person can actually receive today; the phone stays the login identity.
+    if cleaned_email:
+        start_otp(
+            email=cleaned_email,
+            purpose=OTPPurpose.REGISTRATION,
+            request_ip=request_ip,
+        )
+    else:
+        start_otp(phone=normalized, purpose=OTPPurpose.REGISTRATION, request_ip=request_ip)
     return user
 
 
@@ -96,20 +114,45 @@ def authenticate_user(*, phone: str, password: str) -> User:
     return user
 
 
-def start_otp(*, phone: str, purpose: str, request_ip: str | None = None) -> OTPCode:
-    """Create an OTP and hand it to the configured provider."""
+def _clean_email(email: str) -> str:
+    from django.core.exceptions import ValidationError as DjangoValidationError
+    from django.core.validators import validate_email
+
+    cleaned = (email or "").strip().lower()
+    try:
+        validate_email(cleaned)
+    except DjangoValidationError as exc:
+        raise ValidationFailed(
+            "That email address is not valid.", details={"field": "email"}
+        ) from exc
+    return cleaned
+
+
+def start_otp(
+    *,
+    phone: str | None = None,
+    email: str | None = None,
+    purpose: str,
+    request_ip: str | None = None,
+) -> OTPCode:
+    """Create an OTP and hand it to the provider for its channel."""
     if purpose not in OTPPurpose.values:
         raise ValidationFailed("Unknown verification purpose.", details={"field": "purpose"})
 
-    normalized = normalize_or_fail(phone)
     now = timezone.now()
+    if email:
+        channel = "email"
+        normalized = ""
+        address = _clean_email(email)
+        lookup = {"email": address, "purpose": purpose, "consumed_at__isnull": True}
+    else:
+        channel = "sms"
+        normalized = normalize_or_fail(phone or "")
+        address = ""
+        lookup = {"phone": normalized, "purpose": purpose, "consumed_at__isnull": True}
 
     cooldown = settings.OTP_RESEND_COOLDOWN_SECONDS
-    recent = (
-        OTPCode.objects.filter(phone=normalized, purpose=purpose, consumed_at__isnull=True)
-        .order_by("-created_at")
-        .first()
-    )
+    recent = OTPCode.objects.filter(**lookup).order_by("-created_at").first()
     if recent and (now - recent.created_at).total_seconds() < cooldown:
         raise BusinessRuleViolation(
             "A verification code was sent moments ago. Wait before requesting another.",
@@ -119,24 +162,40 @@ def start_otp(*, phone: str, purpose: str, request_ip: str | None = None) -> OTP
 
     code = _generate_code()
     otp = OTPCode.objects.create(
+        channel=channel,
         phone=normalized,
+        email=address,
         code_hash=make_password(code),
         purpose=purpose,
         expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS),
         max_attempts=settings.OTP_MAX_ATTEMPTS,
         request_ip=request_ip,
     )
-    get_otp_provider().send(phone=normalized, code=code, purpose=purpose)
+    if channel == "email":
+        from apps.accounts.otp import get_email_provider
+
+        get_email_provider().send(email=address, code=code, purpose=purpose)
+    else:
+        get_otp_provider().send(phone=normalized, code=code, purpose=purpose)
     return otp
 
 
 @transaction.atomic
-def verify_otp(*, phone: str, purpose: str, code: str) -> OTPCode:
+def verify_otp(
+    *, phone: str | None = None, email: str | None = None, purpose: str, code: str
+) -> OTPCode:
     """Consume a valid OTP or raise. Failed attempts are counted."""
-    normalized = normalize_or_fail(phone)
+    if email:
+        normalized = ""
+        address = _clean_email(email)
+        lookup = {"email": address, "purpose": purpose}
+    else:
+        normalized = normalize_or_fail(phone or "")
+        address = ""
+        lookup = {"phone": normalized, "purpose": purpose}
     otp = (
         OTPCode.objects.select_for_update()
-        .filter(phone=normalized, purpose=purpose)
+        .filter(**lookup)
         .order_by("-created_at")
         .first()
     )
@@ -162,13 +221,27 @@ def verify_otp(*, phone: str, purpose: str, code: str) -> OTPCode:
     otp.save(update_fields=["consumed_at"])
 
     if purpose in VERIFYING_PURPOSES:
-        user = User.objects.filter(phone=normalized).first()
-        if user is None:
-            raise NotFound("No account exists for this phone number.")
-        user.phone_verified_at = otp.consumed_at
-        if user.verification_status == VerificationStatus.UNVERIFIED:
-            user.verification_status = VerificationStatus.VERIFIED
-        user.save(update_fields=["phone_verified_at", "verification_status", "updated_at"])
+        if email:
+            user = User.objects.filter(email=address).first()
+            if user is None:
+                raise NotFound("No account exists for this email address.")
+            user.email_verified_at = otp.consumed_at
+            if not user.phone_verified_at:
+                # An email-verified account can still use the marketplace; the
+                # phone stays the way the two sides reach each other and is
+                # collected before publishing or accepting.
+                user.verification_status = VerificationStatus.VERIFIED
+            user.save(
+                update_fields=["email_verified_at", "verification_status", "updated_at"]
+            )
+        else:
+            user = User.objects.filter(phone=normalized).first()
+            if user is None:
+                raise NotFound("No account exists for this phone number.")
+            user.phone_verified_at = otp.consumed_at
+            if user.verification_status == VerificationStatus.UNVERIFIED:
+                user.verification_status = VerificationStatus.VERIFIED
+            user.save(update_fields=["phone_verified_at", "verification_status", "updated_at"])
 
     return otp
 

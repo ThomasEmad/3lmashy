@@ -104,6 +104,7 @@ class RegisterView(APIView):
             password=data["password"],
             name=data["name"],
             role=data.get("role", "CUSTOMER"),
+            email=data.get("email", ""),
             request_ip=_client_ip(request),
         )
         return Response(
@@ -111,7 +112,7 @@ class RegisterView(APIView):
                 "user": UserSerializer(user).data,
                 "otp": {
                     "purpose": "REGISTRATION",
-                    "delivery": delivery_channel(),
+                    "delivery": delivery_channel("email" if data.get("email") else "sms"),
                     "expires_in_seconds": settings.OTP_TTL_SECONDS,
                 },
             },
@@ -129,12 +130,15 @@ class OTPRequestView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         otp = start_otp(
-            phone=data["phone"], purpose=data["purpose"], request_ip=_client_ip(request)
+            phone=data.get("phone") or None,
+            email=data.get("email") or None,
+            purpose=data["purpose"],
+            request_ip=_client_ip(request),
         )
         return Response(
             {
                 "purpose": otp.purpose,
-                "delivery": delivery_channel(),
+                "delivery": delivery_channel("email" if data.get("email") else "sms"),
                 "expires_at": otp.expires_at,
                 "max_attempts": otp.max_attempts,
             },
@@ -151,11 +155,19 @@ class OTPVerifyView(APIView):
         serializer = OTPVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        verify_otp(phone=data["phone"], purpose=data["purpose"], code=data["code"])
+        verify_otp(
+            phone=data.get("phone") or None,
+            email=data.get("email") or None,
+            purpose=data["purpose"],
+            code=data["code"],
+        )
         from apps.accounts.models import User
         from apps.accounts.phones import normalize_phone
 
-        user = User.objects.get(phone=normalize_phone(data["phone"]))
+        if data.get("email"):
+            user = User.objects.get(email=data["email"].strip().lower())
+        else:
+            user = User.objects.get(phone=normalize_phone(data["phone"]))
         return Response({"verified": True, "user": UserSerializer(user).data})
 
 

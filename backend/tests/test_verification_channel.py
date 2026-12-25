@@ -66,3 +66,64 @@ def test_smtp_provider_refuses_without_a_password(settings):
     settings.EMAIL_HOST_PASSWORD = ""
     with pytest.raises(VerificationChannelUnavailable):
         SmtpEmailProvider().send(email="someone@example.com", code="654321", purpose="REGISTRATION")
+
+
+@pytest.mark.django_db
+def test_email_code_verifies_an_account(api_client, settings, mailoutbox):
+    from django.core.mail import EmailMessage
+
+    settings.DEBUG = False
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.EMAIL_HOST_PASSWORD = "app-password-for-tests"
+    settings.DEFAULT_FROM_EMAIL = "3lmashy@example.com"
+
+    created = api_client.post(
+        "/api/v1/auth/register/",
+        {
+            "phone": "01000000123",
+            "email": "someone@example.com",
+            "name": "منة الله",
+            "password": "StrongPass!2026",
+            "role": "CUSTOMER",
+        },
+        format="json",
+    )
+    assert created.status_code == 201, created.data
+    assert len(mailoutbox) == 1
+    code = next(
+        word for word in mailoutbox[0].body.split() if word.isdigit() and len(word) == 6
+    )
+
+    verified = api_client.post(
+        "/api/v1/auth/otp/verify/",
+        {"email": "someone@example.com", "purpose": "REGISTRATION", "code": code},
+        format="json",
+    )
+    assert verified.status_code == 200, verified.data
+    assert verified.data["user"]["verification_status"] == "VERIFIED"
+
+    from apps.accounts.models import User
+
+    user = User.objects.get(email="someone@example.com")
+    assert user.email_verified_at is not None
+    assert user.phone_verified_at is None
+
+
+@pytest.mark.django_db
+def test_a_second_account_cannot_take_the_same_email(api_client, settings, mailoutbox):
+    settings.DEBUG = True
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    settings.EMAIL_HOST_PASSWORD = "app-password-for-tests"
+    first = api_client.post(
+        "/api/v1/auth/register/",
+        {"phone": "01000000124", "email": "same@example.com", "name": "أحمد", "password": "StrongPass!2026"},
+        format="json",
+    )
+    assert first.status_code == 201
+    second = api_client.post(
+        "/api/v1/auth/register/",
+        {"phone": "01000000125", "email": "same@example.com", "name": "سارة", "password": "StrongPass!2026"},
+        format="json",
+    )
+    assert second.status_code == 422
+    assert second.data["error"]["code"] == "email_already_registered"

@@ -28,6 +28,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20)
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     name = serializers.CharField(max_length=150)
     role = serializers.ChoiceField(
@@ -40,13 +41,26 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
 
-class OTPRequestSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=20)
+class _ChannelSerializer(serializers.Serializer):
+    """A code goes to one place: a phone number or an email address."""
+
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        if bool(attrs.get("phone")) == bool(attrs.get("email")):
+            raise serializers.ValidationError(
+                "Give either a phone number or an email address.",
+                code="channel_required",
+            )
+        return attrs
+
+
+class OTPRequestSerializer(_ChannelSerializer):
     purpose = serializers.ChoiceField(choices=OTPPurpose.choices, default=OTPPurpose.REGISTRATION)
 
 
-class OTPVerifySerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=20)
+class OTPVerifySerializer(_ChannelSerializer):
     purpose = serializers.ChoiceField(choices=OTPPurpose.choices, default=OTPPurpose.REGISTRATION)
     code = serializers.RegexField(r"^\d{4,8}$", error_messages={"invalid": "Enter the numeric code."})
 
