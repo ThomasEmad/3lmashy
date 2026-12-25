@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { apiGet, getCurrentUser } from "@/lib/api";
+import { StaffGate } from "@/components/StaffGate";
 import { StaffShell, AuditNotice } from "@/components/StaffShell";
 import { Stat } from "@/components/ui";
 import { STATUS_LABELS } from "@/lib/format";
@@ -18,7 +19,7 @@ export default async function StaffDashboardPage() {
   if (!data) {
     return (
       <StaffShell title="لوحة فريق عالماشي" active="/staff">
-        <p className="card p-6 text-sm text-muted">تعذّر تحميل الأرقام. حدّث الصفحة.</p>
+        <StaffGate status={result.status} />
       </StaffShell>
     );
   }

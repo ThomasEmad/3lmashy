@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { apiGet, getCurrentUser } from "@/lib/api";
+import { StaffGate } from "@/components/StaffGate";
 import { StaffShell, AuditNotice } from "@/components/StaffShell";
 import { StatusChip } from "@/components/StatusChip";
 import { EmptyState } from "@/components/ui";

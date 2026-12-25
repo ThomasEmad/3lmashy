@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { apiGet, getCurrentUser } from "@/lib/api";
+import { StaffGate } from "@/components/StaffGate";
 import { StaffShell, AuditNotice } from "@/components/StaffShell";
 import { Chip } from "@/components/ui";
 import { ROLE_LABELS, VERIFICATION_LABELS, shortDate } from "@/lib/format";
