@@ -52,6 +52,18 @@ def _clear_throttle_cache():
 
 
 @pytest.fixture(autouse=True)
+def _fast_password_hashing(settings):
+    """Hash passwords cheaply here.
+
+    The real hasher is deliberately slow, and the suite creates a user in almost
+    every test: at production strength the whole run takes minutes longer than
+    the work it is testing. Nothing about password handling is being checked by
+    the speed of the hash, and the tests that do check it set their own.
+    """
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
 def _dev_otp_provider(settings):
     """Tests run the development provider, which only delivers with DEBUG on.
 
