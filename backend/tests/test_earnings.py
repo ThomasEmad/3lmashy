@@ -58,6 +58,20 @@ def test_a_running_task_is_counted_apart_from_money_earned(seeded, customer):
     assert body["running_piasters"] == 4000
 
 
+def test_a_disputed_task_is_neither_earned_nor_running(seeded, customer):
+    executor = ExecutorFactory()
+    task = _finished_task(customer, executor, "70.00")
+    apply_transition(task_id=task.pk, to_status=TaskStatus.DISPUTED, actor=customer)
+
+    client = APIClient()
+    client.force_authenticate(executor)
+    body = client.get("/api/v1/me/earnings/").json()
+    assert body["completed_piasters"] == 0
+    assert body["held_piasters"] == 7000
+    assert body["held_count"] == 1
+    assert body["running_count"] == 0
+
+
 def test_a_customer_has_no_earnings_record(seeded, customer):
     client = APIClient()
     client.force_authenticate(customer)

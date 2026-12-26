@@ -427,8 +427,15 @@ class MyEarningsView(APIView):
             .select_related("task")
             .order_by("-task__updated_at", "-id")
         )
+        # A dispute freezes the money, it does not un-earn it: the task stays
+        # finished, so it is counted apart from both "earned" and "still running".
         completed = [row for row in rows if row.task.status == TaskStatus.COMPLETED]
-        running = [row for row in rows if row.task.status != TaskStatus.COMPLETED]
+        held = [row for row in rows if row.task.status == TaskStatus.DISPUTED]
+        running = [
+            row
+            for row in rows
+            if row.task.status not in (TaskStatus.COMPLETED, TaskStatus.DISPUTED)
+        ]
         month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         this_month = sum(
             row.amount_piasters
@@ -442,6 +449,8 @@ class MyEarningsView(APIView):
                 "this_month_piasters": this_month,
                 "running_count": len(running),
                 "running_piasters": sum(row.amount_piasters for row in running),
+                "held_count": len(held),
+                "held_piasters": sum(row.amount_piasters for row in held),
                 "rows": [
                     {
                         "task_id": row.task_id,
@@ -450,7 +459,7 @@ class MyEarningsView(APIView):
                         "status": row.task.status,
                         "finished_at": row.task.updated_at,
                     }
-                    for row in (completed + running)
+                    for row in (completed + held + running)
                 ],
             }
         )

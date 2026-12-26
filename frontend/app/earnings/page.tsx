@@ -20,6 +20,8 @@ type Earnings = {
   this_month_piasters: number;
   running_count: number;
   running_piasters: number;
+  held_count: number;
+  held_piasters: number;
   rows: EarningRow[];
 };
 
@@ -46,7 +48,7 @@ export default async function EarningsPage() {
         <EmptyState title="مقدرناش نجيب الأرقام دلوقتي" body="حدّث الصفحة وجرّب تاني." />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
             <Card className="text-center">
               <p className="text-xs text-muted">اتحصّل</p>
               <p className="num mt-1 text-2xl font-bold text-brand-700">{money(data.completed_piasters)}</p>
@@ -57,6 +59,13 @@ export default async function EarningsPage() {
               <p className="num mt-1 text-2xl font-bold">{money(data.this_month_piasters)}</p>
               <p className="mt-1 text-[11px] text-muted">من أول الشهر لحد النهاردة</p>
             </Card>
+            {data.held_piasters > 0 ? (
+              <Card className="text-center">
+                <p className="text-xs text-muted">معلّق في نزاع</p>
+                <p className="num mt-1 text-2xl font-bold text-saffron-600">{money(data.held_piasters)}</p>
+                <p className="mt-1 text-[11px] text-muted">{data.held_count} مشوار بيت راجعه</p>
+              </Card>
+            ) : null}
             <Card className="text-center">
               <p className="text-xs text-muted">شغّال عليه دلوقتي</p>
               <p className="num mt-1 text-2xl font-bold">{money(data.running_piasters)}</p>
@@ -84,13 +93,21 @@ export default async function EarningsPage() {
                       </Link>
                       <p className="mt-0.5 text-[11px] text-muted">
                         #{row.task_id}
-                        {row.status === "COMPLETED" ? " · خلّص" : " · لسه شغّال"}
+                        {row.status === "COMPLETED"
+                          ? " · خلّص"
+                          : row.status === "DISPUTED"
+                            ? " · معلّق في نزاع"
+                            : " · لسه شغّال"}
                         {row.finished_at ? ` · ${dateTime(row.finished_at)}` : ""}
                       </p>
                     </div>
                     <p
                       className={`num shrink-0 text-sm font-bold ${
-                        row.status === "COMPLETED" ? "text-brand-700" : "text-muted"
+                        row.status === "COMPLETED"
+                          ? "text-brand-700"
+                          : row.status === "DISPUTED"
+                            ? "text-saffron-600"
+                            : "text-muted"
                       }`}
                     >
                       {money(row.amount_piasters)}
