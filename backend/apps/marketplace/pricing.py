@@ -2,15 +2,16 @@
 
 The owner's formula, implemented as given:
 
-    price = (15 + 6 * distance_km) * weight_factor * size_factor
+    price = (15 + 5 * distance_km) * weight_factor * size_factor
 
-    weight: خفيف (up to 5 kg) 1.0, متوسط (5 to 12) 1.25, تقيل (12 to 20) 1.6
-    size:   صغير 1.0, متوسط 1.15, كبير 1.35
+    weight: خفيف (up to 5 kg) 1.0, متوسط (5 to 12) 1.25, تقيل (12 to 20) 1.5
+    size:   صغير 1.0, متوسط 1.25, كبير 1.5
     floor:  25 whatever the distance
-    above 20 kg it is a custom request: the same result * 1.25
+    above 20 kg it is a custom request at the تقيل factor, with no extra
+    multiplier
 
-The owner's two worked examples are tests: 2 km خفيف صغير is 27, and 10 km تقيل
-كبير is 162. Rounded to the nearest pound.
+The owner's two worked examples are tests: 2 km خفيف صغير is 25, and 10 km تقيل
+كبير is 146. Rounded to the nearest pound.
 
 Distance is the driving distance from OSRM's public router when it answers, and
 the straight-line distance when it does not; which one was used is returned with
@@ -22,29 +23,29 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from decimal import ROUND_HALF_UP, Decimal
 
 from core.statuses import CUSTOM_WEIGHT_OVER_KG, SizeClass, WeightClass, weight_class_for
 
 BASE_PIASTERS = 1_500
-PER_KM_PIASTERS = 600
+PER_KM_PIASTERS = 500
 
 WEIGHT_FACTORS = {
     WeightClass.SMALL: 1.00,
     WeightClass.MEDIUM: 1.25,
-    WeightClass.HEAVY: 1.60,
+    WeightClass.HEAVY: 1.50,
 }
 
 SIZE_FACTORS = {
     SizeClass.SMALL: 1.00,
-    SizeClass.MEDIUM: 1.15,
-    SizeClass.LARGE: 1.35,
+    SizeClass.MEDIUM: 1.25,
+    SizeClass.LARGE: 1.50,
 }
 
 MIN_PIASTERS = 2_500
 
-#: Above 20 kg the same result is multiplied by this and sent down the custom
-#: request path.
-CUSTOM_FACTOR = 1.25
+#: Above 20 kg it is a custom request at the تقيل factor; no extra multiplier.
+CUSTOM_FACTOR = 1.00
 
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false"
 OSRM_TIMEOUT_SECONDS = 2.5
@@ -98,13 +99,14 @@ def suggest_price(*, distance_km, weight_kg, size_class, distance_source: str = 
     weight_factor = WEIGHT_FACTORS.get(band, WEIGHT_FACTORS[WeightClass.HEAVY])
     size_factor = SIZE_FACTORS[size]
 
-    base_egp = 15 + 6 * float(distance_km)
+    base_egp = 15 + 5 * float(distance_km)
     weighted = base_egp * weight_factor * size_factor
     custom = band == WeightClass.CUSTOM
     if custom:
         weighted *= CUSTOM_FACTOR
 
-    egp = round(weighted)
+    # Money rounds half up: 62.5 is 63 pounds, not 62.
+    egp = int(Decimal(str(weighted)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     suggested = max(MIN_PIASTERS, egp * 100)
 
     return {
@@ -118,7 +120,7 @@ def suggest_price(*, distance_km, weight_kg, size_class, distance_source: str = 
         "reason": "ok",
         "factors": [
             {"code": "base", "detail": 15, "amount_piasters": 1_500},
-            {"code": "distance", "detail": round(float(distance_km), 1), "amount_piasters": int(round(6 * float(distance_km) * 100))},
+            {"code": "distance", "detail": round(float(distance_km), 1), "amount_piasters": int(round(5 * float(distance_km) * 100))},
             {"code": "weight", "detail": band, "multiplier": weight_factor},
             {"code": "size", "detail": size, "multiplier": size_factor},
             {"code": "custom", "detail": 20, "multiplier": CUSTOM_FACTOR if custom else 1.0},

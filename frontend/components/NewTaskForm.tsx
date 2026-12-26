@@ -146,8 +146,8 @@ export function NewTaskForm() {
       ? "1.0"
       : weightValue < 12
         ? "1.25"
-        : "1.6";
-  const sizeMultiplier = size === "SMALL" ? "1.0" : size === "MEDIUM" ? "1.15" : "1.35";
+        : "1.5";
+  const sizeMultiplier = size === "SMALL" ? "1.0" : size === "MEDIUM" ? "1.25" : "1.5";
 
   const budgetPiasters = egpToPiasters(budget);
   const purchasePiasters = egpToPiasters(purchase);
@@ -354,7 +354,7 @@ export function NewTaskForm() {
             </p>
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
               <li>
-                (15 ج.م + 6 ج.م × {suggestion.distance_km} كم) ={" "}
+                (15 ج.م + 5 ج.م × {suggestion.distance_km} كم) ={" "}
                 {money(
                   (suggestion.factors.find((f) => f.code === "base")?.amount_piasters ?? 0) +
                     (suggestion.factors.find((f) => f.code === "distance")?.amount_piasters ?? 0),
@@ -365,7 +365,7 @@ export function NewTaskForm() {
               </li>
               <li>× معامل الحجم {sizeMultiplier} — حجم {SIZES.find((item) => item.value === size)?.label}</li>
               {(suggestion as { custom_request?: boolean }).custom_request ? (
-                <li>× 1.25 كمان، لأن اللي فوق 20 كيلو بنعمله طلب مخصص.</li>
+                <li>طلب مخصص: نفس الحساب بمعامل الوزن التقيل، من غير أي زيادة كمان.</li>
               ) : null}
               <li className="text-muted">
                 السعر ده اقتراح: عدّله زي ما تحب، ومش بيتغيّر لو انت كتبت رقم.

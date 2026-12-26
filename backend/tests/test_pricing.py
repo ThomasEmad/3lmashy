@@ -20,15 +20,15 @@ def price(distance, weight, size="SMALL"):
 
 
 def test_the_owners_two_worked_examples():
-    # 2 km, خفيف, صغير: (15 + 12) * 1.0 * 1.0 = 27
-    assert price(2, 3, "SMALL")["suggested_piasters"] == 2_700
-    # 10 km, تقيل, كبير: (15 + 60) * 1.6 * 1.35 = 162
-    assert price(10, 15, "LARGE")["suggested_piasters"] == 16_200
+    # 2 km, خفيف, صغير: (15 + 10) * 1.0 * 1.0 = 25
+    assert price(2, 3, "SMALL")["suggested_piasters"] == 2_500
+    # 10 km, تقيل, كبير: (15 + 50) * 1.5 * 1.5 = 146.25 -> 146
+    assert price(10, 15, "LARGE")["suggested_piasters"] == 14_600
 
 
 def test_the_multipliers_stack():
-    # (15 + 30) * 1.25 * 1.15 = 64.68 -> 65
-    assert price(5, 8, "MEDIUM")["suggested_piasters"] == 6_500
+    # (15 + 25) * 1.25 * 1.25 = 62.5 -> 63 (round half up)
+    assert price(5, 8, "MEDIUM")["suggested_piasters"] == 6_300
 
 
 def test_a_heavier_or_bulkier_job_costs_more():
@@ -43,11 +43,11 @@ def test_the_floor_is_twenty_five():
     assert price(0.2, 1)["suggested_piasters"] == MIN_PIASTERS
 
 
-def test_above_twenty_kilos_is_a_custom_request_on_the_same_result():
-    # (15 + 30) * 1.6 * 1.0 = 72, times 1.25 for custom = 90
+def test_above_twenty_kilos_is_a_custom_request_at_the_heavy_factor():
+    # (15 + 25) * 1.5 * 1.0 = 60, and no extra multiplier for custom
     result = price(5, 25)
     assert result["custom_request"] is True
-    assert result["suggested_piasters"] == 9_000
+    assert result["suggested_piasters"] == 6_000
 
 
 def test_the_bands_are_half_open_at_every_boundary():
