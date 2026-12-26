@@ -41,6 +41,7 @@ export function DisputePanel({ task, role, userId }: { task: Task; role: Role; u
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const accepted = task.offers?.find((offer) => offer.id === task.accepted_offer);
   const isCustomer = task.customer === userId;
@@ -54,7 +55,8 @@ export function DisputePanel({ task, role, userId }: { task: Task; role: Role; u
     api
       .get(`/api/v1/tasks/${task.id}/disputes/`)
       .then((data) => setRows((data as DisputeRow[]) ?? []))
-      .catch(() => setRows([]));
+      .catch(() => setRows([]))
+      .finally(() => setLoaded(true));
   }, [task.id]);
 
   async function submit(event: React.FormEvent) {
@@ -90,7 +92,13 @@ export function DisputePanel({ task, role, userId }: { task: Task; role: Role; u
         </div>
       ) : null}
 
-      {rows.length > 0 ? (
+      {!loaded ? (
+        <div className="mt-4 space-y-2" aria-hidden>
+          <div className="h-16 animate-pulse rounded-xl bg-line/60" />
+        </div>
+      ) : null}
+
+      {loaded && rows.length > 0 ? (
         <ul className="mt-4 space-y-3">
           {rows.map((row) => (
             <li key={row.id} className="rounded-xl border border-line p-4 text-xs">
