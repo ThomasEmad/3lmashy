@@ -24,6 +24,7 @@ from apps.marketplace.serializers import (
     TransitionSerializer,
 )
 from apps.marketplace.services import (
+    current_task_code,
     EXECUTOR_VISIBLE_STATUSES,
     accept_task,
     can_view_task,
@@ -195,8 +196,9 @@ class TaskTransitionView(APIView):
 class TaskCodeView(APIView):
     """The customer's hand-over code for this task.
 
-    Asking again replaces the old code, so the digits on screen are always the
-    only ones that work.
+    Reading it again gives the same digits, so a page reload never leaves the
+    executor typing a code that stopped working. An explicit
+    ``?regenerate=1`` replaces it.
     """
 
     permission_classes = [IsAuthenticated]
@@ -211,11 +213,12 @@ class TaskCodeView(APIView):
         if task.customer_id != request.user.id and request.user.role != UserRole.STAFF:
             raise RoleNotAllowed("Only the customer sees the hand-over code.")
 
-        TaskCode.objects.filter(task=task, kind=kind, consumed_at__isnull=True).update(
-            consumed_at=timezone.now()
-        )
-        code = issue_task_code(task, kind)
-        record = live_task_code(task, kind)
+        wants_new = str(request.query_params.get("regenerate", "")).lower() in {"1", "true", "yes"}
+        if wants_new:
+            code = issue_task_code(task, kind)
+            record = live_task_code(task, kind)
+        else:
+            code, record = current_task_code(task, kind)
         return Response(
             {
                 "task": task.pk,

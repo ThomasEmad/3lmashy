@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import models
@@ -225,6 +228,20 @@ class TaskEvidence(models.Model):
         ordering = ["-created_at", "-id"]
 
 
+def code_from_nonce(task_id: int, kind: str, nonce: str) -> str:
+    """Derive the six digits for one hand-over code.
+
+    Keyed on the server secret, so a copy of the database alone cannot produce
+    a code that works.
+    """
+    digest = hmac.new(
+        str(settings.SECRET_KEY).encode(),
+        f"{task_id}:{kind}:{nonce}".encode(),
+        hashlib.sha256,
+    ).digest()
+    return f"{int.from_bytes(digest[:8], 'big') % 1_000_000:06d}"
+
+
 class TaskCode(models.Model):
     """A hand-over code for pickup or delivery.
 
@@ -240,6 +257,9 @@ class TaskCode(models.Model):
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="codes")
     kind = models.CharField(max_length=16, choices=KIND_CHOICES)
     code_hash = models.CharField(max_length=128)
+    #: The digits are derived from this nonce with the server key, so the same
+    #: code can be shown to the customer again without ever storing it.
+    nonce = models.CharField(max_length=64, blank=True, default="")
     expires_at = models.DateTimeField()
     consumed_at = models.DateTimeField(null=True, blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
@@ -256,3 +276,14 @@ class TaskCode(models.Model):
     @property
     def is_live(self) -> bool:
         return self.consumed_at is None and self.expires_at > timezone.now()
+
+    @property
+    def digits(self) -> str | None:
+        """The code as the customer sees it, recomputed from the nonce.
+
+        Old rows written before nonces existed have no way back to the digits;
+        they are treated as expired and replaced.
+        """
+        if not self.nonce:
+            return None
+        return code_from_nonce(self.task_id, self.kind, self.nonce)

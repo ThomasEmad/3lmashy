@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import secrets
 from decimal import Decimal
 from datetime import timedelta
@@ -17,7 +19,14 @@ from apps.accounts.models import User
 from apps.catalog.models import Category
 from apps.catalog.validators import validate_category_data
 from apps.marketplace.contact_guard import assert_no_contact_details
-from apps.marketplace.models import Task, TaskCode, TaskEvidence, TaskOffer, TaskStateHistory
+from apps.marketplace.models import (
+    Task,
+    TaskCode,
+    TaskEvidence,
+    TaskOffer,
+    TaskStateHistory,
+    code_from_nonce,
+)
 from apps.marketplace.offers import (
     ExecutorHistory,
     RankedOffer,
@@ -550,19 +559,37 @@ def _task_code_ttl_minutes() -> int:
 
 
 def issue_task_code(task: Task, kind: str) -> str:
-    """Create a fresh code for *kind* and return it in the clear, once.
+    """Create a fresh code for *kind* and return the digits.
 
-    Only the hash is stored: the customer reads the digits off their own screen,
-    and nobody can recover them from the database afterwards.
+    Any code already waiting for this kind stops working first, so there is
+    only ever one live code. The digits are not stored: they come back from a
+    random nonce plus the server key, which lets the customer see the same code
+    again on a page reload without the executor's copy going stale.
     """
-    code = f"{secrets.randbelow(1_000_000):06d}"
+    TaskCode.objects.filter(task=task, kind=kind, consumed_at__isnull=True).update(
+        consumed_at=timezone.now()
+    )
+    nonce = secrets.token_hex(16)
+    code = code_from_nonce(task.pk, kind, nonce)
     TaskCode.objects.create(
         task=task,
         kind=kind,
+        nonce=nonce,
         code_hash=make_password(code),
         expires_at=timezone.now() + timedelta(minutes=_task_code_ttl_minutes()),
     )
     return code
+
+
+def current_task_code(task: Task, kind: str) -> tuple[str, TaskCode]:
+    """The live code for this task, issued only if there is not one already."""
+    record = live_task_code(task, kind)
+    if record is not None and record.is_live and record.digits is not None:
+        return record.digits, record
+    code = issue_task_code(task, kind)
+    record = live_task_code(task, kind)
+    assert record is not None
+    return code, record
 
 
 def live_task_code(task: Task, kind: str) -> TaskCode | None:
@@ -591,7 +618,13 @@ def verify_task_code(*, task: Task, kind: str, code: str) -> None:
         raise BusinessRuleViolation(
             "Too many wrong tries on this code.", code="task_code_locked", details={"kind": kind}
         )
-    if not check_password(code or "", record.code_hash):
+    expected = record.digits
+    given = (code or "").strip()
+    if expected is None:
+        matches = check_password(given, record.code_hash)
+    else:
+        matches = hmac.compare_digest(expected, given)
+    if not matches:
         TaskCode.objects.filter(pk=record.pk).update(attempts=F("attempts") + 1)
         raise BusinessRuleViolation(
             "That code is not right.", code="task_code_invalid", details={"kind": kind}

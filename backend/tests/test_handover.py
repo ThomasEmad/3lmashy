@@ -148,3 +148,53 @@ def test_evidence_note_cannot_carry_a_phone_number(accepted_task):
         format="json",
     )
     assert response.status_code == 400
+
+
+def test_reading_the_code_twice_gives_the_same_digits(accepted_task, customer):
+    """A page reload must not silently kill the code the executor is typing."""
+    task, executor = accepted_task
+    client = client_for(customer)
+    first = client.get(f"/api/v1/tasks/{task.pk}/codes/PICKUP/").json()["code"]
+    second = client.get(f"/api/v1/tasks/{task.pk}/codes/PICKUP/").json()["code"]
+    assert first == second
+
+    response = client_for(executor).post(
+        f"/api/v1/tasks/{task.pk}/transitions/",
+        {"to_status": TaskStatus.PICKED_UP, "code": second},
+        format="json",
+    )
+    assert response.status_code == 200, response.json()
+    assert response.json()["status"] == TaskStatus.PICKED_UP
+
+
+def test_asking_for_a_new_code_replaces_the_old_one(accepted_task, customer):
+    task, executor = accepted_task
+    client = client_for(customer)
+    old = client.get(f"/api/v1/tasks/{task.pk}/codes/PICKUP/").json()["code"]
+    fresh = client.get(f"/api/v1/tasks/{task.pk}/codes/PICKUP/?regenerate=1").json()["code"]
+    assert fresh != old
+
+    response = client_for(executor).post(
+        f"/api/v1/tasks/{task.pk}/transitions/",
+        {"to_status": TaskStatus.PICKED_UP, "code": old},
+        format="json",
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "task_code_invalid"
+
+
+def test_too_many_wrong_tries_locks_the_code(accepted_task, customer):
+    task, executor = accepted_task
+    client_for(customer).get(f"/api/v1/tasks/{task.pk}/codes/PICKUP/")
+    executor_client = client_for(executor)
+    codes = []
+    for _ in range(6):
+        response = executor_client.post(
+            f"/api/v1/tasks/{task.pk}/transitions/",
+            {"to_status": TaskStatus.PICKED_UP, "code": "000000"},
+            format="json",
+        )
+        codes.append(response.json()["error"]["code"])
+    # Five tries are answered as a wrong code; the sixth is refused outright.
+    assert codes[:5] == ["task_code_invalid"] * 5
+    assert codes[-1] == "task_code_locked"
