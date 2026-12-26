@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.accounts.models import User
+from apps.accounts.models import SavedAddress, User
 from core.statuses import OTPPurpose, UserRole
 
 
@@ -81,3 +81,26 @@ class PhoneAddSerializer(serializers.Serializer):
 class PhoneAddConfirmSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20)
     code = serializers.CharField(max_length=8)
+
+
+class SavedAddressSerializer(serializers.ModelSerializer):
+    """One saved place: a short name and a pin."""
+
+    class Meta:
+        model = SavedAddress
+        fields = ["id", "label", "address", "lat", "lng", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_label(self, value: str) -> str:
+        text = (value or "").strip()
+        if not text:
+            raise serializers.ValidationError("اكتب اسم قصير للمكان، زي البيت أو الشغل.")
+        if len(text) > 40:
+            raise serializers.ValidationError("الاسم طويل. خلّيه 40 حرف على الأكثر.")
+        return text
+
+    def validate_address(self, value: str) -> str:
+        text = (value or "").strip()
+        if not text:
+            raise serializers.ValidationError("العنوان فاضي.")
+        return text

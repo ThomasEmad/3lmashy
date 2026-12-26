@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MapPicker } from "./MapPicker";
 import { geoErrorMessage, getPosition, reverseGeocode } from "@/lib/geo";
+import { RequestFailed, api } from "@/lib/client";
 
 export type Pin = { lat: number; lng: number; address: string };
+
+type SavedPlace = { id: number; label: string; address: string; lat: string; lng: string };
 
 /**
  * The place a task starts or ends at. One tap for "I am here", one tap to open
@@ -26,6 +29,44 @@ export function LocationPicker({
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedPlace[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // The places this person reuses, so publishing is a tap instead of a map.
+  useEffect(() => {
+    api
+      .get("/api/v1/auth/me/addresses/")
+      .then((data) => setSaved((data as SavedPlace[]) ?? []))
+      .catch(() => setSaved([]));
+  }, []);
+
+  function usePlace(place: SavedPlace) {
+    onChange({ lat: Number(place.lat), lng: Number(place.lng), address: place.address });
+    setNotice(null);
+  }
+
+  async function savePlace(event: React.FormEvent) {
+    event.preventDefault();
+    if (!value || !name.trim()) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const created = (await api.post("/api/v1/auth/me/addresses/", {
+        label: name.trim(),
+        address: value.address || "موقع على الخريطة",
+        lat: value.lat.toFixed(6),
+        lng: value.lng.toFixed(6),
+      })) as SavedPlace;
+      setSaved((current) => [created, ...current]);
+      setName("");
+    } catch (caught) {
+      setSaveError(caught instanceof RequestFailed ? caught.message : "المكان ماحفظش. جرّب تاني.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function useMyLocation() {
     setLocating(true);
@@ -70,7 +111,22 @@ export function LocationPicker({
           <p className="mt-1 text-[11px] leading-5 text-muted">{hint}</p>
         ) : null}
 
-        <div className="mt-3 flex gap-2">
+          {saved.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {saved.map((place) => (
+              <button
+                key={place.id}
+                type="button"
+                onClick={() => usePlace(place)}
+                className="rounded-full border border-brand-300 bg-surface px-2.5 py-1 text-[11px] font-semibold text-brand-700"
+              >
+                {place.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+      <div className="mt-3 flex gap-2">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -92,6 +148,37 @@ export function LocationPicker({
         {notice ? (
           <p className="mt-2 rounded-xl bg-surface px-3 py-2 text-[11px] leading-5 text-ink-soft">{notice}</p>
         ) : null}
+
+        {value && saved.every((place) => place.address !== value.address) ? (
+          saving ? (
+            <form onSubmit={savePlace} className="mt-2 flex gap-2">
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="اسم المكان، زي البيت"
+                maxLength={40}
+                className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px]"
+                aria-label="اسم المكان المحفوظ"
+              />
+              <button
+                type="submit"
+                disabled={!name.trim()}
+                className="rounded-xl bg-brand-600 px-2.5 py-2 text-[11px] font-bold text-white disabled:opacity-60"
+              >
+                احفظ
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSaving(true)}
+              className="mt-2 text-[11px] font-semibold text-brand-700 underline"
+            >
+              احفظ المكان ده للمرة الجاية
+            </button>
+          )
+        ) : null}
+        {saveError ? <p className="mt-1 text-[11px] text-red-700">{saveError}</p> : null}
       </div>
 
       <MapPicker

@@ -225,3 +225,32 @@ class TOTPDevice(models.Model):
         self.save(update_fields=["recovery_codes", "updated_at"])
         return True
 
+
+
+class SavedAddress(models.Model):
+    """A place someone uses more than once.
+
+    Publishing asks for a pickup and a destination every time, and most people
+    have two or three places they actually mean: home, work, the shop. Saved
+    addresses turn that into one tap.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_addresses"
+    )
+    label = models.CharField(max_length=40)
+    address = models.CharField(max_length=300)
+    lat = models.DecimalField(max_digits=9, decimal_places=6)
+    lng = models.DecimalField(max_digits=9, decimal_places=6)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "saved_address"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "label"], name="saved_address_unique_label"),
+        ]
+        indexes = [models.Index(fields=["user", "created_at"], name="saved_address_user_idx")]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"{self.label} ({self.user_id})"

@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import login as django_login
 from django.utils import timezone
 from django.contrib.auth import logout as django_logout
+from django.db import IntegrityError
 from django.middleware.csrf import get_token
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -13,8 +14,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from core.exceptions import BusinessRuleViolation, NotFound
+
+#: More than this is not a shortcut any more, it is a list to scroll.
+MAX_SAVED_ADDRESSES = 10
+
 from apps.accounts.serializers import (
     LoginSerializer,
+    SavedAddressSerializer,
     TotpCodeSerializer,
     TotpVerifySerializer,
     OTPRequestSerializer,
@@ -477,3 +484,42 @@ class PhoneAddConfirmView(APIView):
             code=serializer.validated_data["code"],
         )
         return Response({"user": UserSerializer(user).data, "confirmed_via": "email"})
+
+
+class SavedAddressListCreateView(APIView):
+    """The places this person reuses: list them, add one, remove one."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        rows = request.user.saved_addresses.all()
+        return Response(SavedAddressSerializer(rows, many=True).data)
+
+    def post(self, request):
+        serializer = SavedAddressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if request.user.saved_addresses.count() >= MAX_SAVED_ADDRESSES:
+            raise BusinessRuleViolation(
+                f"أقصى عدد عناوين محفوظة {MAX_SAVED_ADDRESSES}. امسح واحد الأول.",
+                code="saved_address_limit",
+                details={"max": MAX_SAVED_ADDRESSES},
+            )
+        try:
+            row = serializer.save(user=request.user)
+        except IntegrityError:
+            raise BusinessRuleViolation(
+                "فيه عنوان محفوظ بنفس الاسم. غيّر الاسم أو امسح القديم.",
+                code="saved_address_duplicate_label",
+            )
+        return Response(SavedAddressSerializer(row).data, status=status.HTTP_201_CREATED)
+
+
+class SavedAddressDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk: int):
+        row = request.user.saved_addresses.filter(pk=pk).first()
+        if row is None:
+            raise NotFound("Saved address not found.")
+        row.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
