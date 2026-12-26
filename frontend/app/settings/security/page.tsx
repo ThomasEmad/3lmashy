@@ -114,7 +114,9 @@ export default function SecurityPage() {
       {status ? (
         <Card className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold">التحقق بخطوتين (Google Authenticator)</h2>
+            <h2 className="font-display text-base font-bold">
+              التحقق بخطوتين (<span dir="ltr">Google Authenticator</span>)
+            </h2>
             <span
               className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
                 status.enrolled ? "bg-brand-50 text-brand-700" : "bg-sand text-ink-soft"

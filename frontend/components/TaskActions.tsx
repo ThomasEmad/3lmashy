@@ -51,11 +51,26 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
 
   if (actions.length === 0) return null;
 
+  // Pickup and delivery hand something over: the executor types the customer's
+  // code. The button opens the field instead of firing straight away.
+  const [pendingHandover, setPendingHandover] = useState<string | null>(null);
+  const [handoverCode, setHandoverCode] = useState("");
+
   async function run(status: string) {
+    if ((status === "PICKED_UP" || status === "DELIVERED") && pendingHandover !== status) {
+      setPendingHandover(status);
+      return;
+    }
     setError(null);
     setBusy(status);
     try {
-      await api.post(`/api/v1/tasks/${task.id}/transitions/`, { to_status: status });
+      const body: Record<string, unknown> = { to_status: status };
+      if (status === "PICKED_UP" || status === "DELIVERED") {
+        body.code = handoverCode;
+      }
+      await api.post(`/api/v1/tasks/${task.id}/transitions/`, body);
+      setPendingHandover(null);
+      setHandoverCode("");
       router.refresh();
     } catch (caught) {
       setError(caught instanceof RequestFailed ? caught.message : "تعذّر تنفيذ الإجراء.");
@@ -67,6 +82,38 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   return (
     <div className="space-y-3">
       {error ? <Alert>{error}</Alert> : null}
+      {pendingHandover ? (
+        <div className="rounded-xl bg-sand p-4">
+          <p className="text-sm font-bold">
+            {pendingHandover === "PICKED_UP" ? "كود الاستلام من صاحب المشوار" : "كود التسليم من صاحب المشوار"}
+          </p>
+          <p className="mt-1 text-[11px] leading-5 text-muted">
+            صاحب المشوار بيلاقي الكود في صفحة المشوار وبيقولك عليه. اكتبه هنا عشان نأكد إن التسليم حصل.
+          </p>
+          <input
+            value={handoverCode}
+            onChange={(event) => setHandoverCode(event.target.value)}
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="123456"
+            className="num mt-3 w-full rounded-xl border border-line bg-white px-3 py-2 text-center text-lg tracking-[0.4em]"
+          />
+          <div className="mt-3 flex gap-2">
+            <Button onClick={() => run(pendingHandover)} disabled={busy !== null || handoverCode.length < 4}>
+              {busy ? "…" : "تأكيد"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setPendingHandover(null);
+                setHandoverCode("");
+              }}
+            >
+              إلغاء
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {actions.map((action) => (
           <Button

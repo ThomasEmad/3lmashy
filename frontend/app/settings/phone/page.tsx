@@ -128,7 +128,7 @@ export default function PhonePage() {
           </form>
         ) : (
           <form onSubmit={sendCode} className="mt-4 space-y-3">
-            <Field label="رقم الموبايل" htmlFor="phone" hint="هنبعت كود على إيميل حسابك، لأن مفيش رسايل SMS عندنا">
+            <Field label="رقم الموبايل" htmlFor="phone" hint="هنبعت كود على إيميل حسابك، لأن مفيش خدمة رسايل على الموبايل عندنا">
               <Input
                 id="phone"
                 inputMode="tel"
@@ -143,7 +143,8 @@ export default function PhonePage() {
             </Button>
             <p className="text-[11px] leading-5 text-muted">
               الكود بيروح على إيميلك لأننا لسه مش بنبعت رسايل على الموبايل. يعني بنتأكد إن الحساب بتاعك،
-              ومش بنقدر نتأكد من خط الموبايل نفسه لحد ما نشغّل رسايل SMS.
+              ومش بنقدر نتأكد من خط الموبايل نفسه لحد ما نشغّل خدمة الرسايل القصيرة{" "}
+              <span dir="ltr">SMS</span>.
             </p>
           </form>
         )}
