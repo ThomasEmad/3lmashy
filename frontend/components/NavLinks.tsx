@@ -18,6 +18,7 @@ export function navItems(role: Role | null): NavItem[] {
     return [
       { href: "/available", label: "مشوار عالماشي" },
       { href: "/tasks", label: "مشاويري" },
+      { href: "/trips", label: "رحلاتي" },
       { href: "/categories", label: "أنواع المشاوير" },
     ];
   return [
