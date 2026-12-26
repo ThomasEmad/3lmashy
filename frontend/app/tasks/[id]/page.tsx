@@ -6,6 +6,7 @@ import { Timeline } from "@/components/Timeline";
 import { TaskActions } from "@/components/TaskActions";
 import { OffersPanel } from "@/components/OffersPanel";
 import { TaskMessages } from "@/components/TaskMessages";
+import { EditTaskCard } from "@/components/EditTaskCard";
 import { HandoverPanel } from "@/components/HandoverPanel";
 import { DisputePanel } from "@/components/DisputePanel";
 import { RatingCard } from "@/components/RatingCard";
@@ -93,6 +94,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
       <OffersPanel task={task} role={user.role} userId={user.id} />
       <TaskMessages task={task} role={user.role} userId={user.id} />
+      <EditTaskCard task={task} userId={user.id} />
 
       <LiveTracking task={task} role={user.role} userId={user.id} />
 

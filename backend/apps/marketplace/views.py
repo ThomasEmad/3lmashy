@@ -30,6 +30,7 @@ from apps.marketplace.serializers import (
     TaskEvidenceSerializer,
     TaskListSerializer,
     TaskMessageCreateSerializer,
+    TaskUpdateSerializer,
     TaskMessageSerializer,
     TransitionSerializer,
 )
@@ -54,6 +55,7 @@ from apps.marketplace.services import (
     ranked_offers_for,
     select_offer,
     submit_offer,
+    update_task,
     visible_tasks_for,
     withdraw_offer,
 )
@@ -195,6 +197,21 @@ class TaskDetailView(RetrieveAPIView):
         if not can_view_task(self.request.user, task):
             raise RoleNotAllowed("You do not have access to this task.")
         return task
+
+
+class TaskUpdateView(APIView):
+    """Change a task before anybody is committed to it."""
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk: int):
+        serializer = TaskUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        task = update_task(
+            task_id=pk, customer=request.user, changes=serializer.validated_data
+        )
+        fresh = Task.objects.select_related("category", "customer", "accepted_offer").get(pk=task.pk)
+        return Response(TaskDetailSerializer(fresh, context={"request": request}).data)
 
 
 class TaskPublishView(APIView):

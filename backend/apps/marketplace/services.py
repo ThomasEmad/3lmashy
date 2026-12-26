@@ -982,3 +982,114 @@ def latest_location(*, task_id: int, viewer):
             "user_name": ping.user.name if ping.user_id else None,
         },
     }
+
+
+#: A task can still be changed while nobody is committed to it. Once an offer is
+#: accepted the agreement is the agreement, and a change is a cancellation.
+EDITABLE_STATUSES = (TaskStatus.CREATED, TaskStatus.PUBLISHED, TaskStatus.RECEIVING_OFFERS)
+
+
+@transaction.atomic
+def update_task(
+    *,
+    task_id: int,
+    customer,
+    changes: dict,
+) -> Task:
+    """Change a task the customer has not yet agreed with anybody on.
+
+    "My budget was too low" and "I want it tomorrow after all" are both real, and
+    both used to mean cancelling and starting again. Everything the create path
+    checks is checked again here: the contact guard, the weight, the ceiling and
+    the recomputed order value.
+    """
+    task = Task.objects.select_for_update().select_related("category").filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.customer_id != customer.pk:
+        raise RoleNotAllowed("Only the customer can change this task.")
+    if task.status not in EDITABLE_STATUSES:
+        raise BusinessRuleViolation(
+            "المشوار ده اتقفل للتعديل. تقدر تلغيه وتنشر واحد جديد.",
+            code="task_not_editable",
+            details={"status": task.status},
+        )
+
+    touched = set(changes)
+
+    if "title" in touched:
+        cleaned = (changes["title"] or "").strip()
+        if len(cleaned) < 3:
+            raise ValidationFailed("Give the task a title.", details={"field": "title"})
+        task.title = cleaned
+    if "description" in touched:
+        task.description = (changes["description"] or "").strip()
+    if "pickup_address" in touched:
+        cleaned = (changes["pickup_address"] or "").strip()
+        if not cleaned:
+            raise ValidationFailed("A pickup address is required.", details={"field": "pickup_address"})
+        task.pickup_address = cleaned
+    if "destination_address" in touched:
+        task.destination_address = (changes["destination_address"] or "").strip()
+    for key in ("pickup_lat", "pickup_lng", "destination_lat", "destination_lng"):
+        if key in touched:
+            setattr(task, key, changes[key])
+    if "scheduled_at" in touched:
+        task.scheduled_at = changes["scheduled_at"]
+    if "category_data" in touched:
+        task.category_data = validate_category_data(task.category.required_fields, changes["category_data"])
+
+    if "weight_kg" in touched:
+        try:
+            weight_kg = Decimal(str(changes["weight_kg"]))
+        except (InvalidOperation, TypeError, ValueError):
+            raise ValidationFailed("اكتب الوزن بالكيلو بالأرقام.", details={"field": "weight_kg"})
+        if weight_kg < 0:
+            raise ValidationFailed("الوزن مش ممكن يكون بالسالب.", details={"field": "weight_kg"})
+        task.weight_kg = weight_kg
+        task.weight_class = weight_class_for(weight_kg)
+        task.is_custom_request = weight_kg > CUSTOM_WEIGHT_OVER_KG
+    if "size_class" in touched and changes["size_class"] in {"SMALL", "MEDIUM", "LARGE"}:
+        task.size_class = changes["size_class"]
+
+    if "budget_egp" in touched:
+        budget_piasters = _money(changes["budget_egp"], "budget_egp")
+        if budget_piasters <= 0:
+            raise ValidationFailed(
+                "The budget must be greater than zero.", details={"field": "budget_egp"}
+            )
+        task.budget_piasters = budget_piasters
+        task.commission_piasters = compute_commission_piasters(
+            budget_piasters, settings.COMMISSION_RATE_BPS
+        )
+    if "approved_purchase_amount_egp" in touched:
+        task.approved_purchase_amount_piasters = _money(
+            changes["approved_purchase_amount_egp"] or Decimal("0.00"),
+            "approved_purchase_amount_egp",
+        )
+
+    task.order_value_piasters = compute_order_value_piasters(
+        budget_piasters=task.budget_piasters,
+        approved_purchase_amount_piasters=task.approved_purchase_amount_piasters,
+        commission_piasters=task.commission_piasters,
+        service_fee_piasters=task.service_fee_piasters,
+    )
+    limit = settings.MAX_ORDER_VALUE_PIASTERS
+    if task.order_value_piasters > limit:
+        raise OrderValueExceeded(
+            f"The task's total value exceeds the platform limit of {limit // 100:,} EGP.",
+            details={"limit_piasters": limit, "order_value_piasters": task.order_value_piasters},
+        )
+
+    assert_no_contact_details(
+        [
+            ("title", task.title),
+            ("description", task.description),
+            ("pickup_address", task.pickup_address),
+            ("destination_address", task.destination_address),
+            *[(f"category_data.{key}", value) for key, value in task.category_data.items()],
+        ]
+    )
+
+    task.save()
+    return task

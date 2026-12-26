@@ -43,6 +43,7 @@ async function send(method: string, path: string, body?: unknown): Promise<unkno
 
 export const api = {
   post: (path: string, body?: unknown) => send("POST", path, body),
+  patch: (path: string, body?: unknown) => send("PATCH", path, body),
   get: async (path: string) => {
     const response = await fetch(path, { credentials: "include", cache: "no-store" });
     const payload = response.status === 204 ? null : await response.json().catch(() => null);

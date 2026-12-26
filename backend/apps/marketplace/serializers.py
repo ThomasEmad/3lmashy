@@ -367,3 +367,24 @@ class TaskMessageSerializer(serializers.ModelSerializer):
 
 class TaskMessageCreateSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=1000, allow_blank=False, trim_whitespace=True)
+
+
+class TaskUpdateSerializer(serializers.Serializer):
+    """The parts of a task a customer can still change before anyone commits."""
+
+    title = serializers.CharField(required=False, max_length=200)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    pickup_address = serializers.CharField(required=False, max_length=300)
+    destination_address = serializers.CharField(required=False, allow_blank=True, max_length=300)
+    pickup_lat = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    pickup_lng = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    destination_lat = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    destination_lng = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    scheduled_at = serializers.DateTimeField(required=False, allow_null=True)
+    weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, required=False)
+    size_class = serializers.ChoiceField(choices=["SMALL", "MEDIUM", "LARGE"], required=False)
+    budget_egp = serializers.DecimalField(max_digits=9, decimal_places=2, required=False)
+    approved_purchase_amount_egp = serializers.DecimalField(
+        max_digits=9, decimal_places=2, required=False
+    )
+    category_data = serializers.JSONField(required=False)
