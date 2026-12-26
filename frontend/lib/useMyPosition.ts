@@ -58,24 +58,38 @@ export function useMyPosition() {
     return () => navigator.geolocation.clearWatch(id);
   }, [apply]);
 
-  const request = useCallback(async () => {
-    setStatus((current) => (current === "ready" ? current : "locating"));
+  /**
+   * One explicit ask, made because a person pressed the button.
+   *
+   * It returns the fix it got, so the caller can move the map to that exact
+   * point instead of waiting for a state change that may never come: a cached
+   * watch fix with a newer timestamp used to swallow the answer, and the button
+   * then did nothing at all.
+   */
+  const request = useCallback(async (): Promise<Fix | null> => {
+    setStatus("locating");
     setError(null);
     try {
       const position = await getPosition();
-      apply({
+      const fix: Fix = {
         lat: position.coords.latitude,
         lng: position.coords.longitude,
         accuracy: position.coords.accuracy || 0,
         at: position.timestamp || Date.now(),
-      });
-      return true;
+      };
+      //: An explicit ask wins over anything the watch already had, even if the
+      //: browser hands back a cached reading.
+      newest.current = fix;
+      setFix(fix);
+      setStatus("ready");
+      setError(null);
+      return fix;
     } catch (failure) {
       setError(geoErrorMessage(failure));
-      setStatus((current) => (current === "ready" ? current : "error"));
-      return false;
+      setStatus("error");
+      return null;
     }
-  }, [apply]);
+  }, []);
 
   return { fix, status, error, request };
 }

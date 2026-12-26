@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, Task } from "@/lib/types";
 import { TaskMap } from "./TaskMap";
@@ -28,6 +29,7 @@ export function MapHome({
   categories: Category[];
   signedIn?: boolean;
 }) {
+  const router = useRouter();
   const [live, setLive] = useState<MapTask[]>(tasks);
   const [view, setView] = useState<"map" | "list">("map");
   const [refreshing, setRefreshing] = useState(false);
@@ -203,13 +205,17 @@ export function MapHome({
             allCount={withPoint.length}
             nearbyCount={nearby.length}
             position={position}
+            positionAccuracy={fix?.accuracy ?? null}
             positionStatus={positionStatus}
             positionError={positionError}
             radiusKm={radiusKm}
             filterOn={filterOn && Boolean(position)}
             onToggleFilter={() => setFilterOn((current) => !current)}
             onWiden={widen}
-            onRequestPosition={() => void requestPosition()}
+            onRequestPosition={requestPosition}
+            //: The card's "شوف تفاصيل الطلب" had no handler wired to it, so the
+            //: button did nothing at all on the live map.
+            onOpen={(task) => router.push(`/tasks/${task.id}`)}
             className="h-full"
             live
           />

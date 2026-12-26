@@ -7,7 +7,7 @@ import type { Task } from "@/lib/types";
 import { compactMoney } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
 import { reverseGeocode, type LatLng } from "@/lib/geo";
-import { fixMoved } from "@/lib/latest";
+import { fixMoved, type Fix } from "@/lib/latest";
 import { hasPoint, nextRadius } from "@/lib/nearby";
 import type { PositionStatus } from "@/lib/useMyPosition";
 
@@ -62,6 +62,7 @@ export function TaskMap({
   allCount,
   nearbyCount,
   position,
+  positionAccuracy,
   positionStatus,
   positionError,
   radiusKm,
@@ -77,13 +78,14 @@ export function TaskMap({
   allCount: number;
   nearbyCount: number;
   position: LatLng | null;
+  positionAccuracy: number | null;
   positionStatus: PositionStatus;
   positionError: string | null;
   radiusKm: number;
   filterOn: boolean;
   onToggleFilter: () => void;
   onWiden: () => void;
-  onRequestPosition: () => void;
+  onRequestPosition: () => Promise<Fix | null>;
   onOpen?: (task: MapTask) => void;
   className?: string;
   live?: boolean;
@@ -276,7 +278,12 @@ export function TaskMap({
 
   async function recenter() {
     follow.current = true;
-    await onRequestPosition();
+    //: Move the map to the point the browser just gave us. Waiting for a state
+    //: change instead is how this button used to do nothing at all.
+    const fix = await onRequestPosition();
+    if (fix && map.current) {
+      map.current.setView([fix.lat, fix.lng], Math.max(map.current.getZoom(), 14), { animate: true });
+    }
   }
 
   const nearText = position
@@ -321,11 +328,6 @@ export function TaskMap({
         </>
       ) : null}
 
-      {positionError && live && !active ? (
-        <p className="fixed inset-x-3 bottom-40 z-[1200] rounded-xl bg-surface/95 px-3 py-2 text-[11px] leading-5 text-ink-soft shadow-card">
-          {positionError}
-        </p>
-      ) : null}
 
       {nothingNear && !active ? (
         <div className="absolute inset-x-4 top-16 z-[700] rounded-2xl border border-line bg-surface/95 p-3 text-center shadow-card">
@@ -396,17 +398,52 @@ export function TaskMap({
             <p className="mt-0.5 text-sm font-bold leading-6">
               {resolving ? "بندوّر على اسم المكان…" : address || "حرّك الخريطة عشان تختار مكان"}
             </p>
+            {/* Every outcome of asking for the position says something here:
+                locating, located, refused with the browser's reason, and
+                unavailable. A button that does nothing is worse than an error. */}
+            <div className="mt-1.5 flex items-start gap-1.5">
+              <span
+                className={`mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                  positionStatus === "ready"
+                    ? "bg-brand-600"
+                    : positionStatus === "locating"
+                      ? "bg-[#1D6FF2]"
+                      : positionStatus === "error"
+                        ? "bg-saffron-600"
+                        : "bg-muted"
+                }`}
+              />
+              <p className="text-[11px] leading-5 text-ink-soft">
+                {positionStatus === "locating"
+                  ? "بندوّر على مكانك…"
+                  : positionStatus === "error"
+                    ? positionError || "مقدرناش نحدد مكانك دلوقتي."
+                    : positionStatus === "ready" && position
+                      ? `مكانك اتحدد${positionAccuracy ? ` · دقة ±${Math.round(positionAccuracy)} م` : ""}`
+                      : "مكانك مش متحدد لسه — دوس على «مكاني»."}
+              </p>
+            </div>
             <div className="mt-2 flex items-center justify-between gap-2">
               <span className="num text-[11px] text-muted">{nearText}</span>
-              <button
-                type="button"
-                onClick={filterOn ? onToggleFilter : onRequestPosition}
-                className={`rounded-xl px-3 py-2 text-[11px] font-bold ${
-                  filterOn ? "border border-line bg-sand text-ink-soft" : "bg-brand-600 text-white"
-                }`}
-              >
-                {filterOn ? "كل المشاوير" : position ? "اعرض الأقرب" : "حدد مكاني"}
-              </button>
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  type="button"
+                  onClick={recenter}
+                  disabled={positionStatus === "locating"}
+                  className="rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-bold text-ink-soft disabled:opacity-60"
+                >
+                  {positionStatus === "locating" ? "بنجيب…" : positionStatus === "error" ? "جرّب تاني" : "مكاني"}
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleFilter}
+                  className={`rounded-xl px-2.5 py-2 text-[11px] font-bold ${
+                    filterOn ? "border border-line bg-sand text-ink-soft" : "bg-brand-600 text-white"
+                  }`}
+                >
+                  {filterOn ? "كل الطلبات" : "اعرض الأقرب"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
