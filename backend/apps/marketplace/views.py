@@ -8,12 +8,14 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.marketplace.models import Task, TaskCode, TaskOffer
 from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
 from apps.marketplace.pricing import routed_distance_km, suggest_price
+from core.money import compute_commission_piasters
 from apps.marketplace.serializers import (
     AcceptSerializer,
     DisputeCreateSerializer,
@@ -575,6 +577,11 @@ class MyEarningsView(APIView):
             if row.task.status
             not in (TaskStatus.COMPLETED, TaskStatus.DISPUTED, TaskStatus.CANCELLED)
         ]
+        def commission_for(row) -> int:
+            """The site's cut of this row's agreed amount, at the task's own rate."""
+            rate = row.task.commission_rate_bps or settings.COMMISSION_RATE_BPS
+            return compute_commission_piasters(row.amount_piasters, rate)
+
         month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         this_month = sum(
             row.amount_piasters
@@ -592,11 +599,20 @@ class MyEarningsView(APIView):
                 "held_piasters": sum(row.amount_piasters for row in held),
                 "cancelled_count": len(cancelled),
                 "cancelled_piasters": sum(row.amount_piasters for row in cancelled),
+                #: Earned is gross minus the site's cut. Both numbers are sent
+                #: so the screen can show the subtraction rather than assert a
+                #: total nobody can check.
+                "commission_piasters": sum(commission_for(row) for row in completed),
+                "net_piasters": sum(
+                    row.amount_piasters - commission_for(row) for row in completed
+                ),
                 "rows": [
                     {
                         "task_id": row.task_id,
                         "title": row.task.title,
                         "amount_piasters": row.amount_piasters,
+                        "commission_piasters": commission_for(row),
+                        "net_piasters": row.amount_piasters - commission_for(row),
                         "status": row.task.status,
                         "finished_at": row.task.updated_at,
                     }

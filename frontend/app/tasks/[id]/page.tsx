@@ -79,8 +79,22 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         ? "سعر الطلب المتفق عليه"
         : "سعر المشوار المتفق عليه";
 
+  //: The same number, named for whoever is reading it. "للمنفّذ" on its own
+  //: read like his take-home while it is the whole price of the trip, before
+  //: the site's cut - so the customer is told whose number it is, and the
+  //: executor is told what it is before the deduction that follows it.
   const breakdown = [
-    { label: agreedPiasters === null ? "للمنفّذ (ميزانية)" : "للمنفّذ (متفق عليه)", value: executorPiasters },
+    {
+      label:
+        agreedPiasters === null
+          ? isCustomer
+            ? "اللي بياخده المنفّذ (الميزانية)"
+            : "اللي هتاخده قبل العمولة (الميزانية)"
+          : isCustomer
+            ? "اللي بياخده المنفّذ (المتفق عليه)"
+            : "اللي هتاخده قبل العمولة (المتفق عليه)",
+      value: executorPiasters,
+    },
     { label: "فلوس الشراء", value: purchasePiasters },
     { label: "رسوم الخدمة", value: serviceFeePiasters },
   ];
@@ -222,9 +236,15 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                 </li>
               ))}
               <li className="flex items-center justify-between border-t border-line pt-2 font-bold">
-                <span>الإجمالي</span>
+                <span>{isCustomer ? "الإجمالي اللي هتدفعه" : "الإجمالي"}</span>
                 <span className="num text-brand-700">{money(totalPiasters)}</span>
               </li>
+              {!isCustomer && commissionPiasters > 0 ? (
+                <li className="flex items-center justify-between border-t border-line pt-2 font-bold">
+                  <span>صافي اللي هيوصلك</span>
+                  <span className="num text-brand-700">{money(netToExecutor)}</span>
+                </li>
+              ) : null}
             </ul>
             <p className="mt-3 text-[11px] text-muted">
               الحد الأقصى لقيمة الطلب 1,000 ج.م، والقرش هو وحدة الحساب داخل النظام.

@@ -348,7 +348,16 @@ def accept_task(*, task_id: int, executor, message: str = "") -> Task:
         task, TaskStatus.OFFER_SELECTED, actor=None, reason="Offer selected", system=True
     )
     task.accepted_offer = offer
-    task.save(update_fields=["accepted_offer", "updated_at"])
+    #: The commission is the site's cut of what the executor actually earns, so
+    #: it is taken from the amount he agreed to, not from the budget the
+    #: customer guessed before anyone bid. Recomputing here is what keeps a
+    #: "net after commission" line honest when the two numbers differ.
+    task.commission_piasters = compute_commission_piasters(
+        offer.amount_piasters, task.commission_rate_bps
+    )
+    task.save(
+        update_fields=["accepted_offer", "commission_piasters", "updated_at"]
+    )
 
     apply_transition_locked(
         task,

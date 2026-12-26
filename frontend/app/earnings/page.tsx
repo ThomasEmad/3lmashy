@@ -10,6 +10,10 @@ type EarningRow = {
   task_id: number;
   title: string;
   amount_piasters: number;
+  //: The site's cut of this trip, and what is left of it. Sent by the server
+  //: so the screen shows a subtraction instead of asserting a total.
+  commission_piasters?: number;
+  net_piasters?: number;
   status: string;
   finished_at: string | null;
 };
@@ -17,6 +21,8 @@ type EarningRow = {
 type Earnings = {
   completed_count: number;
   completed_piasters: number;
+  commission_piasters?: number;
+  net_piasters?: number;
   this_month_piasters: number;
   running_count: number;
   running_piasters: number;
@@ -52,9 +58,16 @@ export default async function EarningsPage() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card className="text-center">
-              <p className="text-xs text-muted">اتحصّل</p>
-              <p className="num mt-1 text-xl font-bold text-brand-700 sm:text-2xl">{money(data.completed_piasters)}</p>
-              <p className="mt-1 text-[11px] text-muted">من {data.completed_count} مشوار خلّص</p>
+              <p className="text-xs text-muted">صافي اللي وصلك</p>
+              <p className="num mt-1 text-xl font-bold text-brand-700 sm:text-2xl">
+                {money(data.net_piasters ?? data.completed_piasters)}
+              </p>
+              <p className="mt-1 text-[11px] leading-5 text-muted">
+                من {data.completed_count} مشوار خلّص
+                {(data.commission_piasters ?? 0) > 0
+                  ? ` · ${money(data.completed_piasters)} قبل عمولة الموقع ${money(data.commission_piasters ?? 0)}`
+                  : ""}
+              </p>
             </Card>
             <Card className="text-center">
               <p className="text-xs text-muted">الشهر ده</p>
@@ -114,17 +127,24 @@ export default async function EarningsPage() {
                         {row.finished_at ? ` · ${dateTime(row.finished_at)}` : ""}
                       </p>
                     </div>
-                    <p
-                      className={`num shrink-0 text-sm font-bold ${
-                        row.status === "COMPLETED"
-                          ? "text-brand-700"
-                          : row.status === "DISPUTED"
-                            ? "text-saffron-600"
-                            : "text-muted"
-                      }`}
-                    >
-                      {money(row.amount_piasters)}
-                    </p>
+                    <div className="shrink-0 text-end">
+                      <p
+                        className={`num text-sm font-bold ${
+                          row.status === "COMPLETED"
+                            ? "text-brand-700"
+                            : row.status === "DISPUTED"
+                              ? "text-saffron-600"
+                              : "text-muted"
+                        }`}
+                      >
+                        {money(row.net_piasters ?? row.amount_piasters)}
+                      </p>
+                      {(row.commission_piasters ?? 0) > 0 ? (
+                        <p className="num mt-0.5 text-[11px] text-muted">
+                          {money(row.amount_piasters)} − {money(row.commission_piasters ?? 0)}
+                        </p>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ul>
