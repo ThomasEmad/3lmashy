@@ -32,6 +32,16 @@ export function TaskCard({ task, href }: { task: Task; href?: string }) {
           <dt className="text-muted">من</dt>
           <dd className="mt-0.5 truncate">{task.pickup_address}</dd>
         </div>
+        {task.weight_kg ? (
+          <div className="col-span-2">
+            <dt className="text-muted">الحاجة</dt>
+            <dd className="num mt-0.5">
+              {Number(task.weight_kg)} كجم · حجم{" "}
+              {{ SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class ?? "SMALL"] ?? "صغير"}
+              {task.is_custom_request ? " · طلب مخصص" : ""}
+            </dd>
+          </div>
+        ) : null}
       </dl>
 
       <p className="mt-3 border-t border-line/70 pt-3 text-[11px] text-muted">

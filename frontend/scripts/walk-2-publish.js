@@ -42,6 +42,9 @@ async function pickPlace(p, which, q) {
   await p.evaluate(() => { const el=document.querySelector("#weight"); if (el) el.scrollIntoView({block:"center"}); });
   const w = await p.$("#weight"); await w.click({clickCount:3}); await w.type("25");
   await sleep(1200);
+  const item = await p.$("#item_description");
+  console.log("item_description visible:", Boolean(item));
+  if (item) { await item.click(); await item.type("شنطة هدوم فيها كتب"); }
   const customFlag = await p.evaluate(() => document.body.innerText.includes("طلب مخصص"));
   console.log("custom alert shown at 25 kg:", customFlag);
   await p.evaluate(() => { const btn=[...document.querySelectorAll("button")].find(x=>x.textContent.trim()==="متوسط"); if (btn) btn.click(); });

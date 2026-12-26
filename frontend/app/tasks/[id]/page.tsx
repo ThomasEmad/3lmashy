@@ -106,6 +106,16 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                   <dd className="mt-0.5">{task.destination_address}</dd>
                 </div>
               ) : null}
+              {task.weight_kg ? (
+                <div>
+                  <dt className="text-xs text-muted">وزنها وحجمها</dt>
+                  <dd className="mt-0.5">
+                    {Number(task.weight_kg)} كجم · حجم{" "}
+                    {{ SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class ?? "SMALL"] ?? "صغير"}
+                    {task.is_custom_request ? " · طلب مخصص" : ""}
+                  </dd>
+                </div>
+              ) : null}
               <div>
                 <dt className="text-xs text-muted">محتاجه إمتى؟</dt>
                 <dd className="mt-0.5">{dateTime(task.scheduled_at)}</dd>
