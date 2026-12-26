@@ -81,12 +81,12 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
               {unreachableSentence(task.status)} الساعة {timeOnly(task.unreachable_flagged_at)}
             </p>
             <p className="mt-1 text-[11px] leading-5 text-ink-soft">
-              راجع تليفونك، أو ابعتله رسالة من مربع الرسايل تحت، أو الغي المشوار لو مش هتقدر توصله.
+              راجع تليفونك، أو ابعتله رسالة من مربع الرسايل تحت، أو الغي الطلب لو مش هتقدر توصله.
             </p>
           </div>
         ) : (
           <div className="rounded-xl bg-sand p-4">
-            <p className="text-sm font-bold">بلّغت صاحب المشوار الساعة {timeOnly(task.unreachable_flagged_at)}</p>
+            <p className="text-sm font-bold">بلّغت صاحب الطلب الساعة {timeOnly(task.unreachable_flagged_at)}</p>
             <p className="mt-1 text-[11px] leading-5 text-muted">
               البلاغ وصله على الإشعارات. لو لسه مش لاقي رد، جرّب تاني بعد ربع ساعة، أو سجّل إنك مقدرتش تستلم.
             </p>
@@ -98,10 +98,10 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
         <>
           <div>
             <h2 className="font-display text-base font-bold">
-              {fresh ? "لسه مش لاقي رد؟" : "مش لاقي رد من صاحب المشوار؟"}
+              {fresh ? "لسه مش لاقي رد؟" : "مش لاقي رد من صاحب الطلب؟"}
             </h2>
             <p className="mt-1 text-xs leading-5 text-ink-soft">
-              ابعتله تنبيه من غير ما تسيب المشوار: هيوصله على الإشعارات إنك مستني، والمشوار بيفضل زي ما هو.
+              ابعتله تنبيه من غير ما تسيب الطلب: هيوصله على الإشعارات إنك مستني، والطلب بيفضل زي ما هو.
             </p>
           </div>
           <Button variant="secondary" onClick={flag} disabled={busy}>

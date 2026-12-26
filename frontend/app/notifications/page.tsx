@@ -12,36 +12,36 @@ import type { NotificationRow } from "@/lib/types";
 //: with no entry would print a machine name in English, so the fallback is a
 //: plain sentence rather than the raw code.
 const KIND_TITLES: Record<string, string> = {
-  NEW_OFFER: "عرض جديد على مشوارك",
+  NEW_OFFER: "عرض جديد على طلبك",
   OFFER_ACCEPTED: "عرضك اتقبل",
-  TASK_STATUS_CHANGED: "المشوار اتغيّر",
+  TASK_STATUS_CHANGED: "حالة الطلب اتغيرت",
   ACCOUNT_VERIFICATION: "حسابك اتأكد",
   SECURITY_ALERT: "تنبيه أمان",
-  DISPUTE_OPENED: "نزاع اتفتح على مشوار",
+  DISPUTE_OPENED: "نزاع اتفتح على طلب",
   DISPUTE_RESOLVED: "نزاع اتقفل",
   RATING_RECEIVED: "تقييم جديد وصلك",
-  TASK_MESSAGE: "رسالة جديدة على مشوار",
+  TASK_MESSAGE: "رسالة جديدة على طلب",
   CUSTOMER_UNREACHABLE: "المنفّذ مش لاقي رد منك",
 };
 
-const FALLBACK_TITLE = "حاجة جديدة على مشوار";
+const FALLBACK_TITLE = "حاجة جديدة على طلب";
 
 function line(row: NotificationRow): string {
   const p = row.payload ?? {};
-  const title = typeof p.task_title === "string" && p.task_title ? p.task_title : "مشوار";
+  const title = typeof p.task_title === "string" && p.task_title ? p.task_title : "طلب";
   switch (row.kind) {
     case "NEW_OFFER": {
       const amount = typeof p.amount_piasters === "number" ? money(p.amount_piasters) : "";
       return amount ? `${title} · عرض بـ ${amount}` : title;
     }
     case "OFFER_ACCEPTED":
-      return `${title} · صاحب المشوار اختارك`;
+      return `${title} · صاحب الطلب اختارك`;
     case "TASK_STATUS_CHANGED": {
       const status = typeof p.status === "string" ? STATUS_LABELS[p.status] : undefined;
       return status ? `${title} · بقى ${status}` : title;
     }
     case "DISPUTE_OPENED":
-      return `${title} · المشوار متوقف لحد ما نراجع`;
+      return `${title} · الطلب متوقف لحد ما نراجع`;
     case "DISPUTE_RESOLVED":
       return `${title} · راجعنا النزاع ووصلنا لقرار`;
     case "RATING_RECEIVED": {
@@ -161,7 +161,7 @@ export default function NotificationsPage() {
                       href={`/tasks/${taskId(row)}`}
                       className="mt-2 inline-block text-[11px] font-semibold text-brand-700 underline"
                     >
-                      افتح المشوار
+                      افتح الطلب
                     </Link>
                   ) : null}
                 </div>

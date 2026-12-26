@@ -16,22 +16,22 @@ export default async function MyTasksPage() {
     <div className="container-page">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{isCustomer ? "مشاويري" : "المشاوير اللي طلبتها واللي استلمتها"}</h1>
+          <h1 className="text-2xl font-bold">{isCustomer ? "طلباتي" : "المشاوير اللي استلمتها"}</h1>
           <p className="mt-2 text-sm text-muted">
             {isCustomer
-              ? "كل مشوار نشرته، وحالته دلوقتي."
+              ? "كل طلب نشرته، وحالته دلوقتي."
               : "المشاوير اللي استلمتها أو لسه شغّال عليها."}
           </p>
         </div>
-        {isCustomer ? <ButtonLink href="/tasks/new">انشر مشوار</ButtonLink> : null}
+        {isCustomer ? <ButtonLink href="/tasks/new">اطلب حاجة</ButtonLink> : null}
       </div>
 
       {tasks.length === 0 ? (
         <EmptyState
-          title={isCustomer ? "لسه مفيش مشاوير" : "لسه مفيش مشاوير"}
+          title={isCustomer ? "لسه مفيش طلبات" : "لسه مفيش مشاوير"}
           body={
             isCustomer
-              ? "ابدأ بانشر مشوار، واختار نوع المشوار اللي يناسب اللي محتاجه."
+              ? "ابدأ بطلب، واختار نوع الطلب اللي يناسب اللي محتاجه."
               : "لما تاخد مشوار من صفحة المشاوير المتاحة هيظهر هنا."
           }
           action={isCustomer ? <ButtonLink href="/tasks/new">اطلب أول حاجة</ButtonLink> : undefined}
@@ -39,7 +39,11 @@ export default async function MyTasksPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tasks.map((task) => (
-            <TaskCard key={task.id} task={task} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              viewer={isCustomer ? "customer" : "executor"}
+            />
           ))}
         </div>
       )}

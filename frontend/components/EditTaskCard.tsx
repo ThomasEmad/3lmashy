@@ -78,9 +78,9 @@ export function EditTaskCard({ task, userId }: { task: Task; userId: number }) {
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-bold">تقدر تعدّل المشوار</h2>
+          <h2 className="font-display text-base font-bold">تقدر تعدّل الطلب</h2>
           <p className="mt-1 text-xs leading-5 text-muted">
-            السعر أو الميعاد أو الاسم، طول ما محدش اتختار للمشوار ده.
+            السعر أو الميعاد أو الاسم، طول ما محدش اتختار للطلب ده.
           </p>
         </div>
         {!open ? (
@@ -99,10 +99,10 @@ export function EditTaskCard({ task, userId }: { task: Task; userId: number }) {
       {open ? (
         <form onSubmit={save} className="mt-4 space-y-3">
           {error ? <Alert tone="error">{error}</Alert> : null}
-          <Field label="اسم المشوار" htmlFor="edit-title">
+          <Field label="اسم الطلب" htmlFor="edit-title">
             <Input id="edit-title" value={title} onChange={(event) => setTitle(event.target.value)} />
           </Field>
-          <Field label="قيمة المشوار للمنفّذ (ج.م)" htmlFor="edit-budget">
+          <Field label="قيمة الطلب للمنفّذ (ج.م)" htmlFor="edit-budget">
             <Input
               id="edit-budget"
               inputMode="decimal"

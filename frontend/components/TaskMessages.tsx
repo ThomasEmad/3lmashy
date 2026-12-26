@@ -80,7 +80,7 @@ export function TaskMessages({ task, role, userId }: { task: Task; role: Role; u
     <Card>
       <h2 className="font-display text-base font-bold">الكلام بينكم</h2>
       <p className="mt-1 text-xs leading-5 text-muted">
-        اتفقوا هنا بدل ما تبادلوا أرقام. الكلام محفوظ مع المشوار، ولو حصل خلاف بنقراه احنا الاتنين.
+        اتفقوا هنا بدل ما تبادلوا أرقام. الكلام محفوظ مع الطلب، ولو حصل خلاف بنقراه احنا الاتنين.
       </p>
 
       {error ? (

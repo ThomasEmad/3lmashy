@@ -61,13 +61,13 @@ export function RatingCard({ task, role, userId }: { task: Task; role: Role; use
 
   if (!onTask || task.status !== "COMPLETED") return null;
 
-  const other = task.customer === userId ? accepted?.executor_name ?? "المنفّذ" : "صاحب المشوار";
+  const other = task.customer === userId ? accepted?.executor_name ?? "المنفّذ" : "صاحب الطلب";
 
   return (
     <Card>
       <h2 className="font-display text-base font-bold">التقييم</h2>
       <p className="mt-1 text-xs leading-5 text-muted">
-        المشوار خلص. قولنا عملت إيه مع {other} — كلامك بيساعد الناس تختار.
+        الطلب خلص. قولنا عملت إيه مع {other} — كلامك بيساعد الناس تختار.
       </p>
 
       {error ? (

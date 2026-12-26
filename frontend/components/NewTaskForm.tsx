@@ -164,7 +164,7 @@ export function NewTaskForm() {
     if (!category) return;
     setError(null);
     if (title.trim().length < 3) {
-      setError("اكتب اسم المشوار الأول.");
+      setError("اكتب اسم الطلب الأول.");
       return;
     }
     if (!pickupPin) {
@@ -176,7 +176,7 @@ export function NewTaskForm() {
       return;
     }
     if (overLimit) {
-      setError("المشوار عدّى 1000 ج.م. قلّل الميزانية أو فلوس الشراء.");
+      setError("الطلب عدّى 1000 ج.م. قلّل الميزانية أو فلوس الشراء.");
       return;
     }
     setBusy(true);
@@ -228,7 +228,7 @@ export function NewTaskForm() {
       <Card>
         <h2 className="font-display text-lg font-bold">محتاجين رقم موبايل الأول</h2>
         <p className="mt-2 text-sm leading-6 text-ink-soft">
-          تقدر تتفرج على الخريطة والمشاوير من غير رقم. بس عشان تنشر مشوار، لازم يكون على حسابك رقم
+          تقدر تتفرج على الخريطة والمشاوير من غير رقم. بس عشان تطلب، لازم يكون على حسابك رقم
           نوصل بيه الطرف التاني.
         </p>
         <Link href="/settings/phone" className="mt-4 inline-block">
@@ -295,7 +295,7 @@ export function NewTaskForm() {
       {error ? <Alert>{error}</Alert> : null}
 
       <Card className="space-y-4">
-        <h2 className="font-display text-base font-bold">إيه نوع المشوار؟</h2>
+        <h2 className="font-display text-base font-bold">إيه نوع الطلب؟</h2>
         <div className="grid grid-cols-2 gap-2">
           {categories.map((item) => (
             <button
@@ -314,7 +314,7 @@ export function NewTaskForm() {
           ))}
         </div>
 
-        <Field label="اسم المشوار" htmlFor="title">
+        <Field label="اسم الطلب" htmlFor="title">
           <Input
             id="title"
             required
@@ -337,7 +337,7 @@ export function NewTaskForm() {
         />
         <LocationPicker
           label="توصل فين؟ (اختياري)"
-          hint="لو المشوار مالوش وصول لمكان معين، سيبه فاضي."
+          hint="اختار المكان اللي الحاجة توصل له."
           value={destinationPin}
           onChange={setDestinationPin}
           onClear={() => setDestinationPin(null)}
@@ -459,7 +459,7 @@ export function NewTaskForm() {
           <div className="rounded-xl border border-line bg-sand p-4">
             <p className="text-xs font-bold text-ink-soft">السعر بالاتفاق</p>
             <p className="mt-1 text-[11px] leading-6 text-ink-soft">
-              المشوار ده بين محافظتين وطويل، أو أطول من 50 كم، فمفيش سعر مقترح مننا. اكتب اللي
+              الطلب ده بين محافظتين وطويل، أو أطول من 50 كم، فمفيش سعر مقترح مننا. اكتب اللي
               يناسبك، واتفق مع المنفّذ على الرقم قبل ما يبدأ.
             </p>
           </div>
@@ -528,7 +528,7 @@ export function NewTaskForm() {
             حدد مكان الاستلام والوصول على الخريطة، وهنحسبلك سعر مقترح تقدر تعدّله.
           </p>
         )}
-        <Field label="قيمة المشوار للمنفّذ (ج.م)" htmlFor="budget">
+        <Field label="قيمة الطلب للمنفّذ (ج.م)" htmlFor="budget">
           <Input
             id="budget"
             required
@@ -553,7 +553,7 @@ export function NewTaskForm() {
             />
           </div>
           <p className="mt-1.5 text-[11px] text-muted">
-            {overLimit ? "عدّيت حد 1000 ج.م" : "الحد الأقصى للمشوار 1000 ج.م"}
+            {overLimit ? "عدّيت حد 1000 ج.م" : "الحد الأقصى للطلب 1000 ج.م"}
           </p>
         </div>
       </Card>
@@ -572,12 +572,12 @@ export function NewTaskForm() {
             />
           </Field>
 
-          <Field label="حاجات تفيد اللي هياخد المشوار" htmlFor="description">
+          <Field label="حاجات تفيد اللي هينفّذ الطلب" htmlFor="description">
             <Textarea
               id="description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="مقاس، ملاحظات، أي حاجة تسهّل المشوار"
+              placeholder="مقاس، ملاحظات، أي حاجة تسهّل الطلب"
             />
           </Field>
           <p className="rounded-xl bg-sand px-3 py-2 text-[11px] leading-5 text-ink-soft">
@@ -604,10 +604,10 @@ export function NewTaskForm() {
       </details>
 
       <Button type="submit" disabled={busy || overLimit} className="w-full py-3 text-base">
-        {busy ? "بننشر المشوار…" : "انشر المشوار"}
+        {busy ? "بنطلب…" : "اطلب"}
       </Button>
       <p className="pb-4 text-center text-xs text-muted">
-        لما تدوس انشر، المشوار بيطلع للمنفّذين على طول، وتقدر تلاقيه في مشاويري.
+        لما تدوس اطلب، الطلب بيطلع للمنفّذين على طول، وتلاقيه في طلباتي.
       </p>
     </form>
   );

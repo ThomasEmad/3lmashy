@@ -18,7 +18,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   PICKUP_PHOTO: "صورة الاستلام",
   DELIVERY_PHOTO: "صورة التسليم",
   PURCHASE_RECEIPT: "فاتورة الشراء",
-  CUSTOMER_APPROVAL: "موافقة صاحب المشوار",
+  CUSTOMER_APPROVAL: "موافقة صاحب الطلب",
   OTHER: "حاجة تانية",
 };
 
@@ -78,7 +78,7 @@ export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; 
           is visible without a tap while the executor is at the door. */}
       {!isCustomer && kindNeeded ? (
         <p className="mt-4 rounded-xl bg-sand p-4 text-xs leading-6 text-ink-soft">
-          صاحب المشوار عنده كود {kindNeeded === "PICKUP" ? "الاستلام" : "التسليم"}. اكتبه في الخانة
+          صاحب الطلب عنده كود {kindNeeded === "PICKUP" ? "الاستلام" : "التسليم"}. اكتبه في الخانة
           اللي فوق عشان تأكد إن الحاجة وصلت.
         </p>
       ) : null}
@@ -90,7 +90,7 @@ export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; 
         </p>
 
         {evidence.length === 0 ? (
-          <p className="mt-3 text-xs text-muted">مفيش إثباتات على المشوار ده لسه.</p>
+          <p className="mt-3 text-xs text-muted">مفيش إثباتات على الطلب ده لسه.</p>
         ) : (
           <ul className="mt-3 space-y-2">
             {evidence.map((row) => (

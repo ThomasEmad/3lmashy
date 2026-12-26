@@ -83,7 +83,7 @@ export function DisputePanel({ task, role, userId }: { task: Task; role: Role; u
     <Card>
       <h2 className="font-display text-base font-bold">النزاعات</h2>
       <p className="mt-1 text-xs leading-5 text-muted">
-        لو حاجة مش مظبوطة، قولها هنا. المشوار بيتقفل لحد ما نراجع، وبنسمع الطرفين قبل أي قرار.
+        لو حاجة مش مظبوطة، قولها هنا. الطلب بيتقفل لحد ما نراجع، وبنسمع الطرفين قبل أي قرار.
       </p>
 
       {error ? (

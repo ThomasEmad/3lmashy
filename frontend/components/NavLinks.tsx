@@ -23,8 +23,8 @@ export function navItems(role: Role | null): NavItem[] {
       { href: "/categories", label: "أنواع المشاوير" },
     ];
   return [
-    { href: "/tasks", label: "مشاويري" },
-    { href: "/tasks/new", label: "انشر مشوار" },
+    { href: "/tasks", label: "طلباتي" },
+    { href: "/tasks/new", label: "اطلب" },
     { href: "/categories", label: "أنواع المشاوير" },
   ];
 }

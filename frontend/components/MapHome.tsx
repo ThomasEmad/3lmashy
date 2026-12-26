@@ -89,7 +89,7 @@ export function MapHome({
           </p>
           <div className="mt-2 flex gap-2">
             <Link href="/register" className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white">
-              انشر مشوارك
+              اطلب حاجتك
             </Link>
             <button
               type="button"
@@ -120,7 +120,7 @@ export function MapHome({
             </button>
           </div>
           <span className="num text-[11px] text-muted">
-            {visible.length} مشوار على الخريطة{refreshedAt ? " · بيتحدّث" : ""}
+            {visible.length} طلب على الخريطة{refreshedAt ? " · بيتحدّث" : ""}
           </span>
         </div>
 
@@ -130,7 +130,7 @@ export function MapHome({
             value={category}
             onChange={(event) => setCategory(event.target.value)}
             className="shrink-0 rounded-full border border-line bg-surface px-3 py-2 text-xs"
-            aria-label="نوع المشوار"
+            aria-label="نوع الطلب"
           >
             <option value="">كل الأنواع</option>
             {categories.map((item) => (
@@ -144,7 +144,7 @@ export function MapHome({
             value={status}
             onChange={(event) => setStatus(event.target.value)}
             className="shrink-0 rounded-full border border-line bg-surface px-3 py-2 text-xs"
-            aria-label="حالة المشوار"
+            aria-label="حالة الطلب"
           >
             {STATUS_FILTERS.map((item) => (
               <option key={item.value} value={item.value}>
@@ -160,7 +160,7 @@ export function MapHome({
           <TaskMap tasks={onMap} className="h-full" live />
           {onMap.length === 0 ? (
             <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-surface/95 p-4 text-center text-sm text-ink-soft shadow-card">
-              مفيش مشاوير على الخريطة بالفلتر ده. جرّب فلتر تاني، أو اعمل مشوارك إنت.
+              مفيش طلبات على الخريطة بالفلتر ده. جرّب فلتر تاني، أو اطلب إنت.
             </p>
           ) : null}
         </div>
@@ -169,9 +169,9 @@ export function MapHome({
           {visible.length === 0 ? (
             <div className="card p-6 text-center">
               <p className="font-display text-base font-bold">مفيش مشاوير هنا دلوقتي</p>
-              <p className="mt-2 text-sm text-ink-soft">أول ما حد ينشر مشوار، هتلاقيه في اللستة دي.</p>
+              <p className="mt-2 text-sm text-ink-soft">أول ما حد ينشر طلب، هتلاقيه في اللستة دي.</p>
               <Link href="/tasks/new" className="mt-4 inline-block rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
-                انشر مشوارك
+                اطلب حاجتك
               </Link>
             </div>
           ) : (
@@ -186,7 +186,7 @@ export function MapHome({
             href="/tasks/new"
             className="pointer-events-auto block rounded-2xl bg-brand-600 px-4 py-3 text-center text-sm font-bold text-white shadow-lift"
           >
-            محتاج حاجة؟ انشر مشوارك
+            محتاج حاجة؟ اطلب حاجتك
           </Link>
         </div>
       ) : null}

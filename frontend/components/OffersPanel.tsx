@@ -20,10 +20,10 @@ const FACTOR_ORDER = ["price", "speed", "reliability", "trust", "verification"];
 
 // The API answers in English status names; the interface never shows one.
 const OFFER_STATUS_LABELS: Record<string, string> = {
-  PENDING: "مستني اختيار صاحب المشوار",
-  ACCEPTED: "صاحب المشوار اختارك",
+  PENDING: "مستني اختيار صاحب الطلب",
+  ACCEPTED: "صاحب الطلب اختارك",
   WITHDRAWN: "سحبت عرضك",
-  REJECTED: "صاحب المشوار اختار حد تاني",
+  REJECTED: "صاحب الطلب اختار حد تاني",
   EXPIRED: "العرض ده انتهت مدته",
 };
 
@@ -186,7 +186,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
           <p className="mt-1 text-xs text-muted">
             {isOwner
               ? "المنفذين بيقولوا سعرهم ووقتهم، وانت تختار. الترتيب مش بالسعر لوحده."
-              : "قول سعرك وممكن توصل امتى، وصاحب المشوار هو اللي يختار."}
+              : "قول سعرك وممكن توصل امتى، وصاحب الطلب هو اللي يختار."}
           </p>
           {isOwner && offers.length > 0 ? (
             <p className="mt-2 text-[11px] leading-relaxed text-muted">
@@ -257,7 +257,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
             </label>
           </div>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-ink-soft">كلمة لصاحب المشوار (اختياري)</span>
+            <span className="mb-1 block text-xs font-bold text-ink-soft">كلمة لصاحب الطلب (اختياري)</span>
             <Textarea
               value={message}
               onChange={(event) => setMessage(event.target.value)}
@@ -282,7 +282,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
             <span className="num text-lg font-bold text-brand-700">{money(mine.amount_piasters)}</span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            {etaLabel(mine.eta_minutes)} · {OFFER_STATUS_LABELS[mine.status] ?? "عرضك عند صاحب المشوار"}
+            {etaLabel(mine.eta_minutes)} · {OFFER_STATUS_LABELS[mine.status] ?? "عرضك عند صاحب الطلب"}
           </p>
           {mine.status === "PENDING" ? (
             <button
@@ -321,7 +321,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
 
       {isOwner && offers.length === 0 && !accepted && !openForOffers ? (
         <p className="mt-4 rounded-xl bg-sand p-4 text-xs leading-6 text-ink-soft">
-          مفيش عروض مفتوحة على المشوار ده دلوقتي.
+          مفيش عروض مفتوحة على الطلب ده دلوقتي.
         </p>
       ) : null}
 
@@ -330,11 +330,11 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
           <div className="mt-4 space-y-3">
             <EmptyState
               title="لسه محدش قدّم عرض"
-              body="المنفّذين بيشوفوا المشوار على الخريطة وفي لستة المشاوير. لو محتاج حد بسرعة، ابعت اللينك لحد تعرفه، أو عدّل السعر."
+              body="المنفّذين بيشوفوا طلبك على الخريطة وفي لستة المشاوير المتاحة. لو محتاج حد بسرعة، ابعت اللينك لحد تعرفه، أو عدّل السعر."
             />
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" onClick={shareTask}>
-                {shared ? "اتنسخ اللينك" : "انسخ لينك المشوار"}
+                {shared ? "اتنسخ اللينك" : "انسخ لينك الطلب"}
               </Button>
             </div>
           </div>

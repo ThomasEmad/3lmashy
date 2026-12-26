@@ -16,7 +16,7 @@ export default async function CategoriesPage() {
             اختار نوع الطلب، وهنعرض عليك الحقول اللي محتاجينها بالظبط.
           </p>
         </div>
-        <ButtonLink href="/tasks/new">انشر مشوار</ButtonLink>
+        <ButtonLink href="/tasks/new">اطلب حاجة</ButtonLink>
       </div>
 
       {categories.length === 0 ? (

@@ -3,7 +3,18 @@ import type { Task } from "@/lib/types";
 import { dateTime, money } from "@/lib/format";
 import { StatusChip } from "./StatusChip";
 
-export function TaskCard({ task, href }: { task: Task; href?: string }) {
+export function TaskCard({
+  task,
+  href,
+  viewer,
+}: {
+  task: Task;
+  href?: string;
+  //: Which side of this task the reader is on. The two sides use different
+  //: words for the same thing, so the card says which one he is looking at
+  //: rather than leaving him to infer it from the word.
+  viewer?: "customer" | "executor" | null;
+}) {
   return (
     <Link
       href={href ?? `/tasks/${task.id}`}
@@ -14,6 +25,11 @@ export function TaskCard({ task, href }: { task: Task; href?: string }) {
           <p className="line-clamp-2 font-display text-base font-bold leading-snug">{task.title}</p>
           <p className="mt-1 text-xs text-muted">
             {task.category_name_ar} · #{task.id}
+            {viewer ? (
+              <span className="mr-2 rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-ink-soft">
+                {viewer === "customer" ? "انت الطالب" : "انت المنفّذ"}
+              </span>
+            ) : null}
           </p>
         </div>
         <StatusChip status={task.status} />

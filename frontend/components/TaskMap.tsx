@@ -227,7 +227,7 @@ export function TaskMap({
           const marker = L.marker([cluster.lat, cluster.lng], {
             icon: L.divIcon({
               className: "map-cluster",
-              html: `<span><b>${count}</b><i>مشوار</i></span>`,
+              html: `<span><b>${count}</b><i>طلب</i></span>`,
               iconSize: [56, 56],
               iconAnchor: [28, 28],
             }),
@@ -321,7 +321,7 @@ export function TaskMap({
                 onClick={() => onOpen?.(active)}
                 className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white"
               >
-                شوف تفاصيل المشوار
+                شوف تفاصيل الطلب
               </button>
             </div>
           </div>
@@ -335,7 +335,7 @@ export function TaskMap({
             </p>
             <div className="mt-2 flex items-center justify-between gap-2">
               <span className="num text-[11px] text-muted">
-                {nearbyOnly ? `${shown.length} مشوار في ${NEARBY_KM} كم` : `${nearCount} مشوار في ${NEARBY_KM} كم حواليك`}
+                {nearbyOnly ? `${shown.length} طلب في ${NEARBY_KM} كم` : `${nearCount} طلب في ${NEARBY_KM} كم حواليك`}
               </span>
               <button
                 type="button"

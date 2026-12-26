@@ -69,7 +69,7 @@ export default function PhonePage() {
       <Card>
         <h1 className="font-display text-xl font-bold">رقم الموبايل</h1>
         <p className="mt-1 text-sm text-muted">
-          الرقم هو اللي الطرف التاني بيوصلك بيه. محتاجينه بس لما تنشر مشوار أو تاخد واحد — مش عشان تتفرج.
+          الرقم هو اللي الطرف التاني بيوصلك بيه. محتاجينه بس لما تطلب أو تاخد مشوار — مش عشان تتفرج.
         </p>
 
         {me?.phone ? (

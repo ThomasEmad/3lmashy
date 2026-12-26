@@ -18,10 +18,10 @@ export function actionsFor(task: Task, role: Role, userId: number): Action[] {
   const isOwner = task.customer === userId;
 
   if (role === "CUSTOMER" && isOwner) {
-    if (task.status === "CREATED") actions.push({ label: "انشر المشوار", status: "PUBLISHED" });
-    if (CANCELLABLE.includes(task.status)) actions.push({ label: "إلغاء المشوار", status: "CANCELLED", variant: "danger" });
+    if (task.status === "CREATED") actions.push({ label: "انشر الطلب", status: "PUBLISHED" });
+    if (CANCELLABLE.includes(task.status)) actions.push({ label: "إلغاء الطلب", status: "CANCELLED", variant: "danger" });
     if (task.status === "DELIVERED") {
-      actions.push({ label: "استلمت المشوار", status: "COMPLETED" });
+      actions.push({ label: "استلمت الطلب", status: "COMPLETED" });
     }
     // Opening a dispute is not a bare status change: it needs a reason on the
     // record, so it lives in the dispute panel instead of a button here.
@@ -98,9 +98,9 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
       {error ? <Alert>{error}</Alert> : null}
       {pendingCancel ? (
         <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
-          <p className="text-sm font-bold text-red-800">متأكد إنك عايز تلغي المشوار؟</p>
+          <p className="text-sm font-bold text-red-800">متأكد إنك عايز تلغي الطلب؟</p>
           <p className="mt-1 text-[11px] leading-5 text-ink-soft">
-            المشوار هيتقفل، والعروض اللي جاتله مش هينفع تختار منها. لو غلطت، هتقدر تنشر مشوار جديد بنفس التفاصيل.
+            الطلب هيتقفل، والعروض اللي جاتله مش هينفع تختار منها. لو غلطت، هتقدر تنشر طلب جديد بنفس التفاصيل.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="danger" disabled={busy !== null} onClick={() => run("CANCELLED")}>
@@ -115,10 +115,10 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
       {pendingHandover ? (
         <div className="rounded-xl bg-sand p-4">
           <p className="text-sm font-bold">
-            {pendingHandover === "PICKED_UP" ? "كود الاستلام من صاحب المشوار" : "كود التسليم من صاحب المشوار"}
+            {pendingHandover === "PICKED_UP" ? "كود الاستلام من صاحب الطلب" : "كود التسليم من صاحب الطلب"}
           </p>
           <p className="mt-1 text-[11px] leading-5 text-muted">
-            صاحب المشوار بيلاقي الكود في صفحة المشوار وبيقولك عليه. اكتبه هنا عشان نأكد إن التسليم حصل.
+            صاحب الطلب بيلاقي الكود في صفحة الطلب وبيقولك عليه. اكتبه هنا عشان نأكد إن التسليم حصل.
           </p>
           <input
             value={handoverCode}

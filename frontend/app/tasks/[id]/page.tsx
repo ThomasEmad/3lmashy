@@ -46,13 +46,24 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   const purchasePiasters = task.approved_purchase_amount_piasters ?? 0;
   const commissionPiasters = task.commission_piasters ?? 0;
   const serviceFeePiasters = task.service_fee_piasters ?? 0;
-  const totalPiasters = executorPiasters + purchasePiasters + commissionPiasters + serviceFeePiasters;
-  const priceLabel = agreedPiasters === null ? "الميزانية اللي حددها صاحب الطلب" : "سعر المشوار المتفق عليه";
+  //: The customer pays the agreed amount plus any purchase money. The site's
+  //: commission comes out of the executor's side, so it is not part of this
+  //: total and adding it here would charge him for it.
+  const totalPiasters = executorPiasters + purchasePiasters + serviceFeePiasters;
+  const netToExecutor = executorPiasters - commissionPiasters;
+  const isCustomer = task.customer === user.id;
+  const priceLabel =
+    agreedPiasters === null
+      ? isCustomer
+        ? "الميزانية اللي حددتها"
+        : "الميزانية اللي حددها صاحب الطلب"
+      : isCustomer
+        ? "سعر الطلب المتفق عليه"
+        : "سعر المشوار المتفق عليه";
 
   const breakdown = [
     { label: agreedPiasters === null ? "للمنفّذ (ميزانية)" : "للمنفّذ (متفق عليه)", value: executorPiasters },
     { label: "فلوس الشراء", value: purchasePiasters },
-    { label: "عمولة عالماشي", value: commissionPiasters },
     { label: "رسوم الخدمة", value: serviceFeePiasters },
   ];
 
@@ -98,7 +109,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         <Card className="space-y-1">
           <h2 className="font-display text-base font-bold">تعليمات التسليم</h2>
           <p className="whitespace-pre-line text-sm leading-6 text-ink-soft">{task.delivery_notes}</p>
-          <p className="text-[11px] text-muted">كلام صاحب المشوار زي ما كتبه.</p>
+          <p className="text-[11px] text-muted">{isCustomer ? "كلامك زي ما كتبته." : "كلام صاحب الطلب زي ما كتبه."}</p>
         </Card>
       ) : null}
 
@@ -118,7 +129,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <Card>
-          <h2 className="font-display text-base font-bold">حكاية المشوار</h2>
+          <h2 className="font-display text-base font-bold">{isCustomer ? "حكاية الطلب" : "حكاية المشوار"}</h2>
           <p className="mb-4 mt-1 text-xs text-muted">
             كل خطوة بتتكتب بوقتها وصاحبها، ومفيش حاجة بتتخطى.
           </p>
@@ -156,12 +167,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               <div>
                 <dt className="text-xs text-muted">المنفّذ</dt>
                 <dd className="mt-0.5">
-                  {acceptedOffer ? acceptedOffer.executor_name : "لسه محدش خد المشوار"}
+                  {acceptedOffer ? acceptedOffer.executor_name : isCustomer ? "لسه محدش خد الطلب" : "لسه محدش خد المشوار"}
                 </dd>
               </div>
               {categoryRows.length > 0 ? (
                 <div>
-                  <dt className="text-xs text-muted">بيانات نوع المشوار</dt>
+                  <dt className="text-xs text-muted">بيانات نوع الطلب</dt>
                   <dd className="mt-1 space-y-1">
                     {categoryRows.map((row) => (
                       <p key={row.key} className="text-xs">
@@ -178,6 +189,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           <Card>
             <h2 className="font-display text-base font-bold">حساب القيمة</h2>
             <ul className="mt-4 space-y-2 text-sm">
+              {commissionPiasters > 0 ? (
+                <div className="flex items-center justify-between text-xs text-muted">
+                  <span>عمولة عالماشي على المنفّذ (بتتخصم من نصيبه)</span>
+                  <span className="num">{money(commissionPiasters)}</span>
+                </div>
+              ) : null}
               {breakdown.map((row) => (
                 <li key={row.label} className="flex items-center justify-between">
                   <span className="text-muted">{row.label}</span>
