@@ -166,6 +166,21 @@ class WalletEntryKind(models.TextChoices):
     REFUND = "REFUND", "Refund"
 
 
+class EscrowState(models.TextChoices):
+    """Where the customer's money is, in the platform's hands.
+
+    AWAITING: nothing paid yet. CLAIMED: the customer says he transferred it and
+    gave a reference. HELD: staff confirmed the transfer arrived. RELEASED: the
+    executor's money is his. REFUNDED: it went back to the customer.
+    """
+
+    AWAITING = "AWAITING", "Awaiting payment"
+    CLAIMED = "CLAIMED", "Customer says he paid"
+    HELD = "HELD", "Held by the platform"
+    RELEASED = "RELEASED", "Released to the executor"
+    REFUNDED = "REFUNDED", "Refunded to the customer"
+
+
 class DisputeCategory(models.TextChoices):
     MISSING_ITEM = "MISSING_ITEM", "Missing item"
     DAMAGED_ITEM = "DAMAGED_ITEM", "Damaged item"

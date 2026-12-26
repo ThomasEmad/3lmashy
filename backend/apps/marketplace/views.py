@@ -64,7 +64,7 @@ from apps.marketplace.services import (
 )
 from apps.marketplace.state_service import apply_transition
 from core import state_machine
-from core.exceptions import NotFound, RoleNotAllowed
+from core.exceptions import NotFound, RoleNotAllowed, ValidationFailed
 from core.statuses import OfferStatus, TaskStatus, UserRole
 
 
@@ -658,6 +658,71 @@ class MyEarningsView(APIView):
                 ],
             }
         )
+
+
+class TaskEscrowView(APIView):
+    """The customer's money on one task: what state it is in, and what moved it.
+
+    The customer marks his transfer with its reference, staff confirm it
+    arrived, and the money releases to the executor once the task is finished
+    and the window has run. Nobody here moves money: each action records a fact
+    a person established outside the app.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        from apps.marketplace.escrow import escrow_view
+
+        task = Task.objects.filter(pk=pk).first()
+        if task is None:
+            raise NotFound("Task not found.")
+        if not can_view_task(request.user, task):
+            raise RoleNotAllowed("You do not have access to this task.")
+        return Response(_escrow_payload(task))
+
+    def post(self, request, pk: int):
+        from apps.marketplace.escrow import (
+            claim_escrow,
+            confirm_escrow,
+            refund_escrow,
+            release_escrow,
+        )
+
+        action = (request.data.get("action") or "").strip()
+        task = Task.objects.filter(pk=pk).first()
+        if task is None:
+            raise NotFound("Task not found.")
+
+        if action == "claim":
+            claim_escrow(
+                task_id=pk, customer=request.user, reference=request.data.get("reference", "")
+            )
+        elif action == "confirm":
+            confirm_escrow(
+                task_id=pk, staff=request.user, note=request.data.get("note", "")
+            )
+        elif action == "release":
+            release_escrow(task_id=pk, actor=request.user)
+        elif action == "refund":
+            refund_escrow(task_id=pk, staff=request.user, note=request.data.get("note", ""))
+        else:
+            raise ValidationFailed(
+                "إجراء مش معروف.", details={"field": "action", "allowed": ["claim", "confirm", "release", "refund"]}
+            )
+
+        task.refresh_from_db()
+        return Response(_escrow_payload(task), status=status.HTTP_200_OK)
+
+
+def _escrow_payload(task) -> dict:
+    from apps.marketplace.escrow import escrow_view
+
+    view = escrow_view(task)
+    return {
+        key: (value.isoformat() if hasattr(value, "isoformat") else value)
+        for key, value in view.items()
+    }
 
 
 class TaskNoAnswerView(APIView):

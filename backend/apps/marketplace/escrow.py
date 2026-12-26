@@ -1,0 +1,199 @@
+"""Escrow: the customer's money while the task is being carried.
+
+The rule the whole file keeps: the platform never moves money by itself. The
+customer transfers from his own InstaPay app and gives a reference, staff
+confirm the transfer arrived, and the release is a record - the executor's
+wallet was already credited when the task finished, so releasing escrow writes
+nothing to it and the two can never pay twice.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.marketplace.models import EscrowPayment, Task
+from apps.marketplace.state_service import delivery_confirm_deadline
+from core.exceptions import BusinessRuleViolation, NotFound, RoleNotAllowed, ValidationFailed
+from core.statuses import EscrowState, TaskStatus
+
+
+def escrow_amount_for(task: Task) -> int:
+    """What the customer owes: the agreed amount plus purchase money and the fee.
+
+    The site's commission is not in it - it comes out of the executor's side.
+    """
+    offer = task.accepted_offer
+    agreed = offer.amount_piasters if offer is not None else task.budget_piasters
+    return int(agreed) + int(task.approved_purchase_amount_piasters or 0) + int(
+        task.service_fee_piasters or 0
+    )
+
+
+def ensure_escrow(task: Task) -> EscrowPayment:
+    """The task's escrow row, created the first time it is needed."""
+    escrow, _ = EscrowPayment.objects.get_or_create(
+        task=task, defaults={"amount_piasters": escrow_amount_for(task)}
+    )
+    return escrow
+
+
+@transaction.atomic
+def claim_escrow(*, task_id: int, customer, reference: str) -> EscrowPayment:
+    """The customer says he transferred the money, and gives the reference."""
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.customer_id != customer.pk:
+        raise RoleNotAllowed("This task belongs to another customer.")
+    if task.status in {TaskStatus.CREATED, TaskStatus.PUBLISHED, TaskStatus.RECEIVING_OFFERS}:
+        raise BusinessRuleViolation(
+            "Nobody has been chosen for this task yet, so there is nothing to pay.",
+            code="escrow_not_due",
+        )
+    cleaned = (reference or "").strip()
+    if len(cleaned) < 4:
+        raise ValidationFailed(
+            "اكتب رقم عملية التحويل من تطبيق إنستاباي.", details={"field": "reference"}
+        )
+
+    escrow = ensure_escrow(task)
+    if escrow.state == EscrowState.RELEASED:
+        raise BusinessRuleViolation("المبلغ اتحرر خلاص للمنفّذ.", code="escrow_released")
+    if escrow.state == EscrowState.HELD:
+        raise BusinessRuleViolation("المبلغ اتأكد عندنا خلاص.", code="escrow_already_held")
+    escrow.reference = cleaned
+    escrow.state = EscrowState.CLAIMED
+    escrow.claimed_at = timezone.now()
+    escrow.save(update_fields=["reference", "state", "claimed_at", "updated_at"])
+    return escrow
+
+
+@transaction.atomic
+def confirm_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
+    """Staff confirm the transfer arrived: the money is now held by the platform."""
+    if getattr(staff, "role", "") != "STAFF":
+        raise RoleNotAllowed("Only staff confirm that a transfer arrived.")
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    escrow = ensure_escrow(task)
+    if escrow.state != EscrowState.CLAIMED:
+        raise BusinessRuleViolation(
+            "مفيش تحويل مطلوب تأكيده على الطلب ده.", code="escrow_not_claimed"
+        )
+    escrow.state = EscrowState.HELD
+    escrow.confirmed_by = staff
+    escrow.confirmed_at = timezone.now()
+    if note:
+        escrow.note = note[:300]
+    escrow.save(
+        update_fields=["state", "confirmed_by", "confirmed_at", "note", "updated_at"]
+    )
+    return escrow
+
+
+def release_due_at(task: Task):
+    """When a finished task's money stops being holdable, or None.
+
+    Measured from the moment the task was completed, which is in the state
+    history, so the window cannot drift from the record of what happened.
+    """
+    if task.status != TaskStatus.COMPLETED:
+        return None
+    hours = float(getattr(settings, "ESCROW_HOLD_HOURS", 6) or 0)
+    if hours <= 0:
+        return None
+    from apps.marketplace.models import TaskStateHistory
+
+    finished = (
+        TaskStateHistory.objects.filter(task=task, to_status=TaskStatus.COMPLETED)
+        .order_by("-created_at")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    if finished is None:
+        return None
+    return finished + timedelta(hours=hours)
+
+
+@transaction.atomic
+def release_escrow(*, task_id: int, actor=None) -> EscrowPayment:
+    """The executor's money is his.
+
+    Refused while the task is not finished, while the six-hour window is still
+    running, and while a dispute is open. Writes nothing to the wallet: the
+    ledger credited him when the task finished, and this row only records that
+    the money is no longer held.
+    """
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.status == TaskStatus.DISPUTED:
+        raise BusinessRuleViolation("فيه نزاع مفتوح، والفلوس بتفضل محجوزة لحد ما يتحل.", code="escrow_disputed")
+    if task.status != TaskStatus.COMPLETED:
+        raise BusinessRuleViolation("الطلب لسه مخلصش.", code="escrow_task_unfinished")
+    due = release_due_at(task)
+    if due is not None and timezone.now() < due:
+        raise BusinessRuleViolation(
+            "لسه في مدة سماح، وبعدها الفلوس بتتحرر لوحدها.",
+            code="escrow_window_open",
+            details={"release_due_at": due.isoformat()},
+        )
+    escrow = ensure_escrow(task)
+    if escrow.state == EscrowState.RELEASED:
+        return escrow
+    escrow.state = EscrowState.RELEASED
+    escrow.released_at = timezone.now()
+    escrow.save(update_fields=["state", "released_at", "updated_at"])
+    return escrow
+
+
+@transaction.atomic
+def refund_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
+    """The customer's money goes back, for a task that never got carried."""
+    if getattr(staff, "role", "") != "STAFF":
+        raise RoleNotAllowed("Only staff record a refund.")
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.status not in {TaskStatus.CANCELLED, TaskStatus.EXPIRED}:
+        raise BusinessRuleViolation(
+            "مينفعش نرجّع الفلوس والطلب لسه شغّال.", code="escrow_refund_needs_cancel"
+        )
+    escrow = ensure_escrow(task)
+    if escrow.state == EscrowState.RELEASED:
+        raise BusinessRuleViolation("المبلغ اتحرر للمنفّذ خلاص.", code="escrow_released")
+    escrow.state = EscrowState.REFUNDED
+    escrow.refunded_at = timezone.now()
+    if note:
+        escrow.note = note[:300]
+    escrow.save(update_fields=["state", "refunded_at", "note", "updated_at"])
+    return escrow
+
+
+def escrow_for(task: Task) -> EscrowPayment | None:
+    return EscrowPayment.objects.filter(task=task).first()
+
+
+def escrow_view(task: Task) -> dict:
+    """The escrow as both sides read it, with the sentence that goes with it."""
+    escrow = escrow_for(task)
+    due = release_due_at(task)
+    return {
+        "state": escrow.state if escrow else EscrowState.AWAITING,
+        "amount_piasters": escrow.amount_piasters if escrow else escrow_amount_for(task),
+        "reference": escrow.reference if escrow else "",
+        "claimed_at": escrow.claimed_at if escrow else None,
+        "confirmed_at": escrow.confirmed_at if escrow else None,
+        "released_at": escrow.released_at if escrow else None,
+        "refunded_at": escrow.refunded_at if escrow else None,
+        "release_due_at": due,
+        "confirm_deadline": delivery_confirm_deadline(task),
+        #: Where to transfer, or empty when the platform has not set an address:
+        #: an invented address would take real money to nobody.
+        "pay_to": getattr(settings, "PLATFORM_INSTAPAY_ADDRESS", "") or "",
+    }

@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.catalog.models import Category
 from core.statuses import (
+    EscrowState,
     EvidenceKind,
     OfferStatus,
     SizeClass,
@@ -454,4 +455,47 @@ class WalletEntry(models.Model):
         ]
         indexes = [
             models.Index(fields=["user", "created_at"], name="wallet_user_created_idx"),
+        ]
+
+
+class EscrowPayment(models.Model):
+    """The customer's money, from his transfer to the executor's hand.
+
+    One row per task. The platform never moves money by itself: the customer
+    transfers, staff confirm the transfer arrived, and the release is the record
+    that the executor's money is his. Nothing here writes to a wallet - the
+    ledger already credited the executor when the task was finished - so the two
+    cannot pay twice.
+    """
+
+    task = models.OneToOneField(
+        Task, on_delete=models.PROTECT, related_name="escrow", primary_key=True
+    )
+    amount_piasters = models.BigIntegerField()
+    state = models.CharField(
+        max_length=16, choices=EscrowState.choices, default=EscrowState.AWAITING
+    )
+    #: The reference the customer typed from his own InstaPay app.
+    reference = models.CharField(max_length=120, blank=True)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "marketplace_escrow_payment"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount_piasters__gte=1), name="escrow_amount_positive"
+            ),
         ]

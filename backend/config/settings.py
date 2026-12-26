@@ -141,6 +141,14 @@ OFFER_WINDOW_HOURS = env_int("OFFER_WINDOW_HOURS", 24)
 #: the interface makes to the customer and the executor, and it is the owner's
 #: to change.
 DELIVERY_CONFIRM_HOURS = env_int("DELIVERY_CONFIRM_HOURS", 72)
+#: How long a finished task's money stays holdable before it is the executor's.
+#: The window exists for the customer to raise a dispute over something he only
+#: noticed after confirming; it is not a hold the platform keeps.
+ESCROW_HOLD_HOURS = env_int("ESCROW_HOLD_HOURS", 6)
+#: The InstaPay address customers transfer to. Empty until the owner gives a
+#: real one: the interface then says the transfer is not set up yet instead of
+#: sending anybody's money to an address nobody owns.
+PLATFORM_INSTAPAY_ADDRESS = env("PLATFORM_INSTAPAY_ADDRESS", "")
 OFFER_TTL_MINUTES = env_int("OFFER_TTL_MINUTES", 720)
 OFFER_MAX_ACTIVE_PER_EXECUTOR = env_int("OFFER_MAX_ACTIVE_PER_EXECUTOR", 10)
 OFFER_MAX_ETA_MINUTES = env_int("OFFER_MAX_ETA_MINUTES", 240)

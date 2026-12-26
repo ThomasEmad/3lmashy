@@ -14,6 +14,7 @@ import { DisputePanel } from "@/components/DisputePanel";
 import { RatingCard } from "@/components/RatingCard";
 import { LiveTracking } from "@/components/LiveTracking";
 import { TaskPreview } from "@/components/TaskPreview";
+import { EscrowPanel } from "@/components/EscrowPanel";
 import { Card } from "@/components/ui";
 import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
 import { placeLine } from "@/lib/address";
@@ -250,6 +251,16 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               الحد الأقصى لقيمة الطلب 1,000 ج.م، والقرش هو وحدة الحساب داخل النظام.
             </p>
           </Card>
+
+          {acceptedOffer ? (
+            <EscrowPanel
+              taskId={task.id}
+              isCustomer={isCustomer}
+              isStaff={user.role === "STAFF"}
+              isExecutor={acceptedOffer.executor === user.id}
+              taskCompleted={task.status === "COMPLETED"}
+            />
+          ) : null}
 
           {task.fraud_review_origin || task.intervention_origin ? (
             <Card>
