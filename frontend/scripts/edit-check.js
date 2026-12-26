@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
   await p.type("#phone", "01000000021"); await p.type("#password", "MashyTest!2026");
   await p.click("button[type=submit]"); await sleep(3000);
-  await p.goto(`${BASE}/tasks/22`, { waitUntil: "networkidle2" }); await sleep(2500);
+  await p.goto(`${BASE}/tasks/${process.env.TASK_ID || "22"}`, { waitUntil: "networkidle2" }); await sleep(2500);
   const has = await p.evaluate(() => document.body.innerText.includes("تقدر تعدّل المشوار"));
   console.log("edit card present:", has);
   await p.evaluate(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.trim()==="عدّل"); if (b) { b.scrollIntoView({block:"center"}); b.click(); } });
