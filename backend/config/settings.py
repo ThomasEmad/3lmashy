@@ -69,7 +69,12 @@ DATABASES = {
     "default": database_from_url(
         env("DATABASE_URL"),
         test_name=env("DB_TEST_NAME", "test_3lmashy"),
-        conn_max_age=env_int("DB_CONN_MAX_AGE", 0),
+        # A free-tier Postgres spends real time on every new connection. Keep a
+        # connection for a minute, and let Django check it is still alive before
+        # reusing it: the pooler in front of a serverless database drops idle
+        # connections without telling us.
+        conn_max_age=env_int("DB_CONN_MAX_AGE", 60),
+        conn_health_checks=True,
     )
 }
 

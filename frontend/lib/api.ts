@@ -29,8 +29,19 @@ export async function getCurrentUser(): Promise<User | null> {
 }
 
 export async function getCategories(): Promise<Category[]> {
-  const result = await apiGet<Category[]>("/api/v1/categories/");
-  return result.ok && result.data ? result.data : [];
+  // The catalogue changes when we change it, not when a person opens the form.
+  // Cached for five minutes server-side so every publish page does not pay for
+  // the same list, and the browser keeps it too.
+  try {
+    const response = await fetch(`${API_BASE}/api/v1/categories/`, {
+      headers: { accept: "application/json" },
+      next: { revalidate: 300 },
+    });
+    if (!response.ok) return [];
+    return (await response.json()) as Category[];
+  } catch {
+    return [];
+  }
 }
 
 /** The public marketplace: the live map, read without the viewer's session. */
