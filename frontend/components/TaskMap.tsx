@@ -96,6 +96,9 @@ export function TaskMap({
   const container = useRef<HTMLDivElement | null>(null);
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
+  const placesLayer = useRef<LayerGroup | null>(null);
+  const [places, setPlaces] = useState<Array<{ name: string; lat: number; lng: number; kind: string }>>([]);
+  const [pickedPlace, setPickedPlace] = useState<string | null>(null);
   const dot = useRef<CircleMarker | null>(null);
   const halo = useRef<Circle | null>(null);
   const follow = useRef(true);
@@ -129,6 +132,7 @@ export function TaskMap({
       }).addTo(instance);
       L.control.zoom({ position: "bottomleft" }).addTo(instance);
       layer.current = L.layerGroup().addTo(instance);
+      placesLayer.current = L.layerGroup().addTo(instance);
       instance.on("zoomend", () => setZoom(instance.getZoom()));
       instance.on("dragstart", () => {
         //: Moving the map by hand means the person is looking somewhere else on
@@ -139,6 +143,32 @@ export function TaskMap({
         const next = instance.getCenter();
         setCentre({ lat: next.lat, lng: next.lng });
       });
+      //: Places only make sense when the map is close enough that a person could
+      //: walk to one: below that the dots are noise on a city-wide view.
+      const loadPlaces = async () => {
+        if (!instance.getZoom() || instance.getZoom() < 14) {
+          setPlaces([]);
+          return;
+        }
+        const bounds = instance.getBounds();
+        const bbox = [
+          bounds.getSouth().toFixed(5),
+          bounds.getWest().toFixed(5),
+          bounds.getNorth().toFixed(5),
+          bounds.getEast().toFixed(5),
+        ].join(",");
+        try {
+          const response = await fetch(`/api/places?bbox=${bbox}`);
+          if (!response.ok) return;
+          const data = (await response.json()) as { places?: typeof places };
+          setPlaces(data.places ?? []);
+        } catch {
+          /* no places is not an error worth a message */
+        }
+      };
+      instance.on("moveend", loadPlaces);
+      instance.on("zoomend", loadPlaces);
+      window.setTimeout(loadPlaces, 800);
       map.current = instance;
       setZoom(instance.getZoom());
       requestAnimationFrame(() => instance.invalidateSize());
@@ -199,6 +229,41 @@ export function TaskMap({
       cancelled = true;
     };
   }, [position, filterOn]);
+
+  // The places around the view: a small dot and a name, so a person can say
+  // "من صيدلية النور" instead of typing an address.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const L = (await import("leaflet")).default;
+      if (cancelled || !placesLayer.current) return;
+      placesLayer.current.clearLayers();
+      for (const place of places) {
+        try {
+          const marker = L.marker([place.lat, place.lng], {
+            icon: L.divIcon({
+              className: "map-place",
+              html: `<span>${place.name}</span>`,
+              iconSize: [10, 10],
+              iconAnchor: [5, 5],
+            }),
+          });
+          marker.on("click", () => {
+            setPickedPlace(place.name);
+            setAddress(place.name);
+            map.current?.setView([place.lat, place.lng], Math.max(map.current.getZoom(), 16));
+            setCentre({ lat: place.lat, lng: place.lng });
+          });
+          placesLayer.current?.addLayer(marker);
+        } catch {
+          /* one bad place does not take the layer */
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [places]);
 
   // The address under the pin, refreshed whenever the map settles.
   useEffect(() => {
@@ -441,7 +506,7 @@ export function TaskMap({
               </button>
             </div>
             <p className="mt-0.5 text-sm font-bold leading-6">
-              {resolving ? "بندوّر على اسم المكان…" : address || "حرّك الخريطة عشان تختار مكان"}
+              {resolving ? "بندوّر على اسم المكان…" : pickedPlace || address || "حرّك الخريطة عشان تختار مكان"}
             </p>
             {/* Every outcome of asking for the position says something here:
                 locating, located, refused with the browser's reason, and
