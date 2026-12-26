@@ -96,6 +96,9 @@ export type MyOffer = {
   task_status: string;
   amount_piasters: number;
   commission_piasters: number;
+  //: What is left of the offer after the site's cut.
+  net_piasters?: number;
+  commission_rate_bps?: number;
   state: "WAITING" | "CHOSEN" | "DONE" | "DISPUTED" | "CANCELLED" | "NOT_CHOSEN" | "WITHDRAWN";
   created_at: string;
   can_withdraw: boolean;

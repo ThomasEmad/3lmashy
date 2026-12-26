@@ -506,6 +506,8 @@ class MyOffersView(APIView):
         payload = []
         for offer in rows:
             task = offer.task
+            rate = task.commission_rate_bps or settings.COMMISSION_RATE_BPS
+            commission = compute_commission_piasters(offer.amount_piasters, rate)
             if offer.status == OfferStatus.ACCEPTED:
                 #: An accepted offer follows its task: a task that is done,
                 #: disputed or cancelled is not still "accepted".
@@ -534,9 +536,12 @@ class MyOffersView(APIView):
                     "category": task.category.name_ar if task.category else "",
                     "task_status": task.status,
                     "amount_piasters": offer.amount_piasters,
-                    "commission_piasters": task.commission_piasters
-                    if state in {"CHOSEN", "DONE", "DISPUTED"}
-                    else 0,
+                    #: What the site takes out of this offer, and what is left.
+                    #: Sent for a pending offer too, because the number a person
+                    #: needs before he bids is the one he will actually keep.
+                    "commission_piasters": commission,
+                    "net_piasters": offer.amount_piasters - commission,
+                    "commission_rate_bps": rate,
                     "state": state,
                     "created_at": offer.created_at,
                     "can_withdraw": state == "WAITING",

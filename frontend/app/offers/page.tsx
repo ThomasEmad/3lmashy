@@ -49,8 +49,8 @@ export default async function MyOffersPage() {
                   <div className="min-w-0">
                     <p className="num text-xl font-bold leading-none text-brand-600">{money(offer.amount_piasters)}</p>
                     <p className="mt-1 text-xs text-muted">
-                      {["CHOSEN", "DONE", "DISPUTED"].includes(offer.state) && offer.commission_piasters > 0
-                        ? `صافي بعد عمولة الموقع ${money(offer.amount_piasters - offer.commission_piasters)}`
+                      {(offer.commission_piasters ?? 0) > 0
+                        ? `هتاخد ${money(offer.net_piasters ?? offer.amount_piasters - offer.commission_piasters)} بعد عمولة الموقع ${money(offer.commission_piasters)}`
                         : "سعرك اللي عرضته"}
                     </p>
                   </div>

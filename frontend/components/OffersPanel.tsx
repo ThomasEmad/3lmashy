@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, EmptyState, Input, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
+import { commissionOn, netAfterCommission } from "@/lib/money";
 import { money } from "@/lib/format";
 import type { RankedOffer, Role, Task } from "@/lib/types";
 
@@ -67,6 +68,13 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
   // Starts empty. Prefilling it with the customer's budget meant an executor who
   // typed their own price got the two numbers glued together: 61 + 65 = 6165.
   const [amount, setAmount] = useState<string>("");
+  //: The offer being typed, and what is left of it after the site's cut.
+  const typedPiasters = Math.round(Number(amount.replace(",", ".")) * 100);
+  const offerCommission = commissionOn(typedPiasters, task.commission_rate_bps);
+  const offerNet =
+    Number.isFinite(typedPiasters) && typedPiasters > 0
+      ? netAfterCommission(typedPiasters, task.commission_rate_bps)
+      : null;
   const [eta, setEta] = useState<string>("30");
   const [message, setMessage] = useState<string>("");
 
@@ -235,6 +243,13 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                 placeholder={`الميزانية ${(task.budget_piasters / 100).toFixed(0)} ج.م`}
                 required
               />
+              {/* What he keeps, while he is still choosing the number: the cut
+                  comes out of his side, so it belongs next to his price. */}
+              {offerNet ? (
+                <span className="num mt-1 block text-[11px] text-ink-soft">
+                  هتاخد {money(offerNet)} بعد عمولة الموقع {money(offerCommission)}
+                </span>
+              ) : null}
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-bold text-ink-soft">توصل في قد ايه؟</span>
@@ -277,7 +292,15 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
         <div className="mt-4 rounded-xl border border-line p-4">
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold">عرضك الحالي</span>
-            <span className="num text-lg font-bold text-brand-700">{money(mine.amount_piasters)}</span>
+            <span className="text-end">
+              <span className="num block text-lg font-bold text-brand-700">
+                {money(mine.amount_piasters)}
+              </span>
+              <span className="num mt-0.5 block text-[11px] text-muted">
+                هتاخد {money(netAfterCommission(mine.amount_piasters, task.commission_rate_bps))} بعد
+                عمولة الموقع {money(commissionOn(mine.amount_piasters, task.commission_rate_bps))}
+              </span>
+            </span>
           </div>
           <p className="mt-1 text-xs text-muted">
             {etaLabel(mine.eta_minutes)} · {OFFER_STATUS_LABELS[mine.status] ?? "عرضك عند صاحب الطلب"}

@@ -117,6 +117,8 @@ export type Task = {
   is_custom_request?: boolean;
   approved_purchase_amount_piasters?: number;
   commission_piasters?: number;
+  //: The site's cut of the executor's side, as a rate in basis points.
+  commission_rate_bps?: number;
   service_fee_piasters?: number;
   fraud_review_origin?: string;
   intervention_origin?: string;

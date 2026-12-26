@@ -24,6 +24,18 @@ export function customerTotal(task: Task): number {
   return value + (task.approved_purchase_amount_piasters ?? 0) + (task.service_fee_piasters ?? 0);
 }
 
+/** The site's cut of an amount, at the task's own rate. Rounded the same way
+ *  the server rounds, so a line the page works out matches the stored one. */
+export function commissionOn(amountPiasters: number, rateBps?: number): number {
+  if (!rateBps || amountPiasters <= 0) return 0;
+  return Math.round((amountPiasters * rateBps) / 10_000);
+}
+
+/** What the executor keeps from an amount, after the site's cut. */
+export function netAfterCommission(amountPiasters: number, rateBps?: number): number {
+  return amountPiasters - commissionOn(amountPiasters, rateBps);
+}
+
 /** The one number a card shows, named by which side is reading it. */
 export function taskPrice(task: Task, viewer?: "customer" | "executor" | null): Money {
   const { value, agreed } = agreedOrBudget(task);
