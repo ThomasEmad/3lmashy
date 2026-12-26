@@ -87,3 +87,22 @@ export async function getTask(id: string | number): Promise<Task | null> {
   const result = await apiGet<Task>(`/api/v1/tasks/${id}/`);
   return result.ok ? result.data : null;
 }
+
+export type MyOffer = {
+  id: number;
+  task_id: number;
+  title: string;
+  category: string;
+  task_status: string;
+  amount_piasters: number;
+  commission_piasters: number;
+  state: "WAITING" | "CHOSEN" | "NOT_CHOSEN" | "WITHDRAWN";
+  created_at: string;
+  can_withdraw: boolean;
+};
+
+/** عروضي: every offer this executor made, and where each one stands. */
+export async function getMyOffers(): Promise<MyOffer[]> {
+  const result = await apiGet<{ count: number; rows: MyOffer[] }>("/api/v1/me/offers/");
+  return result.ok && result.data ? result.data.rows : [];
+}

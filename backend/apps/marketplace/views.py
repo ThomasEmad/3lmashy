@@ -480,6 +480,56 @@ class MyActiveTasksView(APIView):
         )
 
 
+class MyOffersView(APIView):
+    """Every offer an executor has made, and where each one stands.
+
+    عروضي: the executor's own record. An offer is pending while the customer has
+    not chosen, chosen when his offer is the accepted one, and gone when he
+    withdrew it — the three states a person actually asks about.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if getattr(request.user, "role", "") != UserRole.EXECUTOR:
+            raise RoleNotAllowed("Offers are the executor's own record.")
+
+        rows = (
+            TaskOffer.objects.filter(executor=request.user)
+            .select_related("task", "task__category")
+            .order_by("-created_at", "-id")[:60]
+        )
+        payload = []
+        for offer in rows:
+            task = offer.task
+            if offer.status == OfferStatus.ACCEPTED:
+                state = "CHOSEN"
+            elif offer.status == OfferStatus.WITHDRAWN:
+                state = "WITHDRAWN"
+            elif offer.status == OfferStatus.REJECTED:
+                state = "NOT_CHOSEN"
+            elif task.accepted_offer_id is not None:
+                #: Somebody else was chosen, so this offer can no longer be it.
+                state = "NOT_CHOSEN"
+            else:
+                state = "WAITING"
+            payload.append(
+                {
+                    "id": offer.id,
+                    "task_id": task.id,
+                    "title": task.title,
+                    "category": task.category.name_ar if task.category else "",
+                    "task_status": task.status,
+                    "amount_piasters": offer.amount_piasters,
+                    "commission_piasters": task.commission_piasters if state == "CHOSEN" else 0,
+                    "state": state,
+                    "created_at": offer.created_at,
+                    "can_withdraw": state == "WAITING",
+                }
+            )
+        return Response({"count": len(payload), "rows": payload})
+
+
 class MyEarningsView(APIView):
     """What an executor has actually earned, from the tasks he completed.
 

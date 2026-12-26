@@ -17,6 +17,7 @@ export function navItems(role: Role | null): NavItem[] {
   if (role === "EXECUTOR")
     return [
       { href: "/available", label: "مشوار عالماشي" },
+      { href: "/offers", label: "عروضي" },
       { href: "/tasks", label: "مشاويري" },
       { href: "/trips", label: "رحلاتي" },
       { href: "/earnings", label: "فلوسك" },
