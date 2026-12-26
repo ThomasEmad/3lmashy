@@ -367,10 +367,7 @@ export function NewTaskForm() {
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
               <li>
                 (15 ج.م + 5 ج.م × {suggestion.distance_km} كم) ={" "}
-                {money(
-                  (suggestion.factors.find((f) => f.code === "base")?.amount_piasters ?? 0) +
-                    (suggestion.factors.find((f) => f.code === "distance")?.amount_piasters ?? 0),
-                )}
+                {money(Math.round((15 + 5 * Number(suggestion.distance_km)) * 100))}
               </li>
               <li>
                 × معامل الوزن {weightMultiplier} — وزن {bandFor(Number(weightKg))?.label}
