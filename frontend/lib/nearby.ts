@@ -9,7 +9,7 @@
 import { distanceKm, type LatLng } from "./geo";
 
 /** Rungs a person can step through, in kilometres. */
-export const RADIUS_LADDER_KM = [5, 10, 25, 50, 100] as const;
+export const RADIUS_LADDER_KM = [5, 10, 20, 50] as const;
 
 export type GeoTask = {
   pickup_lat?: string | number | null;

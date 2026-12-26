@@ -66,6 +66,9 @@ export function TaskMap({
   positionStatus,
   positionError,
   radiusKm,
+  radiusMax,
+  widenNote,
+  onShowList,
   filterOn,
   onToggleFilter,
   onWiden,
@@ -82,6 +85,9 @@ export function TaskMap({
   positionStatus: PositionStatus;
   positionError: string | null;
   radiusKm: number;
+  radiusMax: boolean;
+  widenNote: string | null;
+  onShowList: () => void;
   filterOn: boolean;
   onToggleFilter: () => void;
   onWiden: () => void;
@@ -414,7 +420,9 @@ export function TaskMap({
                 }`}
               />
               <p className="text-[11px] leading-5 text-ink-soft">
-                {positionStatus === "locating"
+                {widenNote
+                  ? widenNote
+                  : positionStatus === "locating"
                   ? "بندوّر على مكانك…"
                   : positionStatus === "error"
                     ? positionError || "مقدرناش نحدد مكانك دلوقتي."
@@ -423,25 +431,43 @@ export function TaskMap({
                       : "مكانك مش متحدد لسه — دوس على «مكاني»."}
               </p>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="num text-[11px] text-muted">{nearText}</span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+              <span className="num text-xs text-muted">
+                {allCount === 0 ? "مفيش طلبات على الخريطة في مصر دلوقتي" : nearText}
+              </span>
               <div className="flex shrink-0 gap-1.5">
                 <button
                   type="button"
                   onClick={recenter}
                   disabled={positionStatus === "locating"}
-                  className="rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] font-bold text-ink-soft disabled:opacity-60"
+                  className="btn btn-secondary btn-sm disabled:opacity-60"
                 >
                   {positionStatus === "locating" ? "بنجيب…" : positionStatus === "error" ? "جرّب تاني" : "مكاني"}
                 </button>
+                {allCount === 0 ? (
+                  <button type="button" onClick={onShowList} className="btn btn-primary btn-sm">
+                    شوف اللستة
+                  </button>
+                ) : radiusMax ? (
+                  <button
+                    type="button"
+                    disabled
+                    title={`أوسع مسافة ${radiusKm} كم`}
+                    className="btn btn-secondary btn-sm cursor-not-allowed opacity-60"
+                  >
+                    أوسع مسافة {radiusKm} كم
+                  </button>
+                ) : (
+                  <button type="button" onClick={onWiden} className="btn btn-primary btn-sm">
+                    وسّع لـ {nextRadius(radiusKm)} كم
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onToggleFilter}
-                  className={`rounded-xl px-2.5 py-2 text-[11px] font-bold ${
-                    filterOn ? "border border-line bg-sand text-ink-soft" : "bg-brand-600 text-white"
-                  }`}
+                  className={`btn btn-sm ${filterOn ? "btn-secondary" : "btn-primary"}`}
                 >
-                  {filterOn ? "كل الطلبات" : "اعرض الأقرب"}
+                  {filterOn ? "الكل" : "الأقرب"}
                 </button>
               </div>
             </div>

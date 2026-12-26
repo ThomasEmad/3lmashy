@@ -1,0 +1,23 @@
+const puppeteer = require("puppeteer-core");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const BASE = "https://3lmashy.vercel.app";
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const ctx = await b.createBrowserContext();
+  await ctx.overridePermissions(BASE, ["geolocation"]);
+  const p = await ctx.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await p.setGeolocation({ latitude: 27.1811, longitude: 31.1839, accuracy: 25 });
+  await p.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
+  await sleep(9000);
+  await p.screenshot({ path: "/downloads/foundation-home-after.png" });
+  const t = await p.evaluate(() => document.body.innerText.replace(/\n+/g, " | ").slice(0, 200));
+  console.log("HOME:", t);
+  await p.goto(BASE + "/login", { waitUntil: "networkidle2" });
+  await p.type("#phone", "01000000021"); await p.type("#password", "MashyTest!2026");
+  await p.click("button[type=submit]"); await sleep(4000);
+  await p.goto(BASE + "/tasks", { waitUntil: "networkidle2" }); await sleep(3000);
+  await p.screenshot({ path: "/downloads/foundation-tasks-after.png" });
+  console.log("TASKS:", await p.evaluate(() => document.body.innerText.replace(/\n+/g, " | ").slice(0, 160)));
+  await b.close();
+})();

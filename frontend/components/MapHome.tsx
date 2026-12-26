@@ -13,6 +13,8 @@ import { useMyPosition } from "@/lib/useMyPosition";
 
 type MapTask = Task;
 
+const RADIUS_KEY = "3lmashy.radius";
+
 const STATUS_FILTERS = [
   { value: "", label: "كل الطلبات" },
   { value: "PUBLISHED", label: "مستنية حد ياخدها" },
@@ -42,6 +44,21 @@ export function MapHome({
   const [radiusKm, setRadiusKm] = useState<number>(RADIUS_LADDER_KM[0]);
   const [radiusPickedByHand, setRadiusPickedByHand] = useState(false);
   const [filterOn, setFilterOn] = useState(true);
+  const [widenNote, setWidenNote] = useState<string | null>(null);
+
+  //: The radius a person chose lasts the session: reopening the map should not
+  //: put him back inside a circle he already widened.
+  useEffect(() => {
+    try {
+      const saved = Number(window.sessionStorage.getItem(RADIUS_KEY));
+      if ((RADIUS_LADDER_KM as readonly number[]).includes(saved)) {
+        setRadiusKm(saved);
+        setRadiusPickedByHand(true);
+      }
+    } catch {
+      /* private mode without storage: the default radius is fine */
+    }
+  }, []);
 
   //: Every refresh carries a token. A response only lands when it belongs to the
   //: newest request, so an older, slower answer cannot replace a newer one.
@@ -113,29 +130,46 @@ export function MapHome({
 
   const shown = filterOn && position ? nearby : withPoint;
 
+  //: A note about widening is about one press, not a permanent label.
+  useEffect(() => {
+    if (!widenNote) return;
+    const id = window.setTimeout(() => setWidenNote(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [widenNote]);
+
   const widen = useCallback(() => {
+    const next = nextRadius(radiusKm);
+    if (next === radiusKm) return;
+    const before = nearby.length;
+    const after = position ? withinRadius(withPoint, position, next).length : 0;
     setRadiusPickedByHand(true);
-    setRadiusKm((current) => nextRadius(current));
-  }, []);
+    setRadiusKm(next);
+    try {
+      window.sessionStorage.setItem(RADIUS_KEY, String(next));
+    } catch {
+      /* storage refused: the radius still applies for this visit */
+    }
+    //: Re-ask the server at the new radius rather than only redrawing.
+    void refresh();
+    setWidenNote(after === before ? `مفيش طلبات جديدة لحد ${next} كم` : null);
+  }, [radiusKm, nearby.length, position, withPoint, refresh]);
 
   return (
     <div className="relative">
       {!signedIn ? (
-        <div className="border-b border-line bg-brand-50/60 px-4 py-3">
-          <p className="font-display text-sm font-bold text-brand-700">
-            حاجتك توصل مع أي حد رايح في سكتك
+        <div className="border-b border-line bg-brand-50/50 px-4 py-4">
+          <h1 className="text-xl font-bold leading-snug">حاجتك توصل مع أي حد رايح في سكتك</h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            انشر الطلب، وحد رايح في نفس الاتجاه ياخده معاه.
           </p>
-          <p className="mt-1 text-[11px] leading-5 text-ink-soft">
-            انشر اللي محتاجه، وحد من الناس اللي رايحة في نفس الاتجاه ياخده معاه. الدفع والاتفاق كله جوه عالماشي.
-          </p>
-          <div className="mt-2 flex gap-2">
-            <Link href="/register" className="btn btn-primary btn-sm">
+          <div className="mt-3 flex items-center gap-4">
+            <Link href="/register" className="btn btn-primary">
               اطلب حاجتك
             </Link>
             <button
               type="button"
               onClick={() => setView("list")}
-              className="btn btn-secondary btn-sm"
+              className="text-sm font-bold text-brand-700 underline-offset-4 hover:underline"
             >
               شوف الطلبات
             </button>
@@ -209,6 +243,9 @@ export function MapHome({
             positionStatus={positionStatus}
             positionError={positionError}
             radiusKm={radiusKm}
+            radiusMax={(RADIUS_LADDER_KM as readonly number[]).includes(radiusKm) && nextRadius(radiusKm) === radiusKm}
+            widenNote={widenNote}
+            onShowList={() => setView("list")}
             filterOn={filterOn && Boolean(position)}
             onToggleFilter={() => setFilterOn((current) => !current)}
             onWiden={widen}

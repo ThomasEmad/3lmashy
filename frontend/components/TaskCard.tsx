@@ -1,91 +1,101 @@
 import Link from "next/link";
 import type { Task } from "@/lib/types";
-import { dateTime, money } from "@/lib/format";
+import { money, whenWords } from "@/lib/format";
 import { StatusChip } from "./StatusChip";
 
 /**
- * The numbers on a card, each under its own name and never the same number
- * twice. A published task with no offer yet has one number, not two identical
- * ones, and the customer reads the total he pays while the executor reads the
- * price he takes.
+ * The task card, used everywhere a task appears.
+ *
+ * The order is the order a person reads in: the price, then the route, then
+ * what is being carried, then when, then the state and which side he is on.
+ * One card, so the list, the map panel and the wallet cannot disagree.
  */
-function moneyPairs(task: Task, viewer?: "customer" | "executor" | null): { label: string; value: number }[] {
-  const agreed = task.agreed_amount_piasters;
-  const total = task.order_value_piasters;
-  const budget = task.budget_piasters;
-  if (viewer === "customer") {
-    const pairs = [{ label: "الإجمالي", value: total }];
-    if (budget !== total) pairs.push({ label: "الميزانية", value: budget });
-    return pairs;
-  }
-  const pairs = [{ label: agreed != null ? "سعر المشوار" : "الميزانية", value: agreed ?? budget }];
-  if (agreed != null) {
-    if (budget !== agreed) pairs.push({ label: "الميزانية", value: budget });
-  } else if (total !== budget) {
-    pairs.push({ label: "الإجمالي", value: total });
-  }
-  return pairs;
-}
-
 export function TaskCard({
   task,
   href,
   viewer,
+  action,
 }: {
   task: Task;
   href?: string;
   //: Which side of this task the reader is on. The two sides use different
-  //: words for the same thing, so the card says which one he is looking at
-  //: rather than leaving him to infer it from the word.
+  //: words for the same thing, so the card says which one he is looking at.
   viewer?: "customer" | "executor" | null;
+  action?: { label: string; href: string };
 }) {
-  const pairs = moneyPairs(task, viewer);
+  const price = priceOf(task, viewer);
+  const when = whenWords(task.scheduled_at);
+  const weight = task.weight_kg ? Number(task.weight_kg) : null;
+  const size = task.size_class ? { SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class] : null;
+
   return (
-    <Link
-      href={href ?? `/tasks/${task.id}`}
-      className="card block p-4 transition-colors hover:border-brand-300 sm:p-5"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="line-clamp-2 font-display text-lg font-bold leading-snug">{task.title}</p>
-          <p className="mt-1 text-xs text-muted">
-            {task.category_name_ar} · #{task.id}
+    <div className="card overflow-hidden">
+      <Link href={href ?? `/tasks/${task.id}`} className="block p-4 transition-colors hover:bg-sand/60">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="num text-2xl font-bold leading-none tracking-tight">{money(price.value)}</p>
+            <p className="mt-1 text-xs text-muted">{price.label}</p>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <StatusChip status={task.status} />
             {viewer ? (
-              <span className="mr-2 rounded-full bg-sand-deep px-2 py-0.5 text-2xs font-bold text-ink-soft">
+              <span className="text-2xs font-bold text-muted">
                 {viewer === "customer" ? "انت الطالب" : "انت المنفّذ"}
               </span>
             ) : null}
-          </p>
-        </div>
-        <StatusChip status={task.status} />
-      </div>
-
-      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 text-sm">
-        {pairs.map((pair) => (
-          <div key={pair.label} className={pairs.length === 1 ? "col-span-2" : ""}>
-            <dt className="t-label">{pair.label}</dt>
-            <dd className="num mt-0.5 text-base font-bold text-ink">{money(pair.value)}</dd>
           </div>
-        ))}
-        <div className="col-span-2">
-          <dt className="t-label">من</dt>
-          <dd className="mt-0.5 truncate">{task.pickup_address}</dd>
         </div>
-        {task.weight_kg ? (
-          <div className="col-span-2">
-            <dt className="t-label">الحاجة</dt>
-            <dd className="num mt-0.5">
-              {Number(task.weight_kg)} كجم · حجم{" "}
-              {{ SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class ?? "SMALL"] ?? "صغير"}
-              {task.is_custom_request ? " · طلب مخصص" : ""}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
 
-      <p className="mt-3 border-t border-line-soft pt-3 text-xs text-muted">
-        {task.scheduled_at ? `الميعاد: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
-      </p>
-    </Link>
+        <p className="mt-2.5 line-clamp-1 text-sm font-bold text-ink">{task.title}</p>
+        <p className="text-xs text-muted">
+          {task.category_name_ar} · #{task.id}
+        </p>
+
+        {/* The route: a dot, the pickup, a rule, a dot, the destination. */}
+        <div className="mt-3 flex gap-2">
+          <div className="flex flex-col items-center pt-1.5">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" />
+            <span className="my-0.5 w-px flex-1 bg-line" />
+            <span className="h-2 w-2 shrink-0 rounded-full border-2 border-brand-600 bg-surface" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="line-clamp-1 text-sm leading-5 text-ink">{task.pickup_address}</p>
+            <p className="line-clamp-1 text-sm leading-5 text-ink-soft">
+              {task.destination_address || "مكان الوصول لسه متحددش"}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {weight ? <span className="chip bg-sand-deep text-ink-soft">{weight} كجم</span> : null}
+          {size ? <span className="chip bg-sand-deep text-ink-soft">{size}</span> : null}
+          {task.is_custom_request ? <span className="chip bg-saffron-100 text-saffron-600">طلب مخصص</span> : null}
+          {when ? <span className="chip bg-surface text-muted">{when}</span> : null}
+        </div>
+      </Link>
+
+      {action ? (
+        <div className="border-t border-line-soft p-3">
+          <Link href={action.href} className="btn btn-primary w-full">
+            {action.label}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
+}
+
+/**
+ * One number, named only when it needs a name: the customer reads what he pays,
+ * the executor reads what the trip is worth, and the same number is never
+ * printed twice under two labels.
+ */
+function priceOf(task: Task, viewer?: "customer" | "executor" | null): { label: string; value: number } {
+  const agreed = task.agreed_amount_piasters;
+  const total = task.order_value_piasters;
+  if (viewer === "customer") {
+    return { label: agreed != null ? "الإجمالي اللي هتدفعه" : "الميزانية", value: total };
+  }
+  if (agreed != null) return { label: "سعر المشوار", value: agreed };
+  return { label: "الميزانية", value: task.budget_piasters };
 }

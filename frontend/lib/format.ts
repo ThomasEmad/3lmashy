@@ -135,3 +135,27 @@ export function fieldValueLabel(value: unknown): string {
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
+
+/**
+ * A time the way a person says it: "النهاردة 6 م", "بكرة 10 ص", and the date
+ * only when it is further out. Latin digits, because that is what the street
+ * uses, and a 12-hour clock because nobody says "14:00" out loud.
+ */
+export function whenWords(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const hours = date.getHours();
+  const suffix = hours < 12 ? "ص" : "م";
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  const clock = `${hour12}:${String(date.getMinutes()).padStart(2, "0")} ${suffix}`;
+
+  const startOfDay = (input: Date) => new Date(input.getFullYear(), input.getMonth(), input.getDate()).getTime();
+  const today = startOfDay(new Date());
+  const day = startOfDay(date);
+  const days = Math.round((day - today) / 86_400_000);
+  if (days === 0) return `النهاردة ${clock}`;
+  if (days === 1) return `بكرة ${clock}`;
+  if (days === -1) return `امبارح ${clock}`;
+  return `${date.getDate()} ${date.toLocaleDateString("ar-EG", { month: "long" })} ${clock}`;
+}
