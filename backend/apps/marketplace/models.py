@@ -77,6 +77,10 @@ class Task(models.Model):
     )
 
     published_at = models.DateTimeField(null=True, blank=True)
+    #: The last time the executor said they cannot reach the customer. It is a
+    #: timestamp on the task rather than a message so both sides can see it on
+    #: the page they already have open, and so the nudge can be rate limited.
+    unreachable_flagged_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 

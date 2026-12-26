@@ -21,6 +21,7 @@ const KIND_TITLES: Record<string, string> = {
   DISPUTE_RESOLVED: "نزاع اتقفل",
   RATING_RECEIVED: "تقييم جديد وصلك",
   TASK_MESSAGE: "رسالة جديدة على مشوار",
+  CUSTOMER_UNREACHABLE: "المنفّذ مش لاقي رد منك",
 };
 
 const FALLBACK_TITLE = "حاجة جديدة على مشوار";
@@ -46,6 +47,10 @@ function line(row: NotificationRow): string {
     case "RATING_RECEIVED": {
       const score = typeof p.score === "number" ? p.score : null;
       return score ? `${title} · ${score} من 5` : title;
+    }
+    case "CUSTOMER_UNREACHABLE": {
+      const who = typeof p.executor_name === "string" && p.executor_name ? p.executor_name : "المنفّذ";
+      return `${title} · ${who} عند الاستلام ومش لاقي رد منك، راجع تليفونك.`;
     }
     case "TASK_MESSAGE": {
       const sender = typeof p.sender_name === "string" && p.sender_name ? p.sender_name : "الطرف التاني";

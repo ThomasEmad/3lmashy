@@ -24,6 +24,7 @@ class NotificationKind(models.TextChoices):
     DISPUTE_RESOLVED = "DISPUTE_RESOLVED", "Dispute resolved"
     RATING_RECEIVED = "RATING_RECEIVED", "Rating received"
     TASK_MESSAGE = "TASK_MESSAGE", "New message on a task"
+    CUSTOMER_UNREACHABLE = "CUSTOMER_UNREACHABLE", "The executor cannot reach the customer"
 
 
 class Notification(models.Model):

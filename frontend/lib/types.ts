@@ -98,6 +98,8 @@ export type Task = {
   destination_lat?: number | string | null;
   destination_lng?: number | string | null;
   scheduled_at: string | null;
+  //: Set when the executor last told the customer they cannot reach them.
+  unreachable_flagged_at?: string | null;
   created_at: string;
   description?: string;
   category_data?: Record<string, unknown>;

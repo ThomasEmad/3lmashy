@@ -195,6 +195,7 @@ class TaskDetailSerializer(TaskListSerializer):
             "fraud_review_origin",
             "accepted_offer",
             "published_at",
+            "unreachable_flagged_at",
             "updated_at",
             "state_history",
             "offers",

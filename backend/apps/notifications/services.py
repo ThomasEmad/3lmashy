@@ -75,3 +75,20 @@ def notify_task_message(*, task, message, recipient) -> Notification | None:
             "sender_name": message.sender.name,
         },
     )
+
+
+def notify_customer_unreachable(*, task, executor) -> Notification | None:
+    """Tell the customer the person doing their errand cannot reach them.
+
+    It names the executor because the customer already knows who took the task,
+    and it carries no phone number: the two sides talk inside the task.
+    """
+    return notify(
+        task.customer,
+        NotificationKind.CUSTOMER_UNREACHABLE,
+        {
+            "task_id": task.pk,
+            "task_title": task.title,
+            "executor_name": getattr(executor, "name", "") or "",
+        },
+    )

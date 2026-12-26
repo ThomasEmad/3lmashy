@@ -35,6 +35,7 @@ from apps.marketplace.serializers import (
     TransitionSerializer,
 )
 from apps.marketplace.messaging import list_task_messages, send_task_message
+from apps.marketplace.nudges import flag_customer_unreachable
 from apps.marketplace.services import (
     current_task_code,
     latest_location,
@@ -531,6 +532,27 @@ class MyEarningsView(APIView):
                     for row in (completed + held + running)
                 ],
             }
+        )
+
+
+class TaskNoAnswerView(APIView):
+    """The executor tells the customer they cannot reach them.
+
+    It is not a status change: the task carries on, the customer's phone tells
+    them to look, and the executor is not forced to cancel an errand that is
+    only waiting on an unanswered call.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        task = flag_customer_unreachable(task_id=pk, actor=request.user)
+        return Response(
+            {
+                "task_id": task.pk,
+                "unreachable_flagged_at": task.unreachable_flagged_at,
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 
