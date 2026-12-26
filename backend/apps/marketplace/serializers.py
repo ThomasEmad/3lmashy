@@ -303,3 +303,9 @@ class TaskRatingSerializer(serializers.ModelSerializer):
 class RatingCreateSerializer(serializers.Serializer):
     score = serializers.IntegerField(min_value=1, max_value=5)
     comment = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class LocationPingSerializer(serializers.Serializer):
+    lat = serializers.DecimalField(max_digits=9, decimal_places=6)
+    lng = serializers.DecimalField(max_digits=9, decimal_places=6)
+    accuracy_m = serializers.IntegerField(required=False, allow_null=True, min_value=0)

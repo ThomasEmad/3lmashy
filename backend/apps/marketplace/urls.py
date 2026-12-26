@@ -18,4 +18,5 @@ urlpatterns = [
     path("tasks/<int:pk>/disputes/", views.TaskDisputeListCreateView.as_view(), name="task-disputes"),
     path("disputes/<int:pk>/resolve/", views.DisputeResolveView.as_view(), name="dispute-resolve"),
     path("tasks/<int:pk>/ratings/", views.TaskRatingListCreateView.as_view(), name="task-ratings"),
+    path("tasks/<int:pk>/location/", views.TaskLocationView.as_view(), name="task-location"),
 ]

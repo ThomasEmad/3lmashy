@@ -324,3 +324,29 @@ class TaskRating(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - representation only
         return f"{self.score} on task {self.task_id}"
+
+
+class TaskLocationPing(models.Model):
+    """Where one of the two people on a task was, while it was running (PRD 8.4).
+
+    Only the executor's position is ever asked for, only while the task is
+    active, and only the other person on that task can read it. Pings older
+    than the window are dropped rather than kept, so finishing a task ends the
+    trail instead of leaving a history behind.
+    """
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="location_pings")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="location_pings"
+    )
+    lat = models.DecimalField(max_digits=9, decimal_places=6)
+    lng = models.DecimalField(max_digits=9, decimal_places=6)
+    accuracy_m = models.PositiveIntegerField(null=True, blank=True)
+    recorded_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "marketplace_task_location_ping"
+        ordering = ["-recorded_at", "-id"]
+        indexes = [
+            models.Index(fields=["task", "recorded_at"], name="task_ping_task_recorded_idx"),
+        ]

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from typing import Any
 
@@ -23,6 +23,7 @@ from apps.marketplace.models import (
     Task,
     TaskCode,
     TaskEvidence,
+    TaskLocationPing,
     TaskOffer,
     TaskRating,
     TaskStateHistory,
@@ -858,3 +859,93 @@ def rating_summary(user_ids) -> dict[int, tuple[float, int]]:
         .annotate(total=Count("id"), average=Avg("score"))
     )
     return {row["ratee_id"]: (round(float(row["average"]), 2), row["total"]) for row in rows}
+
+
+# ---------------------------------------------------------------------------
+# Live tracking while a task is running (PRD 8.4)
+# ---------------------------------------------------------------------------
+
+#: Statuses where the two people are actually on the move.
+TRACKING_STATUSES = (
+    TaskStatus.GOING_TO_PICKUP,
+    TaskStatus.PICKED_UP,
+    TaskStatus.IN_TRANSIT,
+)
+
+#: A position older than this is not "where they are", so it is not shown.
+PING_FRESH_MINUTES = 10
+
+#: Nothing older than this is kept at all.
+PING_KEEP_MINUTES = 60
+
+
+def _tracking_people(task: Task):
+    accepted = (
+        TaskOffer.objects.filter(task=task, status=OfferStatus.ACCEPTED)
+        .select_related("executor")
+        .first()
+    )
+    return task.customer, (accepted.executor if accepted is not None else None)
+
+
+def record_location_ping(*, task_id: int, user, lat, lng, accuracy_m=None) -> TaskLocationPing:
+    """Store one position for one of the two people on a running task."""
+    task = Task.objects.filter(pk=task_id).select_related("customer").first()
+    if task is None:
+        raise NotFound("Task not found.")
+    customer, executor = _tracking_people(task)
+    if user.pk not in {customer.pk, getattr(executor, "pk", None)}:
+        raise RoleNotAllowed("Only the two people on this task can share a position.")
+    if task.status not in TRACKING_STATUSES:
+        raise BusinessRuleViolation(
+            "This task is not running, so there is nothing to track.", code="tracking_not_active"
+        )
+    try:
+        lat = Decimal(str(lat))
+        lng = Decimal(str(lng))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationFailed("That is not a position.", details={"field": "lat"})
+    if not (-90 <= lat <= 90) or not (-180 <= lng <= 180):
+        raise ValidationFailed("That is not a position.", details={"field": "lat"})
+
+    ping = TaskLocationPing.objects.create(
+        task=task, user=user, lat=lat, lng=lng, accuracy_m=accuracy_m or None
+    )
+    # The trail is only useful while the task runs; anything older is dropped.
+    cutoff = timezone.now() - timedelta(minutes=PING_KEEP_MINUTES)
+    TaskLocationPing.objects.filter(task=task, recorded_at__lt=cutoff).delete()
+    return ping
+
+
+def latest_location(*, task_id: int, viewer):
+    """The other person's freshest position on a running task, if any."""
+    task = Task.objects.filter(pk=task_id).select_related("customer").first()
+    if task is None:
+        raise NotFound("Task not found.")
+    customer, executor = _tracking_people(task)
+    if viewer.pk not in {customer.pk, getattr(executor, "pk", None)}:
+        raise RoleNotAllowed("Only the two people on this task can see a position.")
+    if task.status not in TRACKING_STATUSES:
+        return {"task": task.pk, "active": False, "ping": None}
+    cutoff = timezone.now() - timedelta(minutes=PING_FRESH_MINUTES)
+    ping = (
+        TaskLocationPing.objects.filter(task=task, recorded_at__gte=cutoff)
+        .exclude(user_id=viewer.pk)
+        .select_related("user")
+        .order_by("-recorded_at")
+        .first()
+    )
+    if ping is None:
+        return {"task": task.pk, "active": True, "ping": None}
+    return {
+        "task": task.pk,
+        "active": True,
+        "ping": {
+            "lat": str(ping.lat),
+            "lng": str(ping.lng),
+            "accuracy_m": ping.accuracy_m,
+            "recorded_at": ping.recorded_at,
+            "user_id": ping.user_id,
+            "user_name": ping.user.name if ping.user_id else None,
+        },
+    }

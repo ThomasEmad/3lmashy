@@ -21,6 +21,7 @@ from apps.marketplace.serializers import (
     TaskCreateSerializer,
     TaskDetailSerializer,
     DisputeSerializer,
+    LocationPingSerializer,
     RatingCreateSerializer,
     TaskRatingSerializer,
     EvidenceCreateSerializer,
@@ -30,8 +31,10 @@ from apps.marketplace.serializers import (
 )
 from apps.marketplace.services import (
     current_task_code,
+    latest_location,
     open_dispute,
     rate_task,
+    record_location_ping,
     resolve_dispute,
     EXECUTOR_VISIBLE_STATUSES,
     accept_task,
@@ -422,3 +425,27 @@ class TaskRatingListCreateView(APIView):
             comment=serializer.validated_data.get("comment", ""),
         )
         return Response(TaskRatingSerializer(rating).data, status=status.HTTP_201_CREATED)
+
+
+class TaskLocationView(APIView):
+    """Where the other person is, while a task is actually running."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        return Response(latest_location(task_id=pk, viewer=request.user))
+
+    def post(self, request, pk: int):
+        serializer = LocationPingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        ping = record_location_ping(
+            task_id=pk,
+            user=request.user,
+            lat=data["lat"],
+            lng=data["lng"],
+            accuracy_m=data.get("accuracy_m"),
+        )
+        return Response(
+            {"task": ping.task_id, "recorded_at": ping.recorded_at}, status=status.HTTP_201_CREATED
+        )
