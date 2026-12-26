@@ -92,7 +92,7 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
           </Card>
 
           <Card>
-            <h2 className="font-display text-base font-bold">حكاية المشوار الكامل</h2>
+            <h2 className="font-display text-base font-bold">تتبع المشوار الكامل</h2>
             <p className="mb-4 mt-1 text-xs text-muted">كل صف هنا مصدره TaskStateHistory، مفيش تعديل يدوي.</p>
             <Timeline rows={task.state_history ?? []} />
           </Card>

@@ -587,7 +587,7 @@ export function NewTaskForm() {
             />
           </Field>
           <p className="rounded-xl bg-sand px-3 py-2 text-[11px] leading-5 text-ink-soft">
-            متحطش رقم تليفون أو يوزر نيم. التواصل والاتفاق بيحصل جوه عالماشي عشان حقك محفوظ.
+            التواصل والاتفاق بيحصل جوه عالماشي عشان حقك محفوظ.
           </p>
 
           <Field label="فلوس شراء حاجة؟ (ج.م)" htmlFor="purchase">

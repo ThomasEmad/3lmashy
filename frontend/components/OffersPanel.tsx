@@ -266,9 +266,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
               placeholder="مثال: أنا في نفس الشارع وهخلصه على طول."
             />
           </label>
-          <p className="text-[11px] text-muted">
-            متكتبش رقم تليفون ولا لينك تواصل. التواصل كله جوه عالماشي.
-          </p>
+          <p className="text-[11px] text-muted">التواصل كله جوه عالماشي.</p>
           <Button type="submit" disabled={busy}>
             {busy ? "بنبعت..." : mine ? "حدّث عرضي" : "ابعت العرض"}
           </Button>

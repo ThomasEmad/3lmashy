@@ -161,7 +161,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <Card>
-          <h2 className="font-display text-base font-bold">{isCustomer ? "حكاية الطلب" : "حكاية المشوار"}</h2>
+          <h2 className="font-display text-base font-bold">{isCustomer ? "تتبع الطلب" : "تتبع المشوار"}</h2>
           <p className="mb-4 mt-1 text-xs text-muted">
             كل خطوة بتتكتب بوقتها وصاحبها، ومفيش حاجة بتتخطى.
           </p>

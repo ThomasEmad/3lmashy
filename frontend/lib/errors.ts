@@ -28,8 +28,10 @@ const MESSAGES: Record<string, string> = {
   phone_not_verified: "أكد رقمك الأول، وبعدها نكمل.",
   // The gate moved here from sign-up: browsing needs no number, posting does.
   phone_required: "ضيف رقم موبايل لحسابك الأول، وبعدها تقدر تطلب أو تاخد مشوار.",
-  contact_details_blocked:
-    "شيل رقم التليفون أو أي وسيلة تواصل من كلام الطلب. التواصل والاتفاق بيحصل جوه عالماشي عشان حقك محفوظ.",
+  //: Neutral on purpose. Telling someone what not to write is how the idea gets
+  //: into their head; the block is the protection, and the sentence only says
+  //: the message did not go.
+  contact_details_blocked: "الرسالة مش اتبعتت. جرّب تصيغها بشكل تاني.",
   phone_already_registered: "الرقم ده متسجل عندنا. ادخل بحسابك بدل ما تفتح واحد جديد.",
   verification_channel_unavailable:
     "إرسال الأكواد مش متظبّط على السيرفر لسه، فالكود مش هيوصلك. كلّمنا وهنسجّلك بإيدينا لحد ما نظبطه.",

@@ -80,7 +80,7 @@ export function TaskMessages({ task, role, userId }: { task: Task; role: Role; u
     <Card>
       <h2 className="font-display text-base font-bold">الكلام بينكم</h2>
       <p className="mt-1 text-xs leading-5 text-muted">
-        اتفقوا هنا بدل ما تبادلوا أرقام. الكلام محفوظ مع الطلب، ولو حصل خلاف بنقراه احنا الاتنين.
+        اتفقوا هنا. الكلام محفوظ مع الطلب، ولو حصل خلاف بنقراه احنا الاتنين.
       </p>
 
       {error ? (
@@ -124,11 +124,10 @@ export function TaskMessages({ task, role, userId }: { task: Task; role: Role; u
           onChange={(event) => setBody(event.target.value)}
           rows={2}
           maxLength={1000}
-          placeholder="اكتب رسالتك… من غير أرقام تليفون أو لينكات."
+          placeholder="اكتب رسالتك…"
           aria-label="رسالتك"
         />
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] text-muted">ممنوع تبادل أرقام أو لينكات تواصل.</p>
+        <div className="flex items-center justify-end gap-2">
           <Button type="submit" disabled={busy || body.trim().length === 0}>
             {busy ? "بنبعت…" : "ابعت"}
           </Button>

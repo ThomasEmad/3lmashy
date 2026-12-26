@@ -14,6 +14,11 @@ type EvidenceRow = {
   created_at: string;
 };
 
+//: Off the screen for now, at the owner's request, until the upload is real.
+//: The section, its fields and the API behind it stay exactly as they are: this
+//: switch is the only thing between them and the page.
+const EVIDENCE_VISIBLE = false;
+
 const EVIDENCE_LABELS: Record<string, string> = {
   PICKUP_PHOTO: "صورة الاستلام",
   DELIVERY_PHOTO: "صورة التسليم",
@@ -83,6 +88,7 @@ export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; 
         </p>
       ) : null}
 
+      {EVIDENCE_VISIBLE ? (
       <div className="mt-5 border-t border-line pt-4">
         <h3 className="text-sm font-bold">الإثباتات</h3>
         <p className="mt-1 text-[11px] leading-5 text-muted">
@@ -134,6 +140,7 @@ export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; 
           </form>
         ) : null}
       </div>
+      ) : null}
     </Card>
   );
 }
