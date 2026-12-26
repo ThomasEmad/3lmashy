@@ -59,7 +59,10 @@ function VerifyForm() {
         {error ? <Alert>{error}</Alert> : null}
         <p className="text-sm text-ink-soft">
           بعتنا كود تأكيد على{" "}
-          <span className="num font-semibold">{email || phone || "رقمك"}</span>. اكتبه تحت.
+          <span dir="ltr" className="num font-semibold">
+            {email || phone || "رقمك"}
+          </span>
+          . اكتبه تحت.
         </p>
         {SHOW_DEV_CODE ? (
           <Alert tone="info">

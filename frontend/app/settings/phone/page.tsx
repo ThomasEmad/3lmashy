@@ -75,7 +75,13 @@ export default function PhonePage() {
         {me?.phone ? (
           <div className="mt-4 rounded-xl bg-sand p-4">
             <p className="text-xs text-muted">الرقم المسجل</p>
-            <p className="num mt-1 text-lg font-bold">{me.phone}</p>
+            <p className="mt-1 text-lg font-bold">
+              {/* The number is Latin digits with a leading +, so it gets its own
+                  direction or the + jumps to the other side of the number. */}
+              <span dir="ltr" className="num">
+                {me.phone}
+              </span>
+            </p>
             <p className="mt-1 text-[11px] leading-5 text-muted">
               الرقم متسجل، واتأكد إنه بتاعك عن طريق الإيميل — مش برسالة على الخط نفسه.
             </p>
@@ -100,7 +106,11 @@ export default function PhonePage() {
         ) : sent ? (
           <form onSubmit={confirm} className="mt-4 space-y-3">
             <p className="text-sm text-ink-soft">
-              بعتنا كود على <span className="font-semibold">{sent.sent_to}</span>. اكتبه تحت عشان نأكد الرقم.
+              بعتنا كود على{" "}
+              <span dir="ltr" className="font-semibold">
+                {sent.sent_to}
+              </span>
+              . اكتبه تحت عشان نأكد الرقم.
             </p>
             <Field label="الكود" htmlFor="code" hint="6 أرقام، صالح 5 دقايق">
               <Input
