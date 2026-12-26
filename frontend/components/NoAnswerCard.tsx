@@ -70,7 +70,7 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
         )
       ) : null}
 
-      {canFlag ? (
+      {canFlag && !fresh ? (
         <>
           <div>
             <h2 className="font-display text-base font-bold">مش لاقي رد من صاحب المشوار؟</h2>
@@ -79,7 +79,7 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
             </p>
           </div>
           <Button variant="secondary" onClick={flag} disabled={busy}>
-            {busy ? "…" : done ? "اتبعت، ولو لسه مش بيرد ابعت تاني بعد شوية" : "العميل مش بيرد"}
+            {busy ? "…" : "العميل مش بيرد"}
           </Button>
         </>
       ) : null}
