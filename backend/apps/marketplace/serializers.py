@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.marketplace.models import Task, TaskEvidence, TaskOffer, TaskStateHistory
+from apps.marketplace.models import Task, TaskEvidence, TaskOffer, TaskRating, TaskStateHistory
 from apps.trust.models import Dispute
 from core.money import format_egp
 from core.statuses import DisputeCategory, EvidenceKind, TaskStatus
@@ -215,6 +215,7 @@ class RankedOfferSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(allow_null=True)
     score = serializers.FloatField()
     factors = serializers.DictField(child=serializers.FloatField())
+    executor_rating = serializers.DictField()
     executor_history = serializers.DictField()
     rank = serializers.IntegerField()
 
@@ -234,6 +235,10 @@ class RankedOfferSerializer(serializers.Serializer):
             "expires_at": offer.expires_at,
             "score": round(ranked.score, 4),
             "factors": ranked.factors,
+            "executor_rating": {
+                "average": ranked.history.rating_average,
+                "count": ranked.history.rating_count,
+            },
             "executor_history": {
                 "completed": ranked.history.completed,
                 "cancelled": ranked.history.cancelled,
@@ -278,3 +283,23 @@ class DisputeCreateSerializer(serializers.Serializer):
 class DisputeResolveSerializer(serializers.Serializer):
     outcome = serializers.ChoiceField(choices=["COMPLETED", "CANCELLED"])
     note = serializers.CharField()
+
+
+class TaskRatingSerializer(serializers.ModelSerializer):
+    rater_name = serializers.SerializerMethodField()
+    ratee_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskRating
+        fields = ["id", "task", "rater", "rater_name", "ratee", "ratee_name", "score", "comment", "created_at"]
+
+    def get_rater_name(self, obj: TaskRating) -> str | None:
+        return obj.rater.name if obj.rater_id else None
+
+    def get_ratee_name(self, obj: TaskRating) -> str | None:
+        return obj.ratee.name if obj.ratee_id else None
+
+
+class RatingCreateSerializer(serializers.Serializer):
+    score = serializers.IntegerField(min_value=1, max_value=5)
+    comment = serializers.CharField(required=False, allow_blank=True, default="")

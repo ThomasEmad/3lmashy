@@ -21,6 +21,8 @@ from apps.marketplace.serializers import (
     TaskCreateSerializer,
     TaskDetailSerializer,
     DisputeSerializer,
+    RatingCreateSerializer,
+    TaskRatingSerializer,
     EvidenceCreateSerializer,
     TaskEvidenceSerializer,
     TaskListSerializer,
@@ -29,6 +31,7 @@ from apps.marketplace.serializers import (
 from apps.marketplace.services import (
     current_task_code,
     open_dispute,
+    rate_task,
     resolve_dispute,
     EXECUTOR_VISIBLE_STATUSES,
     accept_task,
@@ -397,3 +400,25 @@ class DisputeResolveView(APIView):
             note=data["note"],
         )
         return Response(DisputeSerializer(dispute).data)
+
+
+class TaskRatingListCreateView(APIView):
+    """Ratings on one task: each side rates the other once it is completed."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        task = _offer_task_or_raise(request.user, pk)
+        rows = task.ratings.select_related("rater", "ratee").all()
+        return Response(TaskRatingSerializer(rows, many=True).data)
+
+    def post(self, request, pk: int):
+        serializer = RatingCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        rating = rate_task(
+            task_id=pk,
+            rater=request.user,
+            score=serializer.validated_data["score"],
+            comment=serializer.validated_data.get("comment", ""),
+        )
+        return Response(TaskRatingSerializer(rating).data, status=status.HTTP_201_CREATED)

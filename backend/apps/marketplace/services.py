@@ -12,7 +12,7 @@ from typing import Any
 from django.conf import settings
 from django.db import transaction
 from django.contrib.auth.hashers import check_password, make_password
-from django.db.models import Count, F, Q
+from django.db.models import Avg, Count, F, Q
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -24,6 +24,7 @@ from apps.marketplace.models import (
     TaskCode,
     TaskEvidence,
     TaskOffer,
+    TaskRating,
     TaskStateHistory,
     code_from_nonce,
 )
@@ -369,15 +370,19 @@ def executor_histories(executor_ids) -> dict[int, ExecutorHistory]:
         .values_list("accepted_offer__executor_id")
         .annotate(total=Count("id"))
     )
+    ratings = rating_summary(ids)
     histories: dict[int, ExecutorHistory] = {}
     for user in User.objects.filter(pk__in=ids).only(
         "pk", "risk_score", "verification_status"
     ):
+        average, count = ratings.get(user.pk, (0.0, 0))
         histories[user.pk] = ExecutorHistory(
             completed=completed.get(user.pk, 0),
             cancelled=cancelled.get(user.pk, 0),
             risk_score=user.risk_score,
             verification_status=user.verification_status,
+            rating_average=average,
+            rating_count=count,
         )
     return histories
 
@@ -776,3 +781,80 @@ def resolve_dispute(*, dispute_id: int, staff, outcome: str, note: str) -> Dispu
                 },
             )
     return dispute
+
+
+# ---------------------------------------------------------------------------
+# Ratings (PRD 5)
+# ---------------------------------------------------------------------------
+
+MAX_RATING_COMMENT = 1000
+
+
+def rate_task(*, task_id: int, rater, score: int, comment: str = "") -> TaskRating:
+    """Rate the other person on a finished task.
+
+    Only a completed task can be rated, only by the two people on it, and only
+    once each. The task answers for its own state first, so a task still on the
+    way is refused as not rateable rather than as a permission problem.
+    """
+    task = Task.objects.filter(pk=task_id).select_related("customer").first()
+    if task is None:
+        raise NotFound("Task not found.")
+    if task.status != TaskStatus.COMPLETED:
+        raise BusinessRuleViolation(
+            "Only a finished task can be rated.", code="task_not_rateable"
+        )
+    try:
+        score = int(score)
+    except (TypeError, ValueError):
+        raise ValidationFailed("Give a score from 1 to 5.", details={"field": "score"})
+    if score < TaskRating.MIN_SCORE or score > TaskRating.MAX_SCORE:
+        raise ValidationFailed("Give a score from 1 to 5.", details={"field": "score"})
+    comment = (comment or "").strip()
+    if len(comment) > MAX_RATING_COMMENT:
+        raise ValidationFailed(
+            "That comment is longer than we can store.",
+            details={"field": "comment", "max_length": MAX_RATING_COMMENT},
+        )
+
+    accepted = (
+        TaskOffer.objects.filter(task=task, status=OfferStatus.ACCEPTED)
+        .select_related("executor")
+        .first()
+    )
+    executor = accepted.executor if accepted is not None else None
+    if rater.pk == task.customer_id:
+        ratee = executor
+    elif executor is not None and rater.pk == executor.pk:
+        ratee = task.customer
+    else:
+        raise RoleNotAllowed("Only the two people on this task can rate it.")
+    if ratee is None:
+        raise BusinessRuleViolation("There is nobody to rate on this task.", code="task_not_rateable")
+
+    if TaskRating.objects.filter(task=task, rater=rater).exists():
+        raise BusinessRuleViolation(
+            "You already rated this task.", code="rating_already_given"
+        )
+    rating = TaskRating.objects.create(
+        task=task, rater=rater, ratee=ratee, score=score, comment=comment
+    )
+    notify(
+        ratee,
+        NotificationKind.RATING_RECEIVED,
+        {"task_id": task.pk, "task_title": task.title, "score": score},
+    )
+    return rating
+
+
+def rating_summary(user_ids) -> dict[int, tuple[float, int]]:
+    """Average score and number of ratings for each person, in one query."""
+    ids = [int(pk) for pk in user_ids]
+    if not ids:
+        return {}
+    rows = (
+        TaskRating.objects.filter(ratee_id__in=ids)
+        .values("ratee_id")
+        .annotate(total=Count("id"), average=Avg("score"))
+    )
+    return {row["ratee_id"]: (round(float(row["average"]), 2), row["total"]) for row in rows}

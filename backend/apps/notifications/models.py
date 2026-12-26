@@ -22,6 +22,7 @@ class NotificationKind(models.TextChoices):
     SECURITY_ALERT = "SECURITY_ALERT", "Security alert"
     DISPUTE_OPENED = "DISPUTE_OPENED", "Dispute opened"
     DISPUTE_RESOLVED = "DISPUTE_RESOLVED", "Dispute resolved"
+    RATING_RECEIVED = "RATING_RECEIVED", "Rating received"
 
 
 class Notification(models.Model):

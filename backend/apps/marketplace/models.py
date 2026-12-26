@@ -288,3 +288,39 @@ class TaskCode(models.Model):
             return None
         return code_from_nonce(self.task_id, self.kind, self.nonce)
 
+
+
+class TaskRating(models.Model):
+    """One side of a finished task rating the other (PRD 5).
+
+    Both people rate once, after the task is completed, and neither sees the
+    other's words until they have written their own. The score is what the
+    ranking uses; the words are for the person reading their record.
+    """
+
+    MIN_SCORE = 1
+    MAX_SCORE = 5
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="ratings")
+    rater = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ratings_given"
+    )
+    ratee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="ratings_received"
+    )
+    score = models.PositiveSmallIntegerField()
+    comment = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "marketplace_task_rating"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["task", "rater"], name="rating_once_per_task_rater"),
+            models.CheckConstraint(
+                condition=Q(score__gte=1, score__lte=5), name="rating_score_range"
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"{self.score} on task {self.task_id}"

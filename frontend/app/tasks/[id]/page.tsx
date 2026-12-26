@@ -7,6 +7,7 @@ import { TaskActions } from "@/components/TaskActions";
 import { OffersPanel } from "@/components/OffersPanel";
 import { HandoverPanel } from "@/components/HandoverPanel";
 import { DisputePanel } from "@/components/DisputePanel";
+import { RatingCard } from "@/components/RatingCard";
 import { Card } from "@/components/ui";
 import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
 
@@ -74,6 +75,8 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       <OffersPanel task={task} role={user.role} userId={user.id} />
 
       <HandoverPanel task={task} role={user.role} userId={user.id} />
+
+      <RatingCard task={task} role={user.role} userId={user.id} />
 
       <DisputePanel task={task} role={user.role} userId={user.id} />
 

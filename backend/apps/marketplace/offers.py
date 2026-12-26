@@ -138,19 +138,34 @@ class ExecutorHistory:
     cancelled: int = 0
     risk_score: int = 0
     verification_status: str = VerificationStatus.UNVERIFIED
+    #: What people said after working with them, once anyone has said anything.
+    rating_average: float = 0.0
+    rating_count: int = 0
 
     @property
     def is_new(self) -> bool:
         return self.completed == 0 and self.cancelled == 0
 
     @property
-    def reliability(self) -> float:
+    def completion_share(self) -> float:
         """Completed share of accepted work, smoothed towards one half.
 
         The prior keeps a single bad job from burying a new account, and a
         single good job from putting it top.
         """
         return (self.completed + 2.0) / (self.completed + self.cancelled + 4.0)
+
+    @property
+    def reliability(self) -> float:
+        """Finished work, adjusted by what people said afterwards.
+
+        Ratings never replace the record of what got done; they move it by up
+        to a fifth, and only once somebody has actually rated them.
+        """
+        if self.rating_count == 0:
+            return self.completion_share
+        rating_share = max(0.0, min(1.0, self.rating_average / 5.0))
+        return 0.8 * self.completion_share + 0.2 * rating_share
 
     @property
     def trust(self) -> float:
