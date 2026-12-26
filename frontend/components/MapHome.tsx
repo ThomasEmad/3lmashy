@@ -129,13 +129,13 @@ export function MapHome({
             انشر اللي محتاجه، وحد من الناس اللي رايحة في نفس الاتجاه ياخده معاه. الدفع والاتفاق كله جوه عالماشي.
           </p>
           <div className="mt-2 flex gap-2">
-            <Link href="/register" className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white">
+            <Link href="/register" className="btn btn-primary btn-sm">
               اطلب حاجتك
             </Link>
             <button
               type="button"
               onClick={() => setView("list")}
-              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold"
+              className="btn btn-secondary btn-sm"
             >
               شوف الطلبات
             </button>
@@ -148,19 +148,19 @@ export function MapHome({
             <button
               type="button"
               onClick={() => setView("map")}
-              className={`rounded-full px-4 py-2 text-xs font-semibold ${view === "map" ? "bg-surface text-brand-700 shadow-card" : "text-ink-soft"}`}
+              className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${view === "map" ? "bg-surface text-brand-700 shadow-card" : "text-ink-soft"}`}
             >
               خريطة
             </button>
             <button
               type="button"
               onClick={() => setView("list")}
-              className={`rounded-full px-4 py-2 text-xs font-semibold ${view === "list" ? "bg-surface text-brand-700 shadow-card" : "text-ink-soft"}`}
+              className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${view === "list" ? "bg-surface text-brand-700 shadow-card" : "text-ink-soft"}`}
             >
               لستة
             </button>
           </div>
-          <span className="num text-[11px] text-muted">
+          <span className="num text-xs text-muted">
             {shown.length} طلب على الخريطة
             {filterOn && position && withPoint.length !== shown.length ? ` · من إجمالي ${withPoint.length}` : ""}
             {refreshing ? " · بيتحدّث" : ""}
@@ -172,7 +172,7 @@ export function MapHome({
             lang="ar"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
-            className="shrink-0 rounded-full border border-line bg-surface px-3 py-2 text-xs"
+            className="field field-sm w-auto shrink-0"
             aria-label="نوع الطلب"
           >
             <option value="">كل الأنواع</option>
@@ -186,7 +186,7 @@ export function MapHome({
             lang="ar"
             value={status}
             onChange={(event) => setStatus(event.target.value)}
-            className="shrink-0 rounded-full border border-line bg-surface px-3 py-2 text-xs"
+            className="field field-sm w-auto shrink-0"
             aria-label="حالة الطلب"
           >
             {STATUS_FILTERS.map((item) => (
@@ -270,7 +270,7 @@ export function MapHome({
         <div className="pointer-events-none fixed inset-x-0 bottom-20 z-30 px-4">
           <Link
             href="/tasks/new"
-            className="pointer-events-auto block rounded-2xl bg-brand-600 px-4 py-3 text-center text-sm font-bold text-white shadow-lift"
+            className="pointer-events-auto block rounded-lg bg-brand-600 px-4 py-3 text-center text-sm font-bold text-white shadow-lift"
           >
             محتاج حاجة؟ اطلب حاجتك
           </Link>

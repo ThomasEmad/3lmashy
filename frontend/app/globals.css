@@ -9,17 +9,52 @@
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-sand text-ink font-sans antialiased; }
+  body { @apply bg-sand text-base text-ink font-sans antialiased; }
   h1, h2, h3, h4 { @apply font-display text-ink; letter-spacing: -0.01em; }
+  h1 { @apply text-2xl font-bold sm:text-3xl; }
+  h2 { @apply text-xl font-bold sm:text-2xl; }
+  h3 { @apply text-lg font-bold; }
   ::selection { @apply bg-brand-100 text-brand-900; }
   :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-sand; }
+  /*: Numbers never dance: prices, distances and codes keep their columns. */
+  .num, [data-num] { font-variant-numeric: tabular-nums; }
 }
 
 @layer components {
   .container-page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8; }
+
+  /* Surfaces: a card is a white sheet on cream, with one border and one shadow. */
   .card { @apply rounded-2xl border border-line bg-surface shadow-card; }
-  .num { font-variant-numeric: tabular-nums; }
-  .skeleton { @apply animate-pulse rounded-lg bg-line/60; }
+  .card-quiet { @apply rounded-2xl border border-line-soft bg-surface; }
+
+  /* Type roles, so a label is a label on every screen. */
+  .t-label { @apply text-xs font-semibold text-muted; }
+  .t-meta { @apply text-xs text-muted; }
+  .t-body { @apply text-base text-ink-soft; }
+  .t-title { @apply font-display text-lg font-bold text-ink; }
+
+  /* Buttons: one height, one radius, one focus ring, four weights. */
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-bold
+      transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800; }
+  .btn-secondary { @apply border border-line bg-surface text-ink hover:bg-sand active:bg-sand-deep; }
+  .btn-ghost { @apply text-ink-soft hover:bg-sand-deep; }
+  .btn-danger { @apply border border-danger-300 bg-surface text-danger-700 hover:bg-danger-50; }
+  .btn-sm { @apply h-9 rounded-sm px-3 text-xs; }
+
+  /* Fields: the same box for a text input, a select and a textarea. */
+  .field {
+    @apply h-11 w-full rounded-md border border-line bg-surface px-3 text-base text-ink
+      placeholder:text-muted/80 focus:border-brand-400 focus:outline-none focus:ring-2
+      focus:ring-brand-500/25 disabled:bg-sand-deep disabled:text-muted;
+  }
+  .field-sm { @apply h-9 rounded-sm px-2.5 text-sm; }
+  .field-error { @apply border-danger-500 focus:border-danger-500 focus:ring-danger-500/25; }
+
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-bold; }
+  .skeleton { @apply animate-pulse rounded-sm bg-line/60; }
 }
 
 /* ---- live map ---- */

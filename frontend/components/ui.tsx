@@ -4,14 +4,13 @@ import type { ReactNode } from "react";
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const buttonStyles: Record<ButtonVariant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-300",
-  secondary: "bg-surface text-brand-700 border border-brand-300 hover:bg-brand-50",
-  ghost: "bg-transparent text-ink-soft hover:bg-line/50",
-  danger: "border border-red-300 bg-transparent text-red-700 hover:bg-red-50",
+  primary: "btn-primary",
+  secondary: "btn-secondary",
+  ghost: "btn-ghost",
+  danger: "btn-danger",
 };
 
-const base =
-  "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed";
+const base = "btn";
 
 export function Button({
   variant = "primary",
@@ -40,7 +39,7 @@ export function ButtonLink({
 }
 
 export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`card p-5 sm:p-6 ${className}`}>{children}</div>;
+  return <div className={`card p-4 sm:p-5 ${className}`}>{children}</div>;
 }
 
 export function SectionTitle({
@@ -55,8 +54,8 @@ export function SectionTitle({
   return (
     <div className="mb-4 flex items-end justify-between gap-3">
       <div>
-        <h2 className="text-lg font-bold sm:text-xl">{title}</h2>
-        {subtitle ? <p className="mt-1 text-sm text-muted">{subtitle}</p> : null}
+        <h2 className="t-title">{title}</h2>
+        {subtitle ? <p className="t-meta mt-1">{subtitle}</p> : null}
       </div>
       {action}
     </div>
@@ -65,7 +64,7 @@ export function SectionTitle({
 
 export function Chip({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${className}`}>
+    <span className={`chip ${className}`}>
       {children}
     </span>
   );
@@ -86,18 +85,17 @@ export function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-semibold text-ink">
+      <label htmlFor={htmlFor} className="block text-sm font-bold text-ink">
         {label}
       </label>
       {children}
-      {hint && !error ? <p className="text-xs text-muted">{hint}</p> : null}
-      {error ? <p className="text-xs font-semibold text-red-600">{error}</p> : null}
+      {hint && !error ? <p className="t-meta">{hint}</p> : null}
+      {error ? <p className="text-xs font-bold text-danger-700">{error}</p> : null}
     </div>
   );
 }
 
-const control =
-  "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-brand-500";
+const control = "field";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${control} ${props.className ?? ""}`} />;
@@ -119,13 +117,13 @@ export function Alert({
   children: ReactNode;
 }) {
   const tones = {
-    error: "border-red-200 bg-red-50 text-red-800",
+    error: "border-danger-300 bg-danger-50 text-danger-700",
     success: "border-brand-300 bg-brand-50 text-brand-900",
     info: "border-line bg-sand text-ink-soft",
     warning: "border-saffron-400/50 bg-saffron-100 text-saffron-600",
   } as const;
   return (
-    <div role="status" className={`rounded-xl border px-4 py-3 text-sm font-medium ${tones[tone]}`}>
+    <div role="status" className={`rounded-md border px-3.5 py-3 text-sm font-semibold ${tones[tone]}`}>
       {children}
     </div>
   );

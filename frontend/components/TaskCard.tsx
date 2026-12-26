@@ -43,15 +43,15 @@ export function TaskCard({
   return (
     <Link
       href={href ?? `/tasks/${task.id}`}
-      className="card block p-4 transition hover:border-brand-300 hover:shadow-lift sm:p-5"
+      className="card block p-4 transition-colors hover:border-brand-300 sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="line-clamp-2 font-display text-base font-bold leading-snug">{task.title}</p>
+          <p className="line-clamp-2 font-display text-lg font-bold leading-snug">{task.title}</p>
           <p className="mt-1 text-xs text-muted">
             {task.category_name_ar} · #{task.id}
             {viewer ? (
-              <span className="mr-2 rounded-full bg-sand px-2 py-0.5 text-[10px] font-bold text-ink-soft">
+              <span className="mr-2 rounded-full bg-sand-deep px-2 py-0.5 text-2xs font-bold text-ink-soft">
                 {viewer === "customer" ? "انت الطالب" : "انت المنفّذ"}
               </span>
             ) : null}
@@ -60,20 +60,20 @@ export function TaskCard({
         <StatusChip status={task.status} />
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 text-sm">
         {pairs.map((pair) => (
           <div key={pair.label} className={pairs.length === 1 ? "col-span-2" : ""}>
-            <dt className="text-muted">{pair.label}</dt>
-            <dd className="num mt-0.5 font-semibold">{money(pair.value)}</dd>
+            <dt className="t-label">{pair.label}</dt>
+            <dd className="num mt-0.5 text-base font-bold text-ink">{money(pair.value)}</dd>
           </div>
         ))}
         <div className="col-span-2">
-          <dt className="text-muted">من</dt>
+          <dt className="t-label">من</dt>
           <dd className="mt-0.5 truncate">{task.pickup_address}</dd>
         </div>
         {task.weight_kg ? (
           <div className="col-span-2">
-            <dt className="text-muted">الحاجة</dt>
+            <dt className="t-label">الحاجة</dt>
             <dd className="num mt-0.5">
               {Number(task.weight_kg)} كجم · حجم{" "}
               {{ SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class ?? "SMALL"] ?? "صغير"}
@@ -83,7 +83,7 @@ export function TaskCard({
         ) : null}
       </dl>
 
-      <p className="mt-3 border-t border-line/70 pt-3 text-[11px] text-muted">
+      <p className="mt-3 border-t border-line-soft pt-3 text-xs text-muted">
         {task.scheduled_at ? `الميعاد: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
       </p>
     </Link>
