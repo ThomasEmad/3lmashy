@@ -3,6 +3,30 @@ import type { Task } from "@/lib/types";
 import { dateTime, money } from "@/lib/format";
 import { StatusChip } from "./StatusChip";
 
+/**
+ * The numbers on a card, each under its own name and never the same number
+ * twice. A published task with no offer yet has one number, not two identical
+ * ones, and the customer reads the total he pays while the executor reads the
+ * price he takes.
+ */
+function moneyPairs(task: Task, viewer?: "customer" | "executor" | null): { label: string; value: number }[] {
+  const agreed = task.agreed_amount_piasters;
+  const total = task.order_value_piasters;
+  const budget = task.budget_piasters;
+  if (viewer === "customer") {
+    const pairs = [{ label: "الإجمالي", value: total }];
+    if (budget !== total) pairs.push({ label: "الميزانية", value: budget });
+    return pairs;
+  }
+  const pairs = [{ label: agreed != null ? "سعر المشوار" : "الميزانية", value: agreed ?? budget }];
+  if (agreed != null) {
+    if (budget !== agreed) pairs.push({ label: "الميزانية", value: budget });
+  } else if (total !== budget) {
+    pairs.push({ label: "الإجمالي", value: total });
+  }
+  return pairs;
+}
+
 export function TaskCard({
   task,
   href,
@@ -15,6 +39,7 @@ export function TaskCard({
   //: rather than leaving him to infer it from the word.
   viewer?: "customer" | "executor" | null;
 }) {
+  const pairs = moneyPairs(task, viewer);
   return (
     <Link
       href={href ?? `/tasks/${task.id}`}
@@ -36,22 +61,12 @@ export function TaskCard({
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-        <div>
-          <dt className="text-muted">
-            {task.agreed_amount_piasters != null ? "سعر المشوار" : "الميزانية"}
-          </dt>
-          <dd className="num mt-0.5 font-semibold">
-            {money(task.agreed_amount_piasters ?? task.budget_piasters)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted">
-            {task.agreed_amount_piasters != null ? "الميزانية" : "الإجمالي"}
-          </dt>
-          <dd className="num mt-0.5 font-semibold">
-            {money(task.agreed_amount_piasters != null ? task.budget_piasters : task.order_value_piasters)}
-          </dd>
-        </div>
+        {pairs.map((pair) => (
+          <div key={pair.label} className={pairs.length === 1 ? "col-span-2" : ""}>
+            <dt className="text-muted">{pair.label}</dt>
+            <dd className="num mt-0.5 font-semibold">{money(pair.value)}</dd>
+          </div>
+        ))}
         <div className="col-span-2">
           <dt className="text-muted">من</dt>
           <dd className="mt-0.5 truncate">{task.pickup_address}</dd>
@@ -69,7 +84,7 @@ export function TaskCard({
       </dl>
 
       <p className="mt-3 border-t border-line/70 pt-3 text-[11px] text-muted">
-        {task.scheduled_at ? `محتاجه إمتى؟: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
+        {task.scheduled_at ? `الميعاد: ${dateTime(task.scheduled_at)}` : `أُنشئ: ${dateTime(task.created_at)}`}
       </p>
     </Link>
   );

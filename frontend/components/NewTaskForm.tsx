@@ -171,6 +171,10 @@ export function NewTaskForm() {
       setError("حدد مكان الاستلام — دوس على الخريطة أو على «مكاني».");
       return;
     }
+    if (!destinationPin) {
+      setError("حدد مكان التوصيل — دوس على الخريطة أو على «مكاني».");
+      return;
+    }
     if (budgetPiasters <= 0) {
       setError("اكتب اللي هتدفعه للمنفّذ.");
       return;
@@ -336,7 +340,7 @@ export function NewTaskForm() {
           onChange={setPickupPin}
         />
         <LocationPicker
-          label="توصل فين؟ (اختياري)"
+          label="توصل فين؟"
           hint="اختار المكان اللي الحاجة توصل له."
           value={destinationPin}
           onChange={setDestinationPin}

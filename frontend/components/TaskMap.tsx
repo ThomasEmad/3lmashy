@@ -6,10 +6,12 @@ import "leaflet/dist/leaflet.css";
 import type { Task } from "@/lib/types";
 import { compactMoney } from "@/lib/format";
 import { statusLabel } from "@/lib/labels";
-import { distanceKm, geoErrorMessage, getPosition, reverseGeocode } from "@/lib/geo";
+import { reverseGeocode, type LatLng } from "@/lib/geo";
+import { fixMoved } from "@/lib/latest";
+import { hasPoint, nextRadius } from "@/lib/nearby";
+import type { PositionStatus } from "@/lib/useMyPosition";
 
 const CAIRO: [number, number] = [30.0444, 31.2357];
-const NEARBY_KM = 5;
 
 const CATEGORY_COLORS: Record<string, string> = {
   delivery: "#0E6B5B",
@@ -47,13 +49,41 @@ function clusterTasks(tasks: MapTask[], zoom: number): Cluster[] {
   return Array.from(buckets.values());
 }
 
+/**
+ * The map itself, plus the one strip that describes it.
+ *
+ * The position it draws, the radius it applies and the number it prints all
+ * come from the props, which come from one hook in the parent. Nothing here
+ * reads the geolocation API, so a new fix cannot move the dot while the count
+ * stays behind on the old place.
+ */
 export function TaskMap({
   tasks,
+  allCount,
+  nearbyCount,
+  position,
+  positionStatus,
+  positionError,
+  radiusKm,
+  filterOn,
+  onToggleFilter,
+  onWiden,
+  onRequestPosition,
   onOpen,
   className = "",
   live = false,
 }: {
   tasks: MapTask[];
+  allCount: number;
+  nearbyCount: number;
+  position: LatLng | null;
+  positionStatus: PositionStatus;
+  positionError: string | null;
+  radiusKm: number;
+  filterOn: boolean;
+  onToggleFilter: () => void;
+  onWiden: () => void;
+  onRequestPosition: () => void;
   onOpen?: (task: MapTask) => void;
   className?: string;
   live?: boolean;
@@ -63,18 +93,17 @@ export function TaskMap({
   const layer = useRef<LayerGroup | null>(null);
   const dot = useRef<CircleMarker | null>(null);
   const halo = useRef<Circle | null>(null);
-  const watch = useRef<number | null>(null);
-  const centredOnUser = useRef(false);
+  const follow = useRef(true);
+  const fitKey = useRef<string>("");
   const [zoom, setZoom] = useState(11);
   const [active, setActive] = useState<MapTask | null>(null);
-  const [centre, setCentre] = useState<{ lat: number; lng: number } | null>(null);
+  const [centre, setCentre] = useState<LatLng | null>(null);
   const [address, setAddress] = useState("");
   const [resolving, setResolving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [nearbyOnly, setNearbyOnly] = useState(false);
-  const fitKey = useRef<string>("");
 
+  const located = useMemo(() => tasks.filter(hasPoint), [tasks]);
+
+  // Map shell: created once. No geolocation here; the position arrives as a prop.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -93,6 +122,11 @@ export function TaskMap({
       L.control.zoom({ position: "bottomleft" }).addTo(instance);
       layer.current = L.layerGroup().addTo(instance);
       instance.on("zoomend", () => setZoom(instance.getZoom()));
+      instance.on("dragstart", () => {
+        //: Moving the map by hand means the person is looking somewhere else on
+        //: purpose, so a later fix must not drag the view back.
+        follow.current = false;
+      });
       instance.on("moveend", () => {
         const next = instance.getCenter();
         setCentre({ lat: next.lat, lng: next.lng });
@@ -100,74 +134,63 @@ export function TaskMap({
       map.current = instance;
       setZoom(instance.getZoom());
       requestAnimationFrame(() => instance.invalidateSize());
-
-      if (live && navigator.geolocation) {
-        const blue = L.circleMarker(CAIRO, {
-          radius: 7,
-          color: "#ffffff",
-          weight: 3,
-          fillColor: "#1D6FF2",
-          fillOpacity: 1,
-        }).addTo(instance);
-        const circle = L.circle(CAIRO, {
-          radius: 60,
-          color: "#1D6FF2",
-          weight: 1,
-          opacity: 0.35,
-          fillColor: "#1D6FF2",
-          fillOpacity: 0.1,
-        }).addTo(instance);
-        dot.current = blue;
-        halo.current = circle;
-        watch.current = navigator.geolocation.watchPosition(
-          (position) => {
-            const point: [number, number] = [position.coords.latitude, position.coords.longitude];
-            blue.setLatLng(point);
-            circle.setLatLng(point);
-            circle.setRadius(Math.max(25, Math.min(position.coords.accuracy || 40, 400)));
-            if (!centredOnUser.current) {
-              centredOnUser.current = true;
-              instance.setView(point, 13);
-              setNotice(null);
-            }
-          },
-          (error) => setNotice(geoErrorMessage(error)),
-          { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 },
-        );
-      }
     })();
     return () => {
       cancelled = true;
-      if (watch.current !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watch.current);
-        watch.current = null;
-      }
       map.current?.remove();
       map.current = null;
       layer.current = null;
       dot.current = null;
       halo.current = null;
     };
-  }, [live]);
+  }, []);
 
-  const located = useMemo(
-    () => tasks.filter((task) => task.pickup_lat != null && task.pickup_lng != null),
-    [tasks],
-  );
-
-  const nearCount = useMemo(() => {
-    if (!centre) return 0;
-    return located.filter(
-      (task) => distanceKm(centre, { lat: Number(task.pickup_lat), lng: Number(task.pickup_lng) }) <= NEARBY_KM,
-    ).length;
-  }, [centre, located]);
-
-  const shown = useMemo(() => {
-    if (!live || !nearbyOnly || !centre) return located;
-    return located.filter(
-      (task) => distanceKm(centre, { lat: Number(task.pickup_lat), lng: Number(task.pickup_lng) }) <= NEARBY_KM,
-    );
-  }, [live, nearbyOnly, centre, located]);
+  // The blue dot is the position in use. When it moves, the map follows it
+  // unless the person has taken the map somewhere by hand.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const L = (await import("leaflet")).default;
+      if (cancelled || !map.current) return;
+      if (!position) return;
+      if (!dot.current) {
+        dot.current = L.circleMarker([position.lat, position.lng], {
+          radius: 7,
+          color: "#ffffff",
+          weight: 3,
+          fillColor: "#1D6FF2",
+          fillOpacity: 1,
+        }).addTo(map.current);
+        halo.current = L.circle([position.lat, position.lng], {
+          radius: 60,
+          color: "#1D6FF2",
+          weight: 1,
+          opacity: 0.35,
+          fillColor: "#1D6FF2",
+          fillOpacity: 0.1,
+        }).addTo(map.current);
+      } else {
+        dot.current.setLatLng([position.lat, position.lng]);
+        halo.current?.setLatLng([position.lat, position.lng]);
+      }
+      if (follow.current && filterOn) {
+        const here = map.current.getCenter();
+        const mapIsElsewhere = fixMoved(
+          { lat: here.lat, lng: here.lng, accuracy: 0, at: 0 },
+          { lat: position.lat, lng: position.lng, accuracy: 0, at: 0 },
+          300,
+        );
+        if (mapIsElsewhere) {
+          map.current.setView([position.lat, position.lng], Math.max(map.current.getZoom(), 13), {
+            animate: true,
+          });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [position, filterOn]);
 
   // The address under the pin, refreshed whenever the map settles.
   useEffect(() => {
@@ -192,10 +215,12 @@ export function TaskMap({
       const L = (await import("leaflet")).default;
       if (cancelled || !layer.current) return;
       layer.current.clearLayers();
-      if (shown.length > 0 && map.current) {
-        const key = shown.map((task) => task.id).join(",");
-        if (fitKey.current !== key && !centredOnUser.current) {
-          const points = shown.map(
+      if (located.length > 0 && map.current) {
+        const key = located.map((task) => task.id).join(",");
+        //: Fit only when the map is not following the person: a radius view is
+        //: centred on them, and a view they dragged stays where they put it.
+        if (fitKey.current !== key && follow.current && (!position || !filterOn)) {
+          const points = located.map(
             (task) => [Number(task.pickup_lat), Number(task.pickup_lng)] as [number, number],
           );
           const bounds = L.latLngBounds(points);
@@ -209,56 +234,63 @@ export function TaskMap({
           fitKey.current = key;
         }
       }
-      for (const cluster of clusterTasks(shown, zoom)) {
-        if (cluster.tasks.length === 1) {
-          const task = cluster.tasks[0];
-          const marker = L.marker([cluster.lat, cluster.lng], {
-            icon: L.divIcon({
-              className: "map-pin",
-              html: `<span style="--pin:${colorFor(task)}"><b>${compactMoney(task.order_value_piasters)}</b></span>`,
-              iconSize: [64, 30],
-              iconAnchor: [32, 30],
-            }),
-          });
-          marker.on("click", () => setActive(task));
-          layer.current?.addLayer(marker);
-        } else {
-          const count = cluster.tasks.length;
-          const marker = L.marker([cluster.lat, cluster.lng], {
-            icon: L.divIcon({
-              className: "map-cluster",
-              html: `<span><b>${count}</b><i>طلب</i></span>`,
-              iconSize: [56, 56],
-              iconAnchor: [28, 28],
-            }),
-          });
-          marker.on("click", () => map.current?.setView([cluster.lat, cluster.lng], Math.min(zoom + 2, 16)));
-          layer.current?.addLayer(marker);
+      for (const cluster of clusterTasks(located, zoom)) {
+        //: One bad coordinate must not take the rest of the map with it: an
+        //: invalid point throws inside Leaflet and used to leave the layer
+        //: empty, which looked exactly like "every task disappeared".
+        try {
+          if (cluster.tasks.length === 1) {
+            const task = cluster.tasks[0];
+            const marker = L.marker([cluster.lat, cluster.lng], {
+              icon: L.divIcon({
+                className: "map-pin",
+                html: `<span style="--pin:${colorFor(task)}"><b>${compactMoney(task.order_value_piasters)}</b></span>`,
+                iconSize: [64, 30],
+                iconAnchor: [32, 30],
+              }),
+            });
+            marker.on("click", () => setActive(task));
+            layer.current?.addLayer(marker);
+          } else {
+            const count = cluster.tasks.length;
+            const marker = L.marker([cluster.lat, cluster.lng], {
+              icon: L.divIcon({
+                className: "map-cluster",
+                html: `<span><b>${count}</b><i>طلب</i></span>`,
+                iconSize: [56, 56],
+                iconAnchor: [28, 28],
+              }),
+            });
+            marker.on("click", () => map.current?.setView([cluster.lat, cluster.lng], Math.min(zoom + 2, 16)));
+            layer.current?.addLayer(marker);
+          }
+        } catch {
+          /* skip the point rather than the whole layer */
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [shown, zoom]);
+  }, [located, zoom, position, filterOn]);
 
   async function recenter() {
-    setLocating(true);
-    setNotice(null);
-    try {
-      const position = await getPosition();
-      const point: [number, number] = [position.coords.latitude, position.coords.longitude];
-      dot.current?.setLatLng(point);
-      halo.current?.setLatLng(point);
-      centredOnUser.current = true;
-      map.current?.setView(point, 14);
-      setCentre({ lat: point[0], lng: point[1] });
-    } catch (error) {
-      setNotice(geoErrorMessage(error));
-    } finally {
-      setLocating(false);
-    }
+    follow.current = true;
+    await onRequestPosition();
   }
+
+  const nearText = position
+    ? filterOn
+      ? nearbyCount > 0
+        ? `${nearbyCount} طلب في ${radiusKm} كم من مكانك`
+        : `مفيش طلبات في ${radiusKm} كم من مكانك`
+      : `${allCount} طلب على الخريطة · ${nearbyCount} في ${radiusKm} كم من مكانك`
+    : positionStatus === "locating"
+      ? "بندوّر على مكانك…"
+      : "مكانك مش متاح دلوقتي";
+
+  const nothingOnMap = located.length === 0;
+  const nothingNear = !nothingOnMap && filterOn && nearbyCount === 0;
 
   return (
     <div className={`relative ${className}`}>
@@ -280,18 +312,49 @@ export function TaskMap({
           <button
             type="button"
             onClick={recenter}
-            disabled={locating}
+            disabled={positionStatus === "locating"}
             className="absolute right-3 top-3 z-[600] flex items-center gap-2 rounded-full bg-surface px-3 py-2 text-[11px] font-bold shadow-lift disabled:opacity-70"
           >
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#1D6FF2] ring-2 ring-white" />
-            {locating ? "بنجيب مكانك…" : "مكاني"}
+            {positionStatus === "locating" ? "بنجيب مكانك…" : "مكاني"}
           </button>
         </>
       ) : null}
 
-      {notice && live && !active ? (
+      {positionError && live && !active ? (
         <p className="fixed inset-x-3 bottom-40 z-[1200] rounded-xl bg-surface/95 px-3 py-2 text-[11px] leading-5 text-ink-soft shadow-card">
-          {notice}
+          {positionError}
+        </p>
+      ) : null}
+
+      {nothingNear && !active ? (
+        <div className="absolute inset-x-4 top-16 z-[700] rounded-2xl border border-line bg-surface/95 p-3 text-center shadow-card">
+          <p className="text-sm font-bold">مفيش طلبات في {radiusKm} كم من مكانك</p>
+          <p className="mt-1 text-[11px] text-ink-soft">
+            في {allCount} طلب على الخريطة بره الدايرة. وسّع المسافة أو شوف الكل.
+          </p>
+          <div className="mt-2 flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={onWiden}
+              className="rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold text-white"
+            >
+              وسّع لـ {nextRadius(radiusKm)} كم
+            </button>
+            <button
+              type="button"
+              onClick={onToggleFilter}
+              className="rounded-xl border border-line bg-sand px-3 py-2 text-[11px] font-bold text-ink-soft"
+            >
+              وريني الكل
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {nothingOnMap && !active ? (
+        <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-surface/95 p-4 text-center text-sm text-ink-soft shadow-card">
+          مفيش طلبات على الخريطة بالفلتر ده. جرّب فلتر تاني، أو اطلب إنت.
         </p>
       ) : null}
 
@@ -334,17 +397,15 @@ export function TaskMap({
               {resolving ? "بندوّر على اسم المكان…" : address || "حرّك الخريطة عشان تختار مكان"}
             </p>
             <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="num text-[11px] text-muted">
-                {nearbyOnly ? `${shown.length} طلب في ${NEARBY_KM} كم` : `${nearCount} طلب في ${NEARBY_KM} كم حواليك`}
-              </span>
+              <span className="num text-[11px] text-muted">{nearText}</span>
               <button
                 type="button"
-                onClick={() => setNearbyOnly((current) => !current)}
+                onClick={filterOn ? onToggleFilter : onRequestPosition}
                 className={`rounded-xl px-3 py-2 text-[11px] font-bold ${
-                  nearbyOnly ? "bg-brand-600 text-white" : "border border-line bg-sand text-ink-soft"
+                  filterOn ? "border border-line bg-sand text-ink-soft" : "bg-brand-600 text-white"
                 }`}
               >
-                {nearbyOnly ? "كل المشاوير" : "اعرض الأقرب"}
+                {filterOn ? "كل المشاوير" : position ? "اعرض الأقرب" : "حدد مكاني"}
               </button>
             </div>
           </div>

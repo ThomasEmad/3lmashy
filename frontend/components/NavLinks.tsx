@@ -7,7 +7,7 @@ import type { Role } from "@/lib/types";
 export type NavItem = { href: string; label: string };
 
 export function navItems(role: Role | null): NavItem[] {
-  if (!role) return [{ href: "/categories", label: "أنواع المشاوير" }];
+  if (!role) return [{ href: "/categories", label: "أنواع الطلبات" }];
   if (role === "STAFF")
     return [
       { href: "/staff", label: "لوحة فريق عالماشي" },
@@ -25,7 +25,7 @@ export function navItems(role: Role | null): NavItem[] {
   return [
     { href: "/tasks", label: "طلباتي" },
     { href: "/tasks/new", label: "اطلب" },
-    { href: "/categories", label: "أنواع المشاوير" },
+    { href: "/categories", label: "أنواع الطلبات" },
   ];
 }
 

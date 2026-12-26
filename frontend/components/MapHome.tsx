@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, Task } from "@/lib/types";
 import { TaskMap } from "./TaskMap";
 import { TaskCard } from "./TaskCard";
 import { categoryLabel, statusLabel } from "@/lib/labels";
+import { LatestGate } from "@/lib/latest";
+import { RADIUS_LADDER_KM, hasPoint, nextRadius, radiusFor, withinRadius } from "@/lib/nearby";
+import { useMyPosition } from "@/lib/useMyPosition";
 
 type MapTask = Task;
 
 const STATUS_FILTERS = [
-  { value: "", label: "كل المشاوير" },
+  { value: "", label: "كل الطلبات" },
   { value: "PUBLISHED", label: "مستنية حد ياخدها" },
   { value: "OFFER_SELECTED", label: "متفق عليها" },
   { value: "IN_TRANSIT", label: "في الطريق" },
@@ -27,55 +30,91 @@ export function MapHome({
 }) {
   const [live, setLive] = useState<MapTask[]>(tasks);
   const [view, setView] = useState<"map" | "list">("map");
-  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
 
-  // The map is a surface people keep open, so the tasks on it refresh themselves
-  // instead of freezing at whatever the page loaded with.
+  const { fix, status: positionStatus, error: positionError, request: requestPosition } = useMyPosition();
+  const position = useMemo(() => (fix ? { lat: fix.lat, lng: fix.lng } : null), [fix]);
+
+  const [radiusKm, setRadiusKm] = useState<number>(RADIUS_LADDER_KM[0]);
+  const [radiusPickedByHand, setRadiusPickedByHand] = useState(false);
+  const [filterOn, setFilterOn] = useState(true);
+
+  //: Every refresh carries a token. A response only lands when it belongs to the
+  //: newest request, so an older, slower answer cannot replace a newer one.
+  const gate = useRef(new LatestGate());
+
+  const refresh = useCallback(async () => {
+    const token = gate.current.begin();
+    setRefreshing(true);
+    try {
+      const response = await fetch("/api/v1/tasks/?page_size=60", {
+        headers: { accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const data = (await response.json()) as { results?: MapTask[] };
+      if (!gate.current.accept(token)) return;
+      if (Array.isArray(data.results)) {
+        setLive(data.results);
+      }
+    } catch {
+      /* a failed refresh leaves the last good list on screen */
+    } finally {
+      if (gate.current.accept(token)) setRefreshing(false);
+    }
+  }, []);
+
+  // The page arrives with its own list; a later fetch replaces it.
   useEffect(() => {
     setLive(tasks);
   }, [tasks]);
 
+  //: A new position is a new question, so it re-queries. The list on screen
+  //: stays until the answer arrives.
   useEffect(() => {
-    let cancelled = false;
-    const tick = async () => {
-      try {
-        const response = await fetch("/api/v1/tasks/?page_size=60", {
-          headers: { accept: "application/json" },
-          cache: "no-store",
-        });
-        if (!response.ok) return;
-        const data = (await response.json()) as { results?: MapTask[] };
-        if (!cancelled && Array.isArray(data.results)) {
-          setLive(data.results);
-          setRefreshedAt(new Date());
-        }
-      } catch {
-        /* a failed refresh leaves the last good list on screen */
-      }
-    };
-    const id = window.setInterval(tick, 30000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, []);
-  const tasksLive = live;
-  const [category, setCategory] = useState("");
-  const [status, setStatus] = useState("");
+    if (!position) return;
+    void refresh();
+  }, [position, refresh]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => void refresh(), 30000);
+    return () => window.clearInterval(id);
+  }, [refresh]);
 
   const visible = useMemo(
     () =>
-      tasksLive.filter((task) => {
+      live.filter((task) => {
         if (category && task.category_slug !== category) return false;
         if (status === "IN_TRANSIT") {
           if (!["GOING_TO_PICKUP", "PICKED_UP", "IN_TRANSIT"].includes(task.status)) return false;
         } else if (status && task.status !== status) return false;
         return true;
       }),
-    [tasksLive, category, status],
+    [live, category, status],
   );
 
-  const onMap = visible.filter((task) => task.pickup_lat != null && task.pickup_lng != null);
+  const withPoint = useMemo(() => visible.filter(hasPoint), [visible]);
+
+  //: The radius starts from what is available, not from a fixed 5 km: if the
+  //: nearest task is 8 km away the map opens at 10, not on an empty circle.
+  useEffect(() => {
+    if (!position || radiusPickedByHand) return;
+    setRadiusKm(radiusFor(withPoint, position, RADIUS_LADDER_KM[0]));
+  }, [position, withPoint, radiusPickedByHand]);
+
+  const nearby = useMemo(
+    () => (position ? withinRadius(withPoint, position, radiusKm) : []),
+    [withPoint, position, radiusKm],
+  );
+
+  const shown = filterOn && position ? nearby : withPoint;
+
+  const widen = useCallback(() => {
+    setRadiusPickedByHand(true);
+    setRadiusKm((current) => nextRadius(current));
+  }, []);
 
   return (
     <div className="relative">
@@ -96,7 +135,7 @@ export function MapHome({
               onClick={() => setView("list")}
               className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold"
             >
-              شوف المشاوير
+              شوف الطلبات
             </button>
           </div>
         </div>
@@ -120,7 +159,9 @@ export function MapHome({
             </button>
           </div>
           <span className="num text-[11px] text-muted">
-            {visible.length} طلب على الخريطة{refreshedAt ? " · بيتحدّث" : ""}
+            {shown.length} طلب على الخريطة
+            {filterOn && position && withPoint.length !== shown.length ? ` · من إجمالي ${withPoint.length}` : ""}
+            {refreshing ? " · بيتحدّث" : ""}
           </span>
         </div>
 
@@ -157,25 +198,64 @@ export function MapHome({
 
       {view === "map" ? (
         <div className="h-[calc(100dvh-13rem)] w-full">
-          <TaskMap tasks={onMap} className="h-full" live />
-          {onMap.length === 0 ? (
-            <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-surface/95 p-4 text-center text-sm text-ink-soft shadow-card">
-              مفيش طلبات على الخريطة بالفلتر ده. جرّب فلتر تاني، أو اطلب إنت.
-            </p>
-          ) : null}
+          <TaskMap
+            tasks={shown}
+            allCount={withPoint.length}
+            nearbyCount={nearby.length}
+            position={position}
+            positionStatus={positionStatus}
+            positionError={positionError}
+            radiusKm={radiusKm}
+            filterOn={filterOn && Boolean(position)}
+            onToggleFilter={() => setFilterOn((current) => !current)}
+            onWiden={widen}
+            onRequestPosition={() => void requestPosition()}
+            className="h-full"
+            live
+          />
         </div>
       ) : (
         <div className="container-page space-y-3 py-4">
-          {visible.length === 0 ? (
+          {shown.length === 0 ? (
             <div className="card p-6 text-center">
-              <p className="font-display text-base font-bold">مفيش مشاوير هنا دلوقتي</p>
-              <p className="mt-2 text-sm text-ink-soft">أول ما حد ينشر طلب، هتلاقيه في اللستة دي.</p>
-              <Link href="/tasks/new" className="mt-4 inline-block rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
-                اطلب حاجتك
-              </Link>
+              <p className="font-display text-base font-bold">
+                {position && filterOn ? `مفيش طلبات في ${radiusKm} كم من مكانك` : "مفيش طلبات هنا دلوقتي"}
+              </p>
+              <p className="mt-2 text-sm text-ink-soft">
+                {position && filterOn && withPoint.length > 0
+                  ? `في ${withPoint.length} طلب بره الدايرة. وسّع المسافة وشوفهم.`
+                  : "أول ما حد ينشر طلب، هتلاقيه في اللستة دي."}
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {position && filterOn && withPoint.length > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={widen}
+                      className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+                    >
+                      وسّع لـ {nextRadius(radiusKm)} كم
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFilterOn(false)}
+                      className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold"
+                    >
+                      وريني الكل
+                    </button>
+                  </>
+                ) : (
+                  <Link
+                    href="/tasks/new"
+                    className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    اطلب حاجتك
+                  </Link>
+                )}
+              </div>
             </div>
           ) : (
-            visible.map((task) => <TaskCard key={task.id} task={task} />)
+            shown.map((task) => <TaskCard key={task.id} task={task} />)
           )}
         </div>
       )}

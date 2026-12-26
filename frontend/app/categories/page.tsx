@@ -1,28 +1,32 @@
 import Link from "next/link";
-import { getCategories } from "@/lib/api";
+import { getCategories, getCurrentUser } from "@/lib/api";
 import { ButtonLink, Card, EmptyState } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function CategoriesPage() {
-  const categories = await getCategories();
+  const [categories, user] = await Promise.all([getCategories(), getCurrentUser()]);
+  //: The executor takes a مشوار and the customer publishes a طلب, so the same
+  //: taxonomy carries the word for the side that is reading it.
+  const executor = user?.role === "EXECUTOR";
+  const kind = executor ? "المشاوير" : "الطلبات";
 
   return (
     <div className="container-page">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">أنواع المشاوير</h1>
+          <h1 className="text-2xl font-bold">أنواع {kind}</h1>
           <p className="mt-2 text-sm text-muted">
-            اختار نوع الطلب، وهنعرض عليك الحقول اللي محتاجينها بالظبط.
+            اختار النوع، وهنعرض عليك الحقول اللي محتاجينها بالظبط.
           </p>
         </div>
-        <ButtonLink href="/tasks/new">اطلب حاجة</ButtonLink>
+        {executor ? null : <ButtonLink href="/tasks/new">اطلب حاجة</ButtonLink>}
       </div>
 
       {categories.length === 0 ? (
         <EmptyState
-          title="لسه مفيش أنواع مشاوير"
-          body="أنواع المشاوير بتظهر هنا لما فريق عالماشي يفعّلها. جرّب تحديث الصفحة بعد شوية."
+          title={`لسه مفيش أنواع ${kind}`}
+          body={`أنواع ${kind} بتظهر هنا لما فريق عالماشي يفعّلها. جرّب تحديث الصفحة بعد شوية.`}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
