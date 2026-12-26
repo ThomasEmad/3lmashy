@@ -137,7 +137,10 @@ export default async function AccountPage() {
                   </p>
                   <p className="mt-0.5 text-[11px] text-muted">{dateTime(row.created_at)}</p>
                 </div>
+                {/* Left-to-right on purpose: in an Arabic line the sign of a
+                    negative amount would otherwise jump to the wrong end. */}
                 <p
+                  dir="ltr"
                   className={`num shrink-0 text-sm font-bold ${
                     row.amount_piasters < 0 ? "text-ink-soft" : "text-brand-700"
                   }`}
