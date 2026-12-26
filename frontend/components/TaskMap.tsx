@@ -13,6 +13,7 @@ import { hasPoint, nextRadius } from "@/lib/nearby";
 import type { PositionStatus } from "@/lib/useMyPosition";
 
 const CAIRO: [number, number] = [30.0444, 31.2357];
+const PANEL_KEY = "3lmashy.mapPanel";
 
 const CATEGORY_COLORS: Record<string, string> = {
   delivery: "#0E6B5B",
@@ -109,6 +110,9 @@ export function TaskMap({
   const [centre, setCentre] = useState<LatLng | null>(null);
   const [address, setAddress] = useState("");
   const [resolving, setResolving] = useState(false);
+  //: The strip covers the bottom of the map. It has to be closable, or the map a
+  //: person came for is the part he cannot see.
+  const [panelOpen, setPanelOpen] = useState(true);
 
   const located = useMemo(() => tasks.filter(hasPoint), [tasks]);
 
@@ -283,6 +287,24 @@ export function TaskMap({
     };
   }, [located, zoom, position, filterOn]);
 
+  //: Reopening the map should keep the strip as he left it.
+  useEffect(() => {
+    try {
+      setPanelOpen(window.sessionStorage.getItem(PANEL_KEY) !== "closed");
+    } catch {
+      /* no storage: the panel starts open */
+    }
+  }, []);
+
+  function setPanel(open: boolean) {
+    setPanelOpen(open);
+    try {
+      window.sessionStorage.setItem(PANEL_KEY, open ? "open" : "closed");
+    } catch {
+      /* storage refused: the choice still applies for this visit */
+    }
+  }
+
   async function recenter() {
     follow.current = true;
     //: Move the map to the point the browser just gave us. Waiting for a state
@@ -398,10 +420,31 @@ export function TaskMap({
             </div>
           </div>
         </div>
+      ) : live && !panelOpen ? (
+        <div className="fixed inset-x-3 bottom-20 z-[1200]">
+          <button
+            type="button"
+            onClick={() => setPanel(true)}
+            className="flex w-full items-center justify-between rounded-full border border-line bg-surface/95 px-4 py-2.5 text-xs font-bold shadow-lift backdrop-blur"
+          >
+            <span className="num text-muted">{allCount === 0 ? "مفيش طلبات على الخريطة" : nearText}</span>
+            <span className="text-brand-700">اعرض البانر</span>
+          </button>
+        </div>
       ) : live ? (
         <div className="fixed inset-x-3 bottom-20 z-[1200]">
           <div className="rounded-2xl border border-line bg-surface p-3 shadow-lift">
-            <p className="text-[10px] font-semibold text-muted">المكان اللي تحت الدبوس</p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[10px] font-semibold text-muted">المكان اللي تحت الدبوس</p>
+              <button
+                type="button"
+                onClick={() => setPanel(false)}
+                className="-mt-1 rounded-full px-2 py-0.5 text-xs text-muted hover:bg-sand-deep"
+                aria-label="اقفل البانر وشوف الخريطة"
+              >
+                ✕
+              </button>
+            </div>
             <p className="mt-0.5 text-sm font-bold leading-6">
               {resolving ? "بندوّر على اسم المكان…" : address || "حرّك الخريطة عشان تختار مكان"}
             </p>

@@ -303,17 +303,6 @@ export function MapHome({
         </div>
       )}
 
-      {view === "map" ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-30 px-4">
-          <Link
-            href="/tasks/new"
-            className="pointer-events-auto block rounded-lg bg-brand-600 px-4 py-3 text-center text-sm font-bold text-white shadow-lift"
-          >
-            محتاج حاجة؟ اطلب حاجتك
-          </Link>
-        </div>
-      ) : null}
-
       <p className="sr-only">{STATUS_FILTERS.map((item) => statusLabel(item.value)).join("، ")}</p>
     </div>
   );
