@@ -50,6 +50,11 @@ CUSTOM_FACTOR = 1.00
 #: Beyond this the trip is not a city errand and the formula stops applying.
 LONG_DISTANCE_KM = 50
 
+#: A governorate boundary only means "intercity" past this distance. Greater
+#: Cairo crosses one constantly, and a Dokki to Maadi errand is still a city
+#: errand, so the boundary alone is not enough.
+CROSS_GOVERNORATE_KM = 15
+
 #: The governorates, as the geocoder writes them. Two pins whose addresses name
 #: different governorates are an intercity trip: priced by agreement, not here.
 GOVERNORATES = (
@@ -136,7 +141,12 @@ def suggest_price(
             "why": "long_distance",
             "factors": [],
         }
-    if origin_gov and dest_gov and origin_gov != dest_gov:
+    if (
+        origin_gov
+        and dest_gov
+        and origin_gov != dest_gov
+        and float(distance_km) > CROSS_GOVERNORATE_KM
+    ):
         return {
             "suggested_piasters": None,
             "reason": "by_agreement",

@@ -60,7 +60,7 @@ async function pickPlace(page, query) {
   await p.evaluate(() => { const b=[...document.querySelectorAll('[role="dialog"] button')].find(x=>x.textContent.includes("مش لاقي المكان")); if (b) b.click(); });
   await sleep(1200);
   input = await p.$('input[placeholder="اكتب اسم شارع أو مكان"]');
-  if (input) { await input.type("المعادي"); await p.keyboard.press("Enter"); }
+  if (input) { await input.type("المهندسين"); await p.keyboard.press("Enter"); }
   await sleep(3500);
   await p.evaluate(() => { const b=document.querySelector('[role="dialog"] li button'); if (b) b.click(); });
   await sleep(2500);

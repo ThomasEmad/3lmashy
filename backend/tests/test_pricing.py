@@ -159,7 +159,7 @@ def test_a_long_trip_has_no_suggested_price():
     assert result["why"] == "long_distance"
 
 
-def test_two_governorates_means_priced_by_agreement():
+def test_a_long_cross_governorate_trip_is_priced_by_agreement():
     result = suggest_price(
         distance_km=20,
         weight_kg=5,
@@ -169,6 +169,19 @@ def test_two_governorates_means_priced_by_agreement():
     )
     assert result["suggested_piasters"] is None
     assert result["why"] == "different_governorates"
+
+
+def test_a_short_cross_governorate_city_trip_keeps_its_suggestion():
+    """Dokki to Maadi crosses Giza into Cairo and is still an everyday errand."""
+    result = suggest_price(
+        distance_km=13,
+        weight_kg=15,
+        size_class="LARGE",
+        pickup_address="٤ شارع التحرير، الدقي، الجيزة، مصر",
+        destination_address="١٢ شارع ٩، المعادي، القاهرة، مصر",
+    )
+    assert result["reason"] == "ok"
+    assert result["suggested_piasters"] is not None
 
 
 def test_the_same_governorate_still_gets_the_formula():
