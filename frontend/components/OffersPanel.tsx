@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, EmptyState, Input, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
@@ -60,6 +61,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
   const [payload, setPayload] = useState<Payload | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shared, setShared] = useState(false);
   const [busy, setBusy] = useState(false);
   // Starts empty. Prefilling it with the customer's budget meant an executor who
   // typed their own price got the two numbers glued together: 61 + 65 = 6165.
@@ -138,6 +140,19 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
   const mine = isExecutor ? offers.find((offer) => offer.executor === userId) : undefined;
   // Once somebody is picked the open offers close, so the customer's page keeps
   // showing who took the task instead of falling back to "no offers yet".
+  //: A customer waiting on a first offer needs something to do, not a spinner:
+  //: the link is how he gets the task in front of people he already knows.
+  async function shareTask() {
+    const url = `${window.location.origin}/tasks/${task.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      setTimeout(() => setShared(false), 2500);
+    } catch {
+      window.prompt("انسخ اللينك ده", url);
+    }
+  }
+
   const accepted = task.offers?.find((offer) => offer.id === task.accepted_offer);
   const openForOffers = ["CREATED", "PUBLISHED", "RECEIVING_OFFERS", "OFFER_SELECTED"].includes(task.status);
 
@@ -276,11 +291,19 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
 
       {isOwner && (offers.length > 0 || openForOffers) ? (
         offers.length === 0 ? (
-          <div className="mt-4">
+          <div className="mt-4 space-y-3">
             <EmptyState
               title="لسه محدش قدّم عرض"
-              body="أول ما منفّذ يبعت عرضه هتلاقيه هنا مرتب، وتختار اللي يناسبك."
+              body="المنفّذين بيشوفوا المشوار على الخريطة وفي لستة المشاوير. لو محتاج حد بسرعة، ابعت اللينك لحد تعرفه، أو عدّل السعر."
             />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" onClick={shareTask}>
+                {shared ? "اتنسخ اللينك" : "انسخ لينك المشوار"}
+              </Button>
+              <Link href={`/tasks/${task.id}`} className="text-xs font-semibold text-brand-700 underline">
+                افتح صفحة المشوار
+              </Link>
+            </div>
           </div>
         ) : (
           <ul className="mt-4 space-y-3">

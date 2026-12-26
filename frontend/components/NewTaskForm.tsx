@@ -388,6 +388,60 @@ export function NewTaskForm() {
         ) : null}
       </Card>
 
+      <Card className="space-y-3">
+        <h2 className="font-display text-base font-bold">محتاجه إمتى؟</h2>
+        <p className="text-xs leading-5 text-ink-soft">
+          سيبها فاضية لو محتاجه دلوقتي، أو اختار يوم وساعة لو بعدين.
+        </p>
+      <Field label="الميعاد" htmlFor="scheduled-date">
+          <div className="space-y-2">
+            <Select id="scheduled-date" value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)}>
+              <option value="">من غير ميعاد محدد</option>
+              {dayOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <div className="grid grid-cols-3 gap-2">
+              <Select
+                aria-label="الساعة"
+                value={scheduledHour}
+                disabled={!scheduledDate}
+                onChange={(event) => setScheduledHour(event.target.value)}
+              >
+                {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
+                  <option key={hour} value={hour}>
+                    الساعة {hour}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="الدقيقة"
+                value={scheduledMinute}
+                disabled={!scheduledDate}
+                onChange={(event) => setScheduledMinute(event.target.value)}
+              >
+                {Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, "0")).map((minute) => (
+                  <option key={minute} value={minute}>
+                    {minute} دقيقة
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="صباحًا أم مساءً"
+                value={scheduledMeridiem}
+                disabled={!scheduledDate}
+                onChange={(event) => setScheduledMeridiem(event.target.value)}
+              >
+                <option value="AM">صباحًا</option>
+                <option value="PM">مساءً</option>
+              </Select>
+            </div>
+          </div>
+        </Field>
+      </Card>
+
       {requiredCategoryFields.length > 0 ? (
         <Card className="space-y-3">
           <h2 className="font-display text-base font-bold">بيانات {category?.name_ar}</h2>
@@ -507,54 +561,6 @@ export function NewTaskForm() {
               onChange={(event) => setPurchase(event.target.value)}
               placeholder="0"
             />
-          </Field>
-
-          <Field label="محتاجه إمتى؟" htmlFor="scheduled-date">
-            <div className="space-y-2">
-              <Select id="scheduled-date" value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)}>
-                <option value="">من غير ميعاد محدد</option>
-                {dayOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-              <div className="grid grid-cols-3 gap-2">
-                <Select
-                  aria-label="الساعة"
-                  value={scheduledHour}
-                  disabled={!scheduledDate}
-                  onChange={(event) => setScheduledHour(event.target.value)}
-                >
-                  {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((hour) => (
-                    <option key={hour} value={hour}>
-                      الساعة {hour}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  aria-label="الدقيقة"
-                  value={scheduledMinute}
-                  disabled={!scheduledDate}
-                  onChange={(event) => setScheduledMinute(event.target.value)}
-                >
-                  {Array.from({ length: 12 }, (_, index) => String(index * 5).padStart(2, "0")).map((minute) => (
-                    <option key={minute} value={minute}>
-                      {minute} دقيقة
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  aria-label="صباحًا أم مساءً"
-                  value={scheduledMeridiem}
-                  disabled={!scheduledDate}
-                  onChange={(event) => setScheduledMeridiem(event.target.value)}
-                >
-                  <option value="AM">صباحًا</option>
-                  <option value="PM">مساءً</option>
-                </Select>
-              </div>
-            </div>
           </Field>
 
           {optionalCategoryFields.length > 0 ? (
