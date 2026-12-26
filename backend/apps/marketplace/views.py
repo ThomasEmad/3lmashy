@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.marketplace.models import Task, TaskCode, TaskOffer
+from apps.marketplace.models import Task, TaskCode, TaskOffer, Withdrawal
 from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
 from apps.marketplace.pricing import routed_distance_km, suggest_price
 from core.money import compute_commission_piasters
@@ -548,6 +548,85 @@ class MyOffersView(APIView):
                 }
             )
         return Response({"count": len(payload), "rows": payload})
+
+
+class MyWithdrawalsView(APIView):
+    """An executor's withdrawals: what he can take out, and what he asked for."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.marketplace.wallet import wallet_balance
+
+        if getattr(request.user, "role", "") != "EXECUTOR":
+            raise RoleNotAllowed("Withdrawals are for executors.")
+        rows = Withdrawal.objects.filter(user=request.user).order_by("-requested_at", "-id")[:40]
+        return Response(
+            {
+                "available_piasters": wallet_balance(request.user.pk),
+                "instapay_address": request.user.instapay_address,
+                "rows": [
+                    {
+                        "id": row.pk,
+                        "amount_piasters": row.amount_piasters,
+                        "state": row.state,
+                        "instapay_address": row.instapay_address,
+                        "reference": row.reference,
+                        "requested_at": row.requested_at,
+                        "decided_at": row.decided_at,
+                        "note": row.note,
+                    }
+                    for row in rows
+                ],
+            }
+        )
+
+    def post(self, request):
+        from apps.marketplace.withdrawals import request_withdrawal
+        from core.money import MoneyError, egp_to_piasters
+
+        try:
+            amount = egp_to_piasters(request.data.get("amount_egp"))
+        except (MoneyError, TypeError, ValueError):
+            raise ValidationFailed("اكتب المبلغ بالأرقام.", details={"field": "amount_egp"})
+        withdrawal = request_withdrawal(
+            user=request.user,
+            amount_piasters=amount,
+            instapay_address=request.data.get("instapay_address", ""),
+        )
+        return Response(
+            {
+                "id": withdrawal.pk,
+                "amount_piasters": withdrawal.amount_piasters,
+                "state": withdrawal.state,
+                "instapay_address": withdrawal.instapay_address,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class WithdrawalDecisionView(APIView):
+    """Staff record that a withdrawal was transferred, or refuse it."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        from apps.marketplace.withdrawals import mark_withdrawal_paid, reject_withdrawal
+
+        action = (request.data.get("action") or "").strip()
+        if action == "paid":
+            row = mark_withdrawal_paid(
+                withdrawal_id=pk, staff=request.user, reference=request.data.get("reference", "")
+            )
+        elif action == "reject":
+            row = reject_withdrawal(
+                withdrawal_id=pk, staff=request.user, note=request.data.get("note", "")
+            )
+        else:
+            raise ValidationFailed(
+                "إجراء مش معروف.", details={"field": "action", "allowed": ["paid", "reject"]}
+            )
+        return Response({"id": row.pk, "state": row.state, "reference": row.reference})
 
 
 class MyWalletView(APIView):

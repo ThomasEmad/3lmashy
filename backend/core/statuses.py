@@ -181,6 +181,19 @@ class EscrowState(models.TextChoices):
     REFUNDED = "REFUNDED", "Refunded to the customer"
 
 
+class WithdrawalState(models.TextChoices):
+    """A withdrawal from a wallet, from the ask to the transfer.
+
+    REQUESTED holds the money at once, so the same pound cannot be asked for
+    twice. PAID is the record that the platform transferred it, with the
+    reference from its own InstaPay app. REJECTED puts the money back.
+    """
+
+    REQUESTED = "REQUESTED", "Requested"
+    PAID = "PAID", "Paid out"
+    REJECTED = "REJECTED", "Rejected"
+
+
 class DisputeCategory(models.TextChoices):
     MISSING_ITEM = "MISSING_ITEM", "Missing item"
     DAMAGED_ITEM = "DAMAGED_ITEM", "Damaged item"

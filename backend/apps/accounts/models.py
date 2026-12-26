@@ -37,6 +37,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     phone_verified_at = models.DateTimeField(null=True, blank=True)
     risk_score = models.PositiveSmallIntegerField(default=0)
+    #: The InstaPay address he wants his money sent to, saved once. The platform
+    #: transfers from its own app by hand, so this is where a person says where.
+    instapay_address = models.CharField(max_length=120, blank=True)
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)

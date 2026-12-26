@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { apiGet, getCurrentUser } from "@/lib/api";
 import { ButtonLink, Card, EmptyState } from "@/components/ui";
+import { WithdrawalsPanel } from "@/components/WithdrawalsPanel";
 import { dateTime, money } from "@/lib/format";
 import type { User } from "@/lib/types";
 
@@ -153,6 +154,8 @@ export default async function AccountPage() {
           </ul>
         )}
       </Card>
+
+      {user.role === "EXECUTOR" ? <WithdrawalsPanel /> : null}
 
       <Card>
         <h2 className="font-display text-base font-bold">أماكنك</h2>

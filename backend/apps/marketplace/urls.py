@@ -20,6 +20,12 @@ urlpatterns = [
     path("me/active-tasks/", views.MyActiveTasksView.as_view(), name="my-active-tasks"),
     path("me/earnings/", views.MyEarningsView.as_view(), name="my-earnings"),
     path("me/wallet/", views.MyWalletView.as_view(), name="my-wallet"),
+    path("me/withdrawals/", views.MyWithdrawalsView.as_view(), name="my-withdrawals"),
+    path(
+        "withdrawals/<int:pk>/decision/",
+        views.WithdrawalDecisionView.as_view(),
+        name="withdrawal-decision",
+    ),
     path("me/offers/", views.MyOffersView.as_view(), name="my-offers"),
     path("tasks/<int:pk>/messages/", views.TaskMessageListCreateView.as_view(), name="task-messages"),
     path("tasks/<int:pk>/no-answer/", views.TaskNoAnswerView.as_view(), name="task-no-answer"),

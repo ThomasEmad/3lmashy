@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.catalog.models import Category
 from core.statuses import (
     EscrowState,
+    WithdrawalState,
     EvidenceKind,
     OfferStatus,
     SizeClass,
@@ -498,4 +499,48 @@ class EscrowPayment(models.Model):
             models.CheckConstraint(
                 condition=Q(amount_piasters__gte=1), name="escrow_amount_positive"
             ),
+        ]
+
+
+class Withdrawal(models.Model):
+    """An executor taking his money out.
+
+    The money is held the moment he asks - a ledger row, not a flag - so the
+    balance he can ask for again is already smaller. The platform transfers by
+    hand from its own InstaPay app and records the reference; nothing here
+    claims money moves by itself.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="withdrawals"
+    )
+    amount_piasters = models.BigIntegerField()
+    state = models.CharField(
+        max_length=16, choices=WithdrawalState.choices, default=WithdrawalState.REQUESTED
+    )
+    #: Where it should go, as he gave it at the time of asking.
+    instapay_address = models.CharField(max_length=120)
+    #: The reference of the transfer the platform made.
+    reference = models.CharField(max_length=120, blank=True)
+    requested_at = models.DateTimeField(default=timezone.now, editable=False)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        db_table = "marketplace_withdrawal"
+        ordering = ["-requested_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(amount_piasters__gte=1), name="withdrawal_amount_positive"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "requested_at"], name="withdrawal_user_requested_idx"),
         ]

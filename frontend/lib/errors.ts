@@ -51,6 +51,8 @@ const MESSAGES: Record<string, string> = {
   escrow_window_open: "لسه في مدة سماح، وبعدها الفلوس بتتحرر لوحدها.",
   escrow_disputed: "فيه نزاع مفتوح، والفلوس بتفضل محجوزة لحد ما يتحل.",
   escrow_refund_needs_cancel: "مينفعش نرجّع الفلوس والطلب لسه شغّال.",
+  withdrawal_over_balance: "المبلغ أكبر من رصيدك المتاح، قلّله وجرّب تاني.",
+  withdrawal_already_decided: "طلب السحب ده اتحسم خلاص.",
   message_empty: "اكتب رسالة الأول.",
   message_too_long: "الرسالة طويلة أوي. قصّرها شوية.",
   message_thread_not_open: "الكلام بيفتح بعد ما حد ياخد الطلب.",
