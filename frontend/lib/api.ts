@@ -96,7 +96,7 @@ export type MyOffer = {
   task_status: string;
   amount_piasters: number;
   commission_piasters: number;
-  state: "WAITING" | "CHOSEN" | "NOT_CHOSEN" | "WITHDRAWN";
+  state: "WAITING" | "CHOSEN" | "DONE" | "DISPUTED" | "CANCELLED" | "NOT_CHOSEN" | "WITHDRAWN";
   created_at: string;
   can_withdraw: boolean;
 };

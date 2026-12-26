@@ -9,6 +9,9 @@ export const dynamic = "force-dynamic";
 const STATE: Record<string, { label: string; tone: string }> = {
   WAITING: { label: "مستنية رد صاحب الطلب", tone: "bg-saffron-100 text-saffron-600" },
   CHOSEN: { label: "اتقبلت", tone: "bg-brand-50 text-brand-700" },
+  DONE: { label: "خلصت", tone: "bg-brand-50 text-brand-700" },
+  DISPUTED: { label: "متنازع عليها", tone: "bg-saffron-100 text-saffron-600" },
+  CANCELLED: { label: "اتلغى الطلب", tone: "bg-sand-deep text-muted" },
   NOT_CHOSEN: { label: "اختار حد تاني", tone: "bg-sand-deep text-muted" },
   WITHDRAWN: { label: "سحبتها", tone: "bg-sand-deep text-muted" },
 };
@@ -46,7 +49,7 @@ export default async function MyOffersPage() {
                   <div className="min-w-0">
                     <p className="num text-xl font-bold leading-none">{money(offer.amount_piasters)}</p>
                     <p className="mt-1 text-xs text-muted">
-                      {offer.state === "CHOSEN" && offer.commission_piasters > 0
+                      {["CHOSEN", "DONE", "DISPUTED"].includes(offer.state) && offer.commission_piasters > 0
                         ? `صافي بعد عمولة الموقع ${money(offer.amount_piasters - offer.commission_piasters)}`
                         : "سعرك اللي عرضته"}
                     </p>

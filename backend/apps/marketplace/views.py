@@ -503,7 +503,16 @@ class MyOffersView(APIView):
         for offer in rows:
             task = offer.task
             if offer.status == OfferStatus.ACCEPTED:
-                state = "CHOSEN"
+                #: An accepted offer follows its task: a task that is done,
+                #: disputed or cancelled is not still "accepted".
+                if task.status == TaskStatus.COMPLETED:
+                    state = "DONE"
+                elif task.status == TaskStatus.DISPUTED:
+                    state = "DISPUTED"
+                elif task.status == TaskStatus.CANCELLED:
+                    state = "CANCELLED"
+                else:
+                    state = "CHOSEN"
             elif offer.status == OfferStatus.WITHDRAWN:
                 state = "WITHDRAWN"
             elif offer.status == OfferStatus.REJECTED:
@@ -521,7 +530,9 @@ class MyOffersView(APIView):
                     "category": task.category.name_ar if task.category else "",
                     "task_status": task.status,
                     "amount_piasters": offer.amount_piasters,
-                    "commission_piasters": task.commission_piasters if state == "CHOSEN" else 0,
+                    "commission_piasters": task.commission_piasters
+                    if state in {"CHOSEN", "DONE", "DISPUTED"}
+                    else 0,
                     "state": state,
                     "created_at": offer.created_at,
                     "can_withdraw": state == "WAITING",
