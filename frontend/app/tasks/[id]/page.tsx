@@ -34,11 +34,23 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     value: fieldValueLabel(value),
   }));
 
+  // One number is the price of the trip. Before anyone is chosen that is the
+  // budget the customer set; after he accepts an offer it is the amount he
+  // agreed to, everywhere on the page. The budget stays visible, but named, so
+  // two numbers can never look like two prices.
+  const agreedPiasters = acceptedOffer ? acceptedOffer.amount_piasters : null;
+  const executorPiasters = agreedPiasters ?? task.budget_piasters ?? 0;
+  const purchasePiasters = task.approved_purchase_amount_piasters ?? 0;
+  const commissionPiasters = task.commission_piasters ?? 0;
+  const serviceFeePiasters = task.service_fee_piasters ?? 0;
+  const totalPiasters = executorPiasters + purchasePiasters + commissionPiasters + serviceFeePiasters;
+  const priceLabel = agreedPiasters === null ? "الميزانية اللي حددها صاحب الطلب" : "سعر المشوار المتفق عليه";
+
   const breakdown = [
-    { label: "للمنفّذ", value: task.budget_piasters ?? 0 },
-    { label: "فلوس الشراء", value: task.approved_purchase_amount_piasters ?? 0 },
-    { label: "عمولة عالماشي", value: task.commission_piasters ?? 0 },
-    { label: "رسوم الخدمة", value: task.service_fee_piasters ?? 0 },
+    { label: agreedPiasters === null ? "للمنفّذ (ميزانية)" : "للمنفّذ (متفق عليه)", value: executorPiasters },
+    { label: "فلوس الشراء", value: purchasePiasters },
+    { label: "عمولة عالماشي", value: commissionPiasters },
+    { label: "رسوم الخدمة", value: serviceFeePiasters },
   ];
 
   return (
@@ -60,8 +72,13 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
             </p>
           </div>
           <div className="text-end">
-            <p className="text-xs text-muted">تكلفة المشوار</p>
-            <p className="num text-xl font-bold text-brand-700">{money(task.order_value_piasters)}</p>
+            <p className="text-xs text-muted">{priceLabel}</p>
+            <p className="num text-xl font-bold text-brand-700">{money(totalPiasters)}</p>
+            {agreedPiasters !== null && agreedPiasters !== task.budget_piasters ? (
+              <p className="num mt-1 text-[11px] text-muted">
+                الميزانية كانت {money(task.budget_piasters)} · اتفقتم على {money(agreedPiasters)}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -155,7 +172,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               ))}
               <li className="flex items-center justify-between border-t border-line pt-2 font-bold">
                 <span>الإجمالي</span>
-                <span className="num text-brand-700">{money(task.order_value_piasters)}</span>
+                <span className="num text-brand-700">{money(totalPiasters)}</span>
               </li>
             </ul>
             <p className="mt-3 text-[11px] text-muted">

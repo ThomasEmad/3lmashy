@@ -420,6 +420,47 @@ def _single_ranked(offer, task):
     return ranked[0]
 
 
+class MyActiveTasksView(APIView):
+    """What this executor is already doing.
+
+    A person can take two tasks, but he should know he is doing it: the moment
+    he offers on a second one, the app tells him what he already has.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if getattr(request.user, "role", "") != UserRole.EXECUTOR:
+            return Response({"count": 0, "rows": []})
+        rows = (
+            Task.objects.filter(
+                accepted_offer__executor=request.user,
+                status__in=[
+                    TaskStatus.ACCEPTED,
+                    TaskStatus.GOING_TO_PICKUP,
+                    TaskStatus.PICKED_UP,
+                    TaskStatus.IN_TRANSIT,
+                ],
+            )
+            .only("id", "title", "status", "scheduled_at")
+            .order_by("scheduled_at", "id")
+        )
+        return Response(
+            {
+                "count": len(rows),
+                "rows": [
+                    {
+                        "task_id": row.pk,
+                        "title": row.title,
+                        "status": row.status,
+                        "scheduled_at": row.scheduled_at,
+                    }
+                    for row in rows
+                ],
+            }
+        )
+
+
 class MyEarningsView(APIView):
     """What an executor has actually earned, from the tasks he completed.
 

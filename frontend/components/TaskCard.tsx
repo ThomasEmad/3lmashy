@@ -21,12 +21,20 @@ export function TaskCard({ task, href }: { task: Task; href?: string }) {
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
         <div>
-          <dt className="text-muted">الميزانية</dt>
-          <dd className="num mt-0.5 font-semibold">{money(task.budget_piasters)}</dd>
+          <dt className="text-muted">
+            {task.agreed_amount_piasters != null ? "سعر المشوار" : "الميزانية"}
+          </dt>
+          <dd className="num mt-0.5 font-semibold">
+            {money(task.agreed_amount_piasters ?? task.budget_piasters)}
+          </dd>
         </div>
         <div>
-          <dt className="text-muted">الإجمالي</dt>
-          <dd className="num mt-0.5 font-semibold">{money(task.order_value_piasters)}</dd>
+          <dt className="text-muted">
+            {task.agreed_amount_piasters != null ? "الميزانية" : "الإجمالي"}
+          </dt>
+          <dd className="num mt-0.5 font-semibold">
+            {money(task.agreed_amount_piasters != null ? task.budget_piasters : task.order_value_piasters)}
+          </dd>
         </div>
         <div className="col-span-2">
           <dt className="text-muted">من</dt>

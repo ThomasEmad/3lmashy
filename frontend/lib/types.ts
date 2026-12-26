@@ -90,6 +90,7 @@ export type Task = {
   budget_egp: string;
   order_value_piasters: number;
   order_value_egp: string;
+  agreed_amount_piasters?: number | null;
   pickup_address: string;
   destination_address: string;
   pickup_lat?: number | string | null;

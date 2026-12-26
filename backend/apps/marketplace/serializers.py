@@ -110,6 +110,7 @@ class TaskListSerializer(serializers.ModelSerializer):
     budget_egp = serializers.SerializerMethodField()
     order_value_egp = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
+    agreed_amount_piasters = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
@@ -126,6 +127,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             "budget_egp",
             "order_value_piasters",
             "order_value_egp",
+            "agreed_amount_piasters",
             "pickup_address",
             "pickup_lat",
             "pickup_lng",
@@ -158,6 +160,15 @@ class TaskListSerializer(serializers.ModelSerializer):
         if accepted is not None and getattr(accepted, "executor_id", None) == user.id:
             return obj.customer.name
         return ""
+
+    def get_agreed_amount_piasters(self, obj: Task) -> int | None:
+        """What the customer and the executor actually agreed, once they have.
+
+        The budget is what he asked to pay; this is what the trip costs. A list
+        row that showed only the budget would disagree with the task page.
+        """
+        offer = obj.accepted_offer
+        return offer.amount_piasters if offer is not None else None
 
     def get_budget_egp(self, obj: Task) -> str:
         return format_egp(obj.budget_piasters)
