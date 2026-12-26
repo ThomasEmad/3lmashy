@@ -118,8 +118,11 @@
 }
 
 /* ---- live map ---- */
-.leaflet-tile {
-  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.9) saturate(0.75);
+/*: The map on black. The tiles are inverted once, the way every dark map does
+   it, and the canvas behind them is dark so no white flashes through while
+   they load. */
+.leaflet-tile, .leaflet-tile-container img, img.leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.9) saturate(0.75) !important;
 }
 .leaflet-container {
   font-family: inherit;
@@ -142,8 +145,8 @@
   min-width: 58px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: var(--pin, #0E6B5B);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 700;
   box-shadow: 0 6px 14px rgba(14, 26, 23, 0.25);
@@ -158,8 +161,8 @@
   width: 52px;
   height: 52px;
   border-radius: 999px;
-  background: rgba(14, 107, 91, 0.92);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   border: 3px solid #fff;
   box-shadow: 0 8px 18px rgba(14, 26, 23, 0.28);
 }

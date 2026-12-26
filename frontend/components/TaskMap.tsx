@@ -15,15 +15,10 @@ import type { PositionStatus } from "@/lib/useMyPosition";
 const CAIRO: [number, number] = [30.0444, 31.2357];
 const PANEL_KEY = "3lmashy.mapPanel";
 
-const CATEGORY_COLORS: Record<string, string> = {
-  delivery: "#0E6B5B",
-  shopping: "#B4651A",
-  errand: "#2F6F9F",
-  custom: "#6B4E9B",
-};
-
-function colorFor(task: Task): string {
-  return CATEGORY_COLORS[task.category_slug] ?? "#0E6B5B";
+//: One colour on the map: the accent. Four category colours on black turned the
+//: pins into a fruit stand, and the pin is a price, not a category.
+function colorFor(_task: Task): string {
+  return "var(--accent)";
 }
 
 export type MapTask = Task;
