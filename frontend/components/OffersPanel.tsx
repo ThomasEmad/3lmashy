@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, EmptyState, Input, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
@@ -61,6 +62,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shared, setShared] = useState(false);
+  const [running, setRunning] = useState<{ count: number; rows: { task_id: number; title: string; status: string }[] } | null>(null);
   const [busy, setBusy] = useState(false);
   // Starts empty. Prefilling it with the customer's budget meant an executor who
   // typed their own price got the two numbers glued together: 61 + 65 = 6165.
@@ -152,6 +154,16 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
     }
   }
 
+  // An executor taking a second task should know what he is already carrying,
+  // at the moment he offers, not after he is committed.
+  useEffect(() => {
+    if (!isExecutor) return;
+    api
+      .get("/api/v1/me/active-tasks/")
+      .then((data) => setRunning(data as { count: number; rows: { task_id: number; title: string; status: string }[] }))
+      .catch(() => setRunning(null));
+  }, [isExecutor]);
+
   const accepted = task.offers?.find((offer) => offer.id === task.accepted_offer);
   const openForOffers = ["CREATED", "PUBLISHED", "RECEIVING_OFFERS", "OFFER_SELECTED"].includes(task.status);
 
@@ -192,6 +204,22 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
       {error ? (
         <div className="mt-4">
           <Alert tone="error">{error}</Alert>
+        </div>
+      ) : null}
+
+      {canOffer && running && running.count > 0 ? (
+        <div className="mt-4 rounded-xl border border-n00/40 bg-saffron-100/70 p-3">
+          <p className="text-xs font-bold">عندك {running.count === 1 ? "مشوار" : `${running.count} مشاوير`} شغّال عليها دلوقتي</p>
+          <ul className="mt-1 space-y-1 text-[11px] text-ink-soft">
+            {running.rows.slice(0, 3).map((row) => (
+              <li key={row.task_id}>
+                <Link href={`/tasks/${row.task_id}`} className="underline">
+                  {row.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[11px] text-ink-soft">اتأكد إنك تلحق الاتنين قبل ما تاخد غيرهم.</p>
         </div>
       ) : null}
 
