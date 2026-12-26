@@ -5,6 +5,7 @@ import type { Circle, CircleMarker, LayerGroup, Map as LeafletMap } from "leafle
 import "leaflet/dist/leaflet.css";
 import type { Task } from "@/lib/types";
 import { compactMoney } from "@/lib/format";
+import { taskPrice } from "@/lib/money";
 import { statusLabel } from "@/lib/labels";
 import { reverseGeocode, type LatLng } from "@/lib/geo";
 import { fixMoved, type Fix } from "@/lib/latest";
@@ -386,7 +387,7 @@ export function TaskMap({
               </button>
             </div>
             <div className="mt-2 flex items-center justify-between">
-              <span className="num text-sm font-bold">{compactMoney(active.order_value_piasters)}</span>
+              <span className="num text-sm font-bold">{compactMoney(taskPrice(active, "customer").value)}</span>
               <button
                 type="button"
                 onClick={() => onOpen?.(active)}

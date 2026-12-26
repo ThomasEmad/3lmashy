@@ -59,6 +59,11 @@ export function formatAddress(row: AddressRow): string {
     .split(",")
     .map((piece) => piece.trim())
     .filter((piece) => piece.length > 0 && !NOT_A_LABEL.test(piece));
+  //: A leading number is a house number, not a place: it belongs in front of
+  //: the street, the way it is said out loud.
+  if (fallback.length >= 2 && /^\d{1,5}$/.test(fallback[0])) {
+    return [`${fallback[0]} ${fallback[1]}`, ...fallback.slice(2, 3)].join("، ");
+  }
   return fallback.slice(0, 3).join("، ");
 }
 

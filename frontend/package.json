@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
-    "test:map": "node scripts/test-map-logic.mjs"
+    "test:map": "node scripts/test-map-logic.mjs",
+    "test:money": "node scripts/test-money.mjs"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.12",

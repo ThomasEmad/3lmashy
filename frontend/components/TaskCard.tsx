@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Task } from "@/lib/types";
 import { money, whenWords } from "@/lib/format";
+import { taskPrice } from "@/lib/money";
 import { StatusChip } from "./StatusChip";
 import { displayAddress } from "@/lib/address";
 
@@ -24,7 +25,7 @@ export function TaskCard({
   viewer?: "customer" | "executor" | null;
   action?: { label: string; href: string };
 }) {
-  const price = priceOf(task, viewer);
+  const price = taskPrice(task, viewer);
   const when = whenWords(task.scheduled_at);
   const weight = task.weight_kg ? Number(task.weight_kg) : null;
   const size = task.size_class ? { SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class] : null;
@@ -84,19 +85,4 @@ export function TaskCard({
       ) : null}
     </div>
   );
-}
-
-/**
- * One number, named only when it needs a name: the customer reads what he pays,
- * the executor reads what the trip is worth, and the same number is never
- * printed twice under two labels.
- */
-function priceOf(task: Task, viewer?: "customer" | "executor" | null): { label: string; value: number } {
-  const agreed = task.agreed_amount_piasters;
-  const total = task.order_value_piasters;
-  if (viewer === "customer") {
-    return { label: agreed != null ? "الإجمالي اللي هتدفعه" : "الميزانية", value: total };
-  }
-  if (agreed != null) return { label: "سعر المشوار", value: agreed };
-  return { label: "الميزانية", value: task.budget_piasters };
 }
