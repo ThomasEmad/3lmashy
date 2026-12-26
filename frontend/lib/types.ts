@@ -52,6 +52,8 @@ export type Offer = {
   executor_name: string | null;
   amount_piasters: number;
   amount_egp: string;
+  eta_minutes: number | null;
+  message: string;
   status: string;
   created_at: string;
 };
