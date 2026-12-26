@@ -219,7 +219,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-[11px] text-ink-soft">اتأكد إنك تلحق الاتنين قبل ما تاخد غيرهم.</p>
+          <p className="mt-1 text-[11px] text-ink-soft">اتأكد إنك تلحقهم قبل ما تاخد غيرهم.</p>
         </div>
       ) : null}
 
