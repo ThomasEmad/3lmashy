@@ -52,8 +52,9 @@ LONG_DISTANCE_KM = 50
 
 #: A governorate boundary only means "intercity" past this distance. Greater
 #: Cairo crosses one constantly, and a Dokki to Maadi errand is still a city
-#: errand, so the boundary alone is not enough.
-CROSS_GOVERNORATE_KM = 15
+#: errand, so the boundary alone is not enough. The real routed Dokki to Maadi
+#: trip measures 16 km, so the gate sits above it.
+CROSS_GOVERNORATE_KM = 20
 
 #: The governorates, as the geocoder writes them. Two pins whose addresses name
 #: different governorates are an intercity trip: priced by agreement, not here.

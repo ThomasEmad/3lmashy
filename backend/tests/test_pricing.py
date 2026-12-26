@@ -161,7 +161,7 @@ def test_a_long_trip_has_no_suggested_price():
 
 def test_a_long_cross_governorate_trip_is_priced_by_agreement():
     result = suggest_price(
-        distance_km=20,
+        distance_km=25,
         weight_kg=5,
         size_class="SMALL",
         pickup_address="٤ شارع التحرير، الدقي، الجيزة، مصر",
@@ -172,9 +172,12 @@ def test_a_long_cross_governorate_trip_is_priced_by_agreement():
 
 
 def test_a_short_cross_governorate_city_trip_keeps_its_suggestion():
-    """Dokki to Maadi crosses Giza into Cairo and is still an everyday errand."""
+    """Dokki to Maadi crosses Giza into Cairo and is still an everyday errand.
+
+    The routed trip measures 16 km, so this is the real case.
+    """
     result = suggest_price(
-        distance_km=13,
+        distance_km=16,
         weight_kg=15,
         size_class="LARGE",
         pickup_address="٤ شارع التحرير، الدقي، الجيزة، مصر",
