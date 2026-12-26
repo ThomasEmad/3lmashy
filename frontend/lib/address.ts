@@ -68,3 +68,17 @@ export function placeName(row: AddressRow): string {
   if (name && !NOT_A_LABEL.test(name)) return name;
   return "";
 }
+
+/**
+ * A stored address, cleaned for display.
+ *
+ * Records keep whatever the geocoder handed us at the time, and the rule is
+ * that stored records are never rewritten. So the cleanup happens on the way
+ * out: the same parts, the Arabic comma, no postal code, no country.
+ */
+export function displayAddress(stored: string | null | undefined): string {
+  const text = (stored ?? "").trim();
+  if (!text) return "";
+  if (!text.includes(",")) return text;
+  return formatAddress({ display_name: text });
+}

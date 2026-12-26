@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Task } from "@/lib/types";
 import { money, whenWords } from "@/lib/format";
 import { StatusChip } from "./StatusChip";
+import { displayAddress } from "@/lib/address";
 
 /**
  * The task card, used everywhere a task appears.
@@ -59,9 +60,9 @@ export function TaskCard({
             <span className="h-2 w-2 shrink-0 rounded-full border-2 border-brand-600 bg-surface" />
           </div>
           <div className="min-w-0 flex-1 space-y-2">
-            <p className="line-clamp-1 text-sm leading-5 text-ink">{task.pickup_address}</p>
+            <p className="line-clamp-1 text-sm leading-5 text-ink">{displayAddress(task.pickup_address)}</p>
             <p className="line-clamp-1 text-sm leading-5 text-ink-soft">
-              {task.destination_address || "مكان الوصول لسه متحددش"}
+              {task.destination_address ? displayAddress(task.destination_address) : "مكان الوصول لسه متحددش"}
             </p>
           </div>
         </div>
