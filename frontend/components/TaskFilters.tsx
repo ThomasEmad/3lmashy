@@ -4,8 +4,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, Input, Select } from "@/components/ui";
 
+//: "الأحدث" sat next to a date filter and read as "الأحد", the day. Nothing
+//: here narrows the list until someone chooses: the empty value means no filter.
 const SORTS = [
-  { value: "", label: "الأحدث" },
+  { value: "", label: "الأجدد" },
   { value: "cheapest", label: "الأرخص الأول" },
   { value: "dearest", label: "الأغلى الأول" },
 ];
@@ -47,7 +49,7 @@ export function TaskFilters({ basePath = "/available" }: { basePath?: string }) 
       />
       <div className="grid grid-cols-2 gap-2">
         <Select value={when} onChange={(event) => setWhen(event.target.value)} aria-label="الميعاد">
-          <option value="">أي وقت</option>
+          <option value="">كل الأوقات</option>
           <option value="now">دلوقتي</option>
           <option value="later">بميعاد</option>
         </Select>
