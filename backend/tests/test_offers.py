@@ -273,3 +273,21 @@ def test_single_offer_scores_full_on_price(seeded, customer, executor):
 
     ranked = ranked_offers_for(task)
     assert ranked[0].factors["price"] == pytest.approx(1.0)
+
+
+def test_each_offer_carries_the_executor_rating(seeded, customer):
+    """The customer choosing sees the executor's standing, not a bare name."""
+    from rest_framework.test import APIClient
+
+    from apps.marketplace.services import select_offer
+
+    task = publish_task(task_id=TaskFactory(customer=customer).pk, customer=customer)
+    executor = ExecutorFactory()
+    offer = submit_offer(task_id=task.pk, executor=executor, amount_egp="60.00")
+    select_offer(offer_id=offer.pk, customer=customer)
+
+    client = APIClient()
+    client.force_authenticate(customer)
+    body = client.get(f"/api/v1/tasks/{task.pk}/").json()
+    row = body["offers"][0]
+    assert row["executor_rating"] == {"average": 0.0, "count": 0}

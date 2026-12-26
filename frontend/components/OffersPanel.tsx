@@ -273,7 +273,16 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
         <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50/40 p-4">
           <p className="text-xs font-bold text-brand-700">المنفّذ اللي اخترته</p>
           <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="text-sm font-bold">{accepted.executor_name}</p>
+            <p className="text-sm font-bold">
+              {accepted.executor_name}
+              {accepted.executor_rating?.count ? (
+                <span className="num mr-2 text-[11px] font-semibold text-muted">
+                  ★ {accepted.executor_rating.average.toFixed(1)} ({accepted.executor_rating.count})
+                </span>
+              ) : (
+                <span className="mr-2 text-[11px] font-normal text-muted">· منفّذ جديد</span>
+              )}
+            </p>
             <p className="num text-lg font-bold text-brand-700">{money(accepted.amount_piasters)}</p>
           </div>
           <p className="mt-1 text-xs text-muted">

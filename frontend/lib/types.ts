@@ -50,6 +50,7 @@ export type Offer = {
   id: number;
   executor: number;
   executor_name: string | null;
+  executor_rating?: { average: number; count: number };
   amount_piasters: number;
   amount_egp: string;
   eta_minutes: number | null;

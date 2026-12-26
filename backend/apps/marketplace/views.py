@@ -172,6 +172,17 @@ class TaskDetailView(RetrieveAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = TaskDetailSerializer
 
+    def get_serializer_context(self):
+        # One rating query for every offer on the page, attached here so the
+        # serializer never runs a query per row.
+        from apps.marketplace.services import rating_summary
+
+        context = super().get_serializer_context()
+        task = self.get_object()
+        executor_ids = {offer.executor_id for offer in task.offers.all()}
+        context["rating_summaries"] = rating_summary(executor_ids)
+        return context
+
     def get_object(self):
         task = (
             Task.objects.select_related("category", "customer", "accepted_offer")

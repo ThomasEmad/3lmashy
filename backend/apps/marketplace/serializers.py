@@ -39,6 +39,7 @@ class TaskStateHistorySerializer(serializers.ModelSerializer):
 class TaskOfferSerializer(serializers.ModelSerializer):
     amount_egp = serializers.SerializerMethodField()
     executor_name = serializers.SerializerMethodField()
+    executor_rating = serializers.SerializerMethodField()
 
     class Meta:
         model = TaskOffer
@@ -46,6 +47,7 @@ class TaskOfferSerializer(serializers.ModelSerializer):
             "id",
             "executor",
             "executor_name",
+            "executor_rating",
             "amount_piasters",
             "amount_egp",
             "eta_minutes",
@@ -59,6 +61,16 @@ class TaskOfferSerializer(serializers.ModelSerializer):
 
     def get_executor_name(self, obj: TaskOffer) -> str | None:
         return obj.executor.name if obj.executor_id else None
+
+    def get_executor_rating(self, obj: TaskOffer) -> dict:
+        """The executor's standing, so the chosen-executor card can show it.
+
+        The view attaches one summary for the whole page, so this never runs a
+        query per row.
+        """
+        summaries = self.context.get("rating_summaries") or {}
+        average, count = summaries.get(obj.executor_id, (0.0, 0))
+        return {"average": average, "count": count}
 
 
 class TaskCreateSerializer(serializers.Serializer):
