@@ -12,7 +12,14 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.catalog.models import Category
-from core.statuses import EvidenceKind, OfferStatus, SizeClass, TaskStatus, WeightClass
+from core.statuses import (
+    EvidenceKind,
+    OfferStatus,
+    SizeClass,
+    TaskStatus,
+    WalletEntryKind,
+    WeightClass,
+)
 
 #: PRD 6.2. Mirrors settings.MAX_ORDER_VALUE_PIASTERS; the database enforces it
 #: independently of the application so an application bug cannot store an
@@ -408,3 +415,43 @@ class TaskMessage(models.Model):
 
     def __str__(self) -> str:  # pragma: no cover - representation only
         return f"message {self.pk} on task {self.task_id}"
+
+
+class WalletEntry(models.Model):
+    """One movement of money in a person's wallet.
+
+    The balance is the sum of these rows and nothing else: there is no stored
+    total that can drift from the work behind it, and every pound can be
+    pointed at the task, the commission or the withdrawal that moved it.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="wallet_entries"
+    )
+    kind = models.CharField(max_length=24, choices=WalletEntryKind.choices)
+    #: Signed: money in is positive, money out is negative. In piasters, always.
+    amount_piasters = models.BigIntegerField()
+    task = models.ForeignKey(
+        Task, on_delete=models.PROTECT, null=True, blank=True, related_name="wallet_entries"
+    )
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "marketplace_wallet_entry"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(amount_piasters=0), name="wallet_entry_moves_money"
+            ),
+            #: One earning and one commission per task per person: a completion
+            #: applied twice cannot pay twice.
+            models.UniqueConstraint(
+                fields=["user", "task", "kind"],
+                condition=Q(task__isnull=False),
+                name="wallet_entry_once_per_task_kind",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "created_at"], name="wallet_user_created_idx"),
+        ]

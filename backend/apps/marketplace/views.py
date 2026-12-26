@@ -550,6 +550,39 @@ class MyOffersView(APIView):
         return Response({"count": len(payload), "rows": payload})
 
 
+class MyWalletView(APIView):
+    """What moved in this person's wallet, and what it adds up to.
+
+    The balance is the sum of the rows, computed on read: there is no stored
+    total that can drift from the tasks behind it.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.marketplace.wallet import wallet_balance, wallet_rows
+
+        rows = [
+            {
+                "id": entry.pk,
+                "kind": entry.kind,
+                "amount_piasters": entry.amount_piasters,
+                "task_id": entry.task_id,
+                "task_title": entry.task.title if entry.task_id else "",
+                "note": entry.note,
+                "created_at": entry.created_at,
+            }
+            for entry in wallet_rows(request.user.pk)
+        ]
+        return Response(
+            {
+                "balance_piasters": wallet_balance(request.user.pk),
+                "currency": settings.EGP,
+                "rows": rows,
+            }
+        )
+
+
 class MyEarningsView(APIView):
     """What an executor has actually earned, from the tasks he completed.
 

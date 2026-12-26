@@ -1,0 +1,61 @@
+"""The wallet: money that moved, one row at a time.
+
+The balance is the sum of the rows and nothing else. Two rows per finished
+task, not one - what the trip paid and what the site took out of it - so the
+subtraction a person reads on the task page is the same subtraction that moved
+his money, and a reader can point at both.
+"""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Sum
+
+from apps.marketplace.models import Task, WalletEntry
+from core.money import compute_commission_piasters
+from core.statuses import WalletEntryKind
+
+
+@transaction.atomic
+def post_task_earnings(task: Task) -> int:
+    """Put a finished task's money into the executor's wallet.
+
+    Safe to call more than once: the rows are keyed to the task and the kind,
+    so a completion applied twice cannot pay twice.
+    """
+    offer = task.accepted_offer
+    if offer is None or not offer.executor_id:
+        return 0
+    rate = task.commission_rate_bps or settings.COMMISSION_RATE_BPS
+    commission = compute_commission_piasters(offer.amount_piasters, rate)
+    rows = [
+        (WalletEntryKind.EARNING, offer.amount_piasters, "أجر مشوار"),
+        (WalletEntryKind.COMMISSION, -commission, "عمولة الموقع"),
+    ]
+    created = 0
+    for kind, amount, note in rows:
+        if amount == 0:
+            continue
+        _, made = WalletEntry.objects.get_or_create(
+            user_id=offer.executor_id,
+            task=task,
+            kind=kind,
+            defaults={"amount_piasters": amount, "note": note},
+        )
+        created += int(made)
+    return created
+
+
+def wallet_balance(user_id: int) -> int:
+    """Everything that ever moved, added up. Never a stored total."""
+    total = WalletEntry.objects.filter(user_id=user_id).aggregate(total=Sum("amount_piasters"))
+    return int(total["total"] or 0)
+
+
+def wallet_rows(user_id: int, limit: int = 40):
+    return (
+        WalletEntry.objects.filter(user_id=user_id)
+        .select_related("task")
+        .order_by("-created_at", "-id")[:limit]
+    )

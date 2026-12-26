@@ -150,6 +150,22 @@ class TripStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelled"
 
 
+class WalletEntryKind(models.TextChoices):
+    """What moved the money.
+
+    An earning is what the trip paid; the commission is what the site took out
+    of it, stored as its own negative row so the wallet's balance is a sum
+    anybody can check and the subtraction a person sees is the one that moved
+    his money.
+    """
+
+    EARNING = "EARNING", "Earning"
+    COMMISSION = "COMMISSION", "Site commission"
+    WITHDRAWAL_HOLD = "WITHDRAWAL_HOLD", "Withdrawal held"
+    WITHDRAWAL_PAID = "WITHDRAWAL_PAID", "Withdrawal paid"
+    REFUND = "REFUND", "Refund"
+
+
 class DisputeCategory(models.TextChoices):
     MISSING_ITEM = "MISSING_ITEM", "Missing item"
     DAMAGED_ITEM = "DAMAGED_ITEM", "Damaged item"

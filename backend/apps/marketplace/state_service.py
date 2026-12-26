@@ -268,6 +268,14 @@ def _apply_locked(
 
     task.save(update_fields=update_fields)
 
+    #: A finished task pays the executor. Posted here, on the one path every
+    #: completion takes, so a staff resolution and a customer's own confirm pay
+    #: the same way and nobody can finish a task without the money moving.
+    if to_status == TaskStatus.COMPLETED:
+        from apps.marketplace.wallet import post_task_earnings
+
+        post_task_earnings(task)
+
     _notify_other_side(task, from_status=from_status, to_status=to_status, actor=actor)
 
     return TaskStateHistory.objects.create(
