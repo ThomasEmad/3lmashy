@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { formatAddress, type AddressRow } from "@/lib/address";
+import { formatAddress, placeName, type AddressRow } from "@/lib/address";
 
 /**
  * Address lookup for the map. Nominatim (OpenStreetMap) is free and needs no
@@ -13,7 +13,7 @@ const BASE = "https://nominatim.openstreetmap.org";
 
 export const revalidate = 86400;
 
-type Hit = { label: string; lat: number; lng: number };
+type Hit = { label: string; lat: number; lng: number; place: string };
 
 type Row = AddressRow & { lat: string; lon: string };
 
@@ -35,6 +35,9 @@ export async function GET(request: Request) {
         label: formatAddress(row),
         lat: Number(row.lat),
         lng: Number(row.lon),
+        //: A mosque or a pharmacy has a name of its own, and it is the name a
+        //: person says out loud; the street is how you find it.
+        place: placeName(row),
       }));
       return NextResponse.json({ hits });
     }
@@ -46,7 +49,7 @@ export async function GET(request: Request) {
         next: { revalidate: 86400 },
       });
       const data = (await response.json()) as Row;
-      return NextResponse.json({ label: formatAddress(data), place: data.name ?? "" });
+      return NextResponse.json({ label: formatAddress(data), place: placeName(data) });
     }
 
     return NextResponse.json({ error: "missing_query" }, { status: 400 });

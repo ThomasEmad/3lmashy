@@ -7,6 +7,7 @@ import { Timeline } from "@/components/Timeline";
 import { InterventionForm } from "@/components/InterventionForm";
 import { Card } from "@/components/ui";
 import { dateTime, money, STATUS_LABELS } from "@/lib/format";
+import { placeLine } from "@/lib/address";
 import type { Task } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,12 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
   const result = await apiGet<Task>(`/api/v1/admin/tasks/${id}/`);
   const task = result.data;
   if (!task) notFound();
+
+  const fromPlace = placeLine(task.pickup_place_name, task.pickup_address);
+  const toPlace =
+    task.destination_address || task.destination_place_name
+      ? placeLine(task.destination_place_name, task.destination_address)
+      : null;
 
   return (
     <StaffShell
@@ -49,11 +56,17 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-muted">الاستلام</dt>
-                <dd>{task.pickup_address}</dd>
+                <dd>
+                  {fromPlace.title}
+                  {fromPlace.sub ? <span className="block text-xs text-muted">{fromPlace.sub}</span> : null}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">الوصول</dt>
-                <dd>{task.destination_address || "—"}</dd>
+                <dd>
+                  {toPlace ? toPlace.title : "—"}
+                  {toPlace?.sub ? <span className="block text-xs text-muted">{toPlace.sub}</span> : null}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">محتاجه إمتى؟</dt>

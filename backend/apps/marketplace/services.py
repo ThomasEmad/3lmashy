@@ -75,6 +75,18 @@ from core.statuses import (
 EXECUTOR_VISIBLE_STATUSES = (TaskStatus.PUBLISHED, TaskStatus.RECEIVING_OFFERS)
 
 
+def _clean_place_name(value: Any) -> str:
+    """The map's name for a place, as it goes onto a record.
+
+    Whitespace collapsed and cut to the column, and nothing else: this is the
+    geocoder's own label for a mosque or a pharmacy, not something the customer
+    typed, so it is kept as the map said it. The contact guard does not run over
+    it for the same reason - refusing a real place because its OSM name happens
+    to contain digits would block a person from publishing a real errand.
+    """
+    return " ".join(str(value or "").split())[:200]
+
+
 def _money(value: Any, field: str) -> int:
     try:
         return egp_to_piasters(value)
@@ -121,6 +133,8 @@ def create_task(
     pickup_lng: Decimal | None = None,
     destination_lat: Decimal | None = None,
     destination_lng: Decimal | None = None,
+    pickup_place_name: str = "",
+    destination_place_name: str = "",
     scheduled_at=None,
     budget_egp: Any,
     approved_purchase_amount_egp: Any = Decimal("0.00"),
@@ -181,6 +195,8 @@ def create_task(
         raise ValidationFailed(
             "حدد توصل فين الأول.", details={"field": "destination_address"}
         )
+    cleaned_pickup_place = _clean_place_name(pickup_place_name)
+    cleaned_destination_place = _clean_place_name(destination_place_name)
     # Nothing that lets a deal leave the platform: no phone numbers, emails or
     # handles in any free-text field the customer controls.
     assert_no_contact_details(
@@ -244,6 +260,8 @@ def create_task(
         destination_address=cleaned_destination,
         destination_lat=destination_lat,
         destination_lng=destination_lng,
+        pickup_place_name=cleaned_pickup_place,
+        destination_place_name=cleaned_destination_place,
         scheduled_at=scheduled_at,
         weight_kg=weight_kg,
         weight_class=weight_class_for(weight_kg),
@@ -1066,6 +1084,9 @@ def update_task(
                 "حدد توصل فين الأول.", details={"field": "destination_address"}
             )
         task.destination_address = cleaned
+    for key in ("pickup_place_name", "destination_place_name"):
+        if key in touched:
+            setattr(task, key, _clean_place_name(changes[key]))
     for key in ("pickup_lat", "pickup_lng", "destination_lat", "destination_lng"):
         if key in touched:
             setattr(task, key, changes[key])

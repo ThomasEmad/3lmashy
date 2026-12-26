@@ -324,3 +324,79 @@ def customer_client_for(user):
     client = APIClient()
     client.force_login(user)
     return client
+
+
+# --- The place a task starts and ends at keeps its name ---------------------
+
+
+def test_a_tapped_place_keeps_its_name_on_the_task(customer_client, customer, seeded):
+    """The name the map gave a place travels with the pin.
+
+    A person who picked "صيدلية العزبي" told the executor which pharmacy; the
+    street alone sends him to the right road with no way to know which door.
+    """
+    payload = _task_payload(
+        seeded["delivery"],
+        pickup_place_name="صيدلية العزبي",
+        destination_place_name="مسجد نور",
+        pickup_lat="27.180900",
+        pickup_lng="31.183700",
+        destination_lat="27.190000",
+        destination_lng="31.170000",
+    )
+    response = customer_client.post("/api/v1/tasks/", payload, format="json")
+    assert response.status_code == 201, response.data
+    assert response.data["pickup_place_name"] == "صيدلية العزبي"
+    assert response.data["destination_place_name"] == "مسجد نور"
+
+    task = Task.objects.get(pk=response.data["id"])
+    assert task.pickup_place_name == "صيدلية العزبي"
+    #: The address is kept as it was given, name or no name.
+    assert task.pickup_address == "١٢ شارع الجيش، القاهرة"
+
+    listing = customer_client.get("/api/v1/tasks/")
+    row = next(item for item in listing.data["results"] if item["id"] == task.pk)
+    assert row["pickup_place_name"] == "صيدلية العزبي"
+
+
+def test_a_pin_on_a_plain_street_stores_no_place_name(customer_client, customer, seeded):
+    """No name is a normal answer, not a gap: the address is then the whole of it."""
+    response = customer_client.post(
+        "/api/v1/tasks/", _task_payload(seeded["delivery"]), format="json"
+    )
+    assert response.status_code == 201, response.data
+    assert response.data["pickup_place_name"] == ""
+    assert response.data["destination_place_name"] == ""
+
+
+def test_a_place_name_is_tidied_and_not_rewritten(customer_client, customer, seeded):
+    payload = _task_payload(seeded["delivery"], pickup_place_name="  صيدلية   العزبي ")
+    response = customer_client.post("/api/v1/tasks/", payload, format="json")
+    assert response.status_code == 201, response.data
+    assert response.data["pickup_place_name"] == "صيدلية العزبي"
+
+
+def test_the_customer_can_fix_the_place_name_before_anyone_accepts(
+    customer_client, customer, seeded
+):
+    task = create_task(
+        customer=customer,
+        category_id=seeded["delivery"].id,
+        title="توصيل طلب",
+        category_data={"item_description": "شنطة"},
+        pickup_address="شارع الجيش",
+        destination_address="شارع الهرم",
+        pickup_place_name="صيدلية",
+        budget_egp="70.00",
+    )
+    publish_task(task_id=task.pk, customer=customer)
+
+    response = customer_client.patch(
+        f"/api/v1/tasks/{task.pk}/edit/",
+        {"pickup_place_name": "صيدلية العزبي"},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+    assert response.data["pickup_place_name"] == "صيدلية العزبي"
+    task.refresh_from_db()
+    assert task.pickup_place_name == "صيدلية العزبي"

@@ -16,6 +16,7 @@ import { LiveTracking } from "@/components/LiveTracking";
 import { TaskPreview } from "@/components/TaskPreview";
 import { Card } from "@/components/ui";
 import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
+import { placeLine } from "@/lib/address";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
     if (!publicCopy) notFound();
     return <TaskPreview task={publicCopy} />;
   }
+
+  //: Each end of the route: the place's own name when the map gave one, the
+  //: street address under it. Computed once so the two lines cannot disagree.
+  const fromPlace = placeLine(task.pickup_place_name, task.pickup_address);
+  const toPlace =
+    task.destination_address || task.destination_place_name
+      ? placeLine(task.destination_place_name, task.destination_address)
+      : null;
 
   const history = task.state_history ?? [];
   const acceptedOffer = task.offers?.find((offer) => offer.id === task.accepted_offer);
@@ -151,12 +160,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
             <dl className="mt-4 space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-muted">الاستلام</dt>
-                <dd className="mt-0.5">{task.pickup_address}</dd>
+                <dd className="mt-0.5">{fromPlace.title}</dd>
+                {fromPlace.sub ? <dd className="text-xs text-muted">{fromPlace.sub}</dd> : null}
               </div>
-              {task.destination_address ? (
+              {task.destination_address || task.destination_place_name ? (
                 <div>
                   <dt className="text-xs text-muted">الوصول</dt>
-                  <dd className="mt-0.5">{task.destination_address}</dd>
+                  <dd className="mt-0.5">{toPlace?.title}</dd>
+                  {toPlace?.sub ? <dd className="text-xs text-muted">{toPlace.sub}</dd> : null}
                 </div>
               ) : null}
               {task.weight_kg ? (

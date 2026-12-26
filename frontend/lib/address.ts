@@ -75,6 +75,24 @@ export function placeName(row: AddressRow): string {
 }
 
 /**
+ * The two lines a place deserves.
+ *
+ * A tapped place has a name and an address, and they answer different
+ * questions: "صيدلية العزبي" is which door, "شارع الجمهورية، أسيوط" is where to
+ * walk. When the map gave the place no name, the address is the whole answer
+ * and there is no second line.
+ */
+export function placeLine(
+  name: string | null | undefined,
+  address: string | null | undefined,
+): { title: string; sub: string } {
+  const named = (name ?? "").trim();
+  const where = displayAddress(address);
+  if (named) return { title: named, sub: where };
+  return { title: where || "موقع على الخريطة", sub: "" };
+}
+
+/**
  * A stored address, cleaned for display.
  *
  * Records keep whatever the geocoder handed us at the time, and the rule is

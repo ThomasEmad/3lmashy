@@ -3,7 +3,7 @@ import type { Task } from "@/lib/types";
 import { money, whenWords } from "@/lib/format";
 import { taskPrice } from "@/lib/money";
 import { StatusChip } from "./StatusChip";
-import { displayAddress } from "@/lib/address";
+import { placeLine } from "@/lib/address";
 
 /**
  * The task card, used everywhere a task appears.
@@ -29,6 +29,13 @@ export function TaskCard({
   const when = whenWords(task.scheduled_at);
   const weight = task.weight_kg ? Number(task.weight_kg) : null;
   const size = task.size_class ? { SMALL: "صغير", MEDIUM: "متوسط", LARGE: "كبير" }[task.size_class] : null;
+  //: Each end of the route reads as the place's name, with the street under it
+  //: when the map knew one. A street with no name is the address alone.
+  const from = placeLine(task.pickup_place_name, task.pickup_address);
+  const to =
+    task.destination_address || task.destination_place_name
+      ? placeLine(task.destination_place_name, task.destination_address)
+      : null;
 
   return (
     <div className="card overflow-hidden">
@@ -61,10 +68,18 @@ export function TaskCard({
             <span className="h-2 w-2 shrink-0 rounded-full border-2 border-brand-600 bg-surface" />
           </div>
           <div className="min-w-0 flex-1 space-y-2">
-            <p className="line-clamp-1 text-sm leading-5 text-ink">{displayAddress(task.pickup_address)}</p>
-            <p className="line-clamp-1 text-sm leading-5 text-ink-soft">
-              {task.destination_address ? displayAddress(task.destination_address) : "مكان الوصول لسه متحددش"}
-            </p>
+            <div className="min-w-0">
+              <p className="line-clamp-1 text-sm leading-5 text-ink">{from.title}</p>
+              {from.sub ? (
+                <p className="line-clamp-1 text-[11px] leading-4 text-muted">{from.sub}</p>
+              ) : null}
+            </div>
+            <div className="min-w-0">
+              <p className="line-clamp-1 text-sm leading-5 text-ink-soft">
+                {to ? to.title : "مكان الوصول لسه متحددش"}
+              </p>
+              {to?.sub ? <p className="line-clamp-1 text-[11px] leading-4 text-muted">{to.sub}</p> : null}
+            </div>
           </div>
         </div>
 

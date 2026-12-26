@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { MapPicker } from "./MapPicker";
-import { geoErrorMessage, getPosition, reverseGeocode } from "@/lib/geo";
+import { geoErrorMessage, getPosition, reverseGeocodePlace } from "@/lib/geo";
+import { displayAddress, placeLine } from "@/lib/address";
 import { RequestFailed, api } from "@/lib/client";
 
-export type Pin = { lat: number; lng: number; address: string };
+//: A pin is a point and what the map calls it: the place's own name when it has
+//: one, and the address either way.
+export type Pin = { lat: number; lng: number; address: string; place?: string };
 
 type SavedPlace = { id: number; label: string; address: string; lat: string; lng: string };
 
@@ -75,8 +78,8 @@ export function LocationPicker({
       const position = await getPosition();
       const lat = position.coords.latitude;
       const lng = position.coords.longitude;
-      const address = await reverseGeocode(lat, lng);
-      onChange({ lat, lng, address });
+      const resolved = await reverseGeocodePlace(lat, lng);
+      onChange({ lat, lng, address: resolved.label, place: resolved.place });
     } catch (error) {
       setNotice(geoErrorMessage(error));
     } finally {
@@ -101,8 +104,13 @@ export function LocationPicker({
         }`}
       >
         <p className={`text-sm leading-6 ${value ? "font-semibold text-ink" : "text-muted"}`}>
-          {value ? value.address || "موقع محدد على الخريطة" : "لسه محددتش المكان"}
+          {value ? placeLine(value.place, value.address).title : "لسه محددتش المكان"}
         </p>
+        {value && value.place && value.address ? (
+          <p className="mt-0.5 line-clamp-2 text-[11px] leading-5 text-muted">
+            {displayAddress(value.address)}
+          </p>
+        ) : null}
         {value ? (
           <p className="num mt-1 text-[10px] text-muted">
             {value.lat.toFixed(5)} , {value.lng.toFixed(5)}

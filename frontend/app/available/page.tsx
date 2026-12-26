@@ -5,6 +5,7 @@ import { AcceptTaskButton } from "@/components/AcceptTaskButton";
 import { ButtonLink, EmptyState } from "@/components/ui";
 import { TaskFilters } from "@/components/TaskFilters";
 import { dateTime, money } from "@/lib/format";
+import { placeLine } from "@/lib/address";
 
 export const dynamic = "force-dynamic";
 
@@ -73,16 +74,33 @@ export default async function AvailableTasksPage({
                 </span>
               </div>
               <div className="mt-4 space-y-2 text-xs text-ink-soft">
-                <p className="flex items-start gap-2">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-600" />
-                  {task.pickup_address}
-                </p>
-                {task.destination_address ? (
-                  <p className="flex items-start gap-2">
-                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-saffron-400" />
-                    {task.destination_address}
-                  </p>
-                ) : null}
+                {(() => {
+                  const from = placeLine(task.pickup_place_name, task.pickup_address);
+                  const to =
+                    task.destination_address || task.destination_place_name
+                      ? placeLine(task.destination_place_name, task.destination_address)
+                      : null;
+                  return (
+                    <>
+                      <p className="flex items-start gap-2">
+                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-600" />
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-ink">{from.title}</span>
+                          {from.sub ? <span className="block text-[11px] text-muted">{from.sub}</span> : null}
+                        </span>
+                      </p>
+                      {to ? (
+                        <p className="flex items-start gap-2">
+                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-600/40" />
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-ink">{to.title}</span>
+                            {to.sub ? <span className="block text-[11px] text-muted">{to.sub}</span> : null}
+                          </span>
+                        </p>
+                      ) : null}
+                    </>
+                  );
+                })()}
               </div>
               <p className="mt-3 text-[11px] text-muted">
                 {task.scheduled_at ? `محتاجه إمتى؟: ${dateTime(task.scheduled_at)}` : "من غير ميعاد محدد"}

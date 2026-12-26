@@ -98,6 +98,14 @@ class TaskCreateSerializer(serializers.Serializer):
     destination_lng = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True, default=None
     )
+    #: The name the map gave the place, when it has one. Optional: a pin on a
+    #: plain street has no name, and the address is then the whole answer.
+    pickup_place_name = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, default=""
+    )
+    destination_place_name = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, default=""
+    )
     #: Required: the suggested price and the weight band both hang off it.
     weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, required=True)
     size_class = serializers.ChoiceField(choices=["SMALL", "MEDIUM", "LARGE"], required=False, default="SMALL")
@@ -152,6 +160,8 @@ class TaskListSerializer(serializers.ModelSerializer):
             "destination_address",
             "destination_lat",
             "destination_lng",
+            "pickup_place_name",
+            "destination_place_name",
             "scheduled_at",
             "weight_kg",
             "weight_class",
@@ -414,6 +424,8 @@ class TaskUpdateSerializer(serializers.Serializer):
     pickup_lng = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
     destination_lat = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
     destination_lng = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
+    pickup_place_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    destination_place_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
     scheduled_at = serializers.DateTimeField(required=False, allow_null=True)
     weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, required=False)
     size_class = serializers.ChoiceField(choices=["SMALL", "MEDIUM", "LARGE"], required=False)

@@ -94,6 +94,9 @@ export type Task = {
   agreed_amount_piasters?: number | null;
   pickup_address: string;
   destination_address: string;
+  //: The map's own name for each end of the route, when it has one.
+  pickup_place_name?: string;
+  destination_place_name?: string;
   pickup_lat?: number | string | null;
   pickup_lng?: number | string | null;
   destination_lat?: number | string | null;

@@ -3,6 +3,7 @@ import type { Task } from "@/lib/types";
 import { StatusChip } from "./StatusChip";
 import { Card } from "./ui";
 import { dateTime, money } from "@/lib/format";
+import { placeLine } from "@/lib/address";
 
 /**
  * A task somebody else published.
@@ -13,6 +14,12 @@ import { dateTime, money } from "@/lib/format";
  * so a stranger gets the public part here instead of a 404.
  */
 export function TaskPreview({ task }: { task: Task }) {
+  const fromPlace = placeLine(task.pickup_place_name, task.pickup_address);
+  const toPlace =
+    task.destination_address || task.destination_place_name
+      ? placeLine(task.destination_place_name, task.destination_address)
+      : null;
+
   return (
     <div className="container-page max-w-2xl space-y-4 py-4">
       <Card className="space-y-3">
@@ -29,12 +36,14 @@ export function TaskPreview({ task }: { task: Task }) {
         <dl className="space-y-2 border-t border-line pt-3 text-sm">
           <div>
             <dt className="text-[11px] text-muted">من</dt>
-            <dd className="mt-0.5">{task.pickup_address}</dd>
+            <dd className="mt-0.5">{fromPlace.title}</dd>
+            {fromPlace.sub ? <dd className="text-[11px] text-muted">{fromPlace.sub}</dd> : null}
           </div>
-          {task.destination_address ? (
+          {task.destination_address || task.destination_place_name ? (
             <div>
               <dt className="text-[11px] text-muted">إلى</dt>
-              <dd className="mt-0.5">{task.destination_address}</dd>
+              <dd className="mt-0.5">{toPlace?.title}</dd>
+              {toPlace?.sub ? <dd className="text-[11px] text-muted">{toPlace.sub}</dd> : null}
             </div>
           ) : null}
           {task.scheduled_at ? (

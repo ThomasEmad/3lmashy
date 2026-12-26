@@ -199,6 +199,8 @@ export function NewTaskForm() {
         category_data: categoryData,
         pickup_address: pickupPin.address || "موقع على الخريطة",
         destination_address: destinationPin?.address || "",
+        pickup_place_name: pickupPin.place ?? "",
+        destination_place_name: destinationPin?.place ?? "",
         pickup_lat: pickupPin.lat.toFixed(6),
         pickup_lng: pickupPin.lng.toFixed(6),
         destination_lat: destinationPin ? destinationPin.lat.toFixed(6) : null,

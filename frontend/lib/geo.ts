@@ -7,7 +7,7 @@
  */
 
 export type LatLng = { lat: number; lng: number };
-export type PlaceHit = { label: string; lat: number; lng: number };
+export type PlaceHit = { label: string; lat: number; lng: number; place?: string };
 
 export function getPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
@@ -34,15 +34,22 @@ export function geoErrorMessage(error: unknown): string {
   return "مقدرناش نحدد مكانك دلوقتي. جرّب تاني أو دوّر على المكان بالاسم.";
 }
 
-export async function reverseGeocode(lat: number, lng: number): Promise<string> {
+/** The address under a pin, and the place's own name when the map has one. */
+export type ResolvedPlace = { label: string; place: string };
+
+export async function reverseGeocodePlace(lat: number, lng: number): Promise<ResolvedPlace> {
   try {
     const response = await fetch(`/api/geocode?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`);
-    if (!response.ok) return "";
-    const data = (await response.json()) as { label?: string };
-    return data.label ?? "";
+    if (!response.ok) return { label: "", place: "" };
+    const data = (await response.json()) as { label?: string; place?: string };
+    return { label: data.label ?? "", place: data.place ?? "" };
   } catch {
-    return "";
+    return { label: "", place: "" };
   }
+}
+
+export async function reverseGeocode(lat: number, lng: number): Promise<string> {
+  return (await reverseGeocodePlace(lat, lng)).label;
 }
 
 export async function searchPlace(query: string): Promise<PlaceHit[]> {

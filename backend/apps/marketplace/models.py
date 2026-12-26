@@ -41,6 +41,13 @@ class Task(models.Model):
     destination_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     destination_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
+    #: The place's own name as the map knows it: "صيدلية العزبي", "مسجد نور".
+    #: Kept beside the address because the two answer different questions - the
+    #: name is what a person on the street says, the address is where it is -
+    #: and empty when the pin landed on a plain stretch of road with no name.
+    pickup_place_name = models.CharField(max_length=200, blank=True)
+    destination_place_name = models.CharField(max_length=200, blank=True)
+
     scheduled_at = models.DateTimeField(null=True, blank=True)
 
     #: Part of what the suggested price is built on, so it is a real field and

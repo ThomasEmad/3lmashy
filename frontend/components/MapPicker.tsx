@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import type { Circle, CircleMarker, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Pin } from "./LocationPicker";
-import { geoErrorMessage, getPosition, reverseGeocode, searchPlace, type PlaceHit } from "@/lib/geo";
+import { geoErrorMessage, getPosition, reverseGeocodePlace, searchPlace, type PlaceHit } from "@/lib/geo";
+import { placeLine } from "@/lib/address";
 
 const CAIRO: [number, number] = [30.0444, 31.2357];
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -40,6 +41,9 @@ export function MapPicker({
   const initialRef = useRef<Pin | null>(initial);
   const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [address, setAddress] = useState(initial?.address ?? "");
+  //: The place's own name under the pin ("صيدلية العزبي"), empty on a street
+  //: with no name. It is what the person on the ground will ask for.
+  const [place, setPlace] = useState(initial?.place ?? "");
   const [resolving, setResolving] = useState(false);
   const [notice, setNotice] = useState<string | null>(
     // Set up front, not after a failure: on iPhone Safari the prompt itself may
@@ -137,9 +141,10 @@ export function MapPicker({
     let cancelled = false;
     setResolving(true);
     const timer = window.setTimeout(async () => {
-      const label = await reverseGeocode(center.lat, center.lng);
+      const resolved = await reverseGeocodePlace(center.lat, center.lng);
       if (cancelled) return;
-      setAddress(label);
+      setAddress(resolved.label);
+      setPlace(resolved.place);
       setResolving(false);
     }, 450);
     return () => {
@@ -214,6 +219,7 @@ export function MapPicker({
     setHits([]);
     setQuery("");
     setAddress(hit.label);
+    setPlace(hit.place ?? "");
     mapRef.current?.setView([hit.lat, hit.lng], 17);
     setCenter({ lat: hit.lat, lng: hit.lng });
   }
@@ -264,8 +270,11 @@ export function MapPicker({
       <div className="relative z-[700] max-h-[64vh] overflow-y-auto rounded-t-3xl border-t border-line bg-surface px-4 pb-5 pt-2 shadow-lift">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
         {hint ? <p className="text-[11px] text-muted">{hint}</p> : null}
-        <p className="mt-1 min-h-[3rem] text-sm font-bold leading-6">
-          {resolving ? "بندوّر على اسم المكان…" : address || "حرّك الخريطة والدبوس هيثبت على المكان"}
+        <p className="mt-1 min-h-[1.5rem] text-sm font-bold leading-6">
+          {resolving ? "بندوّر على اسم المكان…" : placeLine(place, address).title}
+        </p>
+        <p className="min-h-[1.25rem] text-[11px] leading-5 text-muted">
+          {resolving ? "" : place && address ? address : "حرّك الخريطة والدبوس هيثبت على المكان"}
         </p>
         {center ? (
           <p className="num text-[10px] text-muted">
@@ -320,7 +329,10 @@ export function MapPicker({
                       onClick={() => choose(hit)}
                       className="block w-full border-b border-line/60 px-3 py-2 text-right last:border-0"
                     >
-                      {hit.label}
+                      <span className="block font-semibold">{hit.place || hit.label}</span>
+                      {hit.place ? (
+                        <span className="mt-0.5 block text-[11px] text-muted">{hit.label}</span>
+                      ) : null}
                     </button>
                   </li>
                 ))}
@@ -351,7 +363,7 @@ export function MapPicker({
             disabled={!center}
             onClick={() => {
               if (!center) return;
-              onConfirm({ lat: center.lat, lng: center.lng, address });
+              onConfirm({ lat: center.lat, lng: center.lng, address, place });
               onClose();
             }}
             className="flex-[2] rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold disabled:bg-brand-300"

@@ -160,6 +160,8 @@ class TaskListCreateView(ListCreateAPIView):
             pickup_lng=data.get("pickup_lng"),
             destination_lat=data.get("destination_lat"),
             destination_lng=data.get("destination_lng"),
+            pickup_place_name=data.get("pickup_place_name", ""),
+            destination_place_name=data.get("destination_place_name", ""),
             scheduled_at=data.get("scheduled_at"),
             budget_egp=data["budget_egp"],
             approved_purchase_amount_egp=data.get("approved_purchase_amount_egp"),
