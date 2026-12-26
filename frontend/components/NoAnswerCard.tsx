@@ -7,8 +7,6 @@ import { RequestFailed, api } from "@/lib/client";
 import { timeOnly } from "@/lib/format";
 import type { Role, Task } from "@/lib/types";
 
-//: How long the note stays on the page. Long enough to cover a real pickup
-//: delay, short enough that yesterday's nudge is not still shouting.
 const VISIBLE_FOR_HOURS = 2;
 
 const FLAGGABLE = ["GOING_TO_PICKUP", "PICKED_UP", "IN_TRANSIT"];
@@ -26,12 +24,22 @@ export function unreachableSentence(status: string): string {
   return SENTENCE[status] ?? "المنفّذ مش لاقي رد منك";
 }
 
-function recently(value: string | null | undefined): boolean {
+function within(value: string | null | undefined, minutes: number): boolean {
   if (!value) return false;
   const when = new Date(value).getTime();
   if (Number.isNaN(when)) return false;
-  return Date.now() - when < VISIBLE_FOR_HOURS * 60 * 60 * 1000;
+  return Date.now() - when < minutes * 60 * 1000;
 }
+
+//: How long the note stays on the page. Long enough to cover a real pickup
+//: delay, short enough that yesterday's nudge is not still shouting.
+const recently = (value: string | null | undefined) =>
+  within(value, VISIBLE_FOR_HOURS * 60);
+
+//: The server refuses a second nudge inside a quarter of an hour, so the button
+//: waits that long rather than disappearing for the whole two hours the note is
+//: on screen.
+const NUDGE_COOLDOWN_MINUTES = 15;
 
 export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; userId: number }) {
   const router = useRouter();
@@ -43,6 +51,7 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
   const isExecutor = role === "EXECUTOR" && accepted?.executor === userId;
   const canFlag = isExecutor && FLAGGABLE.includes(task.status);
   const fresh = recently(task.unreachable_flagged_at);
+  const canSendAgain = !within(task.unreachable_flagged_at, NUDGE_COOLDOWN_MINUTES);
 
   if (!canFlag && !fresh) return null;
 
@@ -82,16 +91,18 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
         )
       ) : null}
 
-      {canFlag && !fresh ? (
+      {canFlag && canSendAgain ? (
         <>
           <div>
-            <h2 className="font-display text-base font-bold">مش لاقي رد من صاحب المشوار؟</h2>
+            <h2 className="font-display text-base font-bold">
+              {fresh ? "لسه مش لاقي رد؟" : "مش لاقي رد من صاحب المشوار؟"}
+            </h2>
             <p className="mt-1 text-xs leading-5 text-ink-soft">
               ابعتله تنبيه من غير ما تسيب المشوار: هيوصله على الإشعارات إنك مستني، والمشوار بيفضل زي ما هو.
             </p>
           </div>
           <Button variant="secondary" onClick={flag} disabled={busy}>
-            {busy ? "…" : "العميل مش بيرد"}
+            {busy ? "…" : fresh ? "لسه مش لاقي رد؟ ابعتله تاني" : "العميل مش بيرد"}
           </Button>
         </>
       ) : null}
