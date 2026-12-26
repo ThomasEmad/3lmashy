@@ -157,6 +157,8 @@ export default function SecurityPage() {
               <p className="text-sm leading-6 text-ink-soft">
                 افتح Google Authenticator أو Authy، امسح الكود ده، وبعدها اكتب اللي هيظهر في التطبيق.
               </p>
+              {/* White on purpose: a scanner reads a dark-on-light QR, so this
+                  is the one place on the page that is not the theme. */}
               <div className="flex justify-center rounded-2xl bg-white p-4">
                 <QRCodeSVG value={enrollment.otpauth_uri} size={188} level="M" />
               </div>

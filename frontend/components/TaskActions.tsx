@@ -126,7 +126,7 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
             inputMode="numeric"
             maxLength={6}
             placeholder="123456"
-            className="num mt-3 w-full rounded-xl border border-line bg-white px-3 py-2 text-center text-lg tracking-[0.4em]"
+            className="num mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2 text-center text-lg tracking-[0.4em]"
           />
           <div className="mt-3 flex gap-2">
             <Button onClick={() => run(pendingHandover)} disabled={busy !== null || handoverCode.length < 4}>

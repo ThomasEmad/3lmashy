@@ -256,7 +256,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
               <select
                 value={eta}
                 onChange={(event) => setEta(event.target.value)}
-                className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
               >
                 {ETA_CHOICES.map((choice) => (
                   <option key={choice.value} value={choice.value}>
