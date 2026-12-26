@@ -152,6 +152,7 @@ class TaskListCreateView(ListCreateAPIView):
             category_id=data["category"],
             title=data["title"],
             description=data.get("description", ""),
+            delivery_notes=data.get("delivery_notes", ""),
             category_data=data.get("category_data", {}),
             pickup_address=data["pickup_address"],
             destination_address=data.get("destination_address", ""),

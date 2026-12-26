@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
 import { egpToPiasters } from "@/lib/format";
 import type { Task } from "@/lib/types";
@@ -16,6 +16,7 @@ export function EditTaskCard({ task, userId }: { task: Task; userId: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.delivery_notes ?? "");
   const [budget, setBudget] = useState((task.budget_piasters / 100).toFixed(0));
   const [day, setDay] = useState("");
   const [hour, setHour] = useState("10");
@@ -50,7 +51,11 @@ export function EditTaskCard({ task, userId }: { task: Task; userId: number }) {
       setError("اكتب سعر أكبر من صفر.");
       return;
     }
-    const payload: Record<string, unknown> = { title: title.trim(), budget_egp: budget };
+    const payload: Record<string, unknown> = {
+      title: title.trim(),
+      budget_egp: budget,
+      delivery_notes: notes.trim(),
+    };
     if (day) {
       const [year, month, date] = day.split("-").map(Number);
       const when = new Date(year, month - 1, date, Number(hour), 0);
@@ -103,6 +108,14 @@ export function EditTaskCard({ task, userId }: { task: Task; userId: number }) {
               inputMode="decimal"
               value={budget}
               onChange={(event) => setBudget(event.target.value)}
+            />
+          </Field>
+          <Field label="تعليمات التسليم" htmlFor="edit-notes">
+            <Textarea
+              id="edit-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="الدور، الجرس، سيبها مع مين"
             />
           </Field>
           <Field label="تغيّر الميعاد؟" htmlFor="edit-day">

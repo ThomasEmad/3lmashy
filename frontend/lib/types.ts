@@ -102,6 +102,8 @@ export type Task = {
   unreachable_flagged_at?: string | null;
   created_at: string;
   description?: string;
+  //: What to do at the door, in the customer's own words.
+  delivery_notes?: string;
   category_data?: Record<string, unknown>;
   category_data_spec?: FieldSpec[];
   weight_kg?: string | number | null;

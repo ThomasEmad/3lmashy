@@ -63,6 +63,7 @@ export function NewTaskForm() {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [suggestionUsed, setSuggestionUsed] = useState(false);
   const [description, setDescription] = useState("");
+  const [deliveryNotes, setDeliveryNotes] = useState("");
   const [purchase, setPurchase] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledHour, setScheduledHour] = useState("10");
@@ -190,6 +191,7 @@ export function NewTaskForm() {
         category: category.id,
         title,
         description,
+        delivery_notes: deliveryNotes,
         category_data: categoryData,
         pickup_address: pickupPin.address || "موقع على الخريطة",
         destination_address: destinationPin?.address || "",
@@ -561,6 +563,15 @@ export function NewTaskForm() {
           تفاصيل إضافية <span className="font-normal text-muted">(اختياري)</span>
         </summary>
         <div className="space-y-4 border-t border-line px-5 py-4">
+          <Field label="تعليمات التسليم" htmlFor="delivery-notes">
+            <Textarea
+              id="delivery-notes"
+              value={deliveryNotes}
+              onChange={(event) => setDeliveryNotes(event.target.value)}
+              placeholder="الدور، الجرس، سيبها مع مين، أو اتصل قبل ما تطلع"
+            />
+          </Field>
+
           <Field label="حاجات تفيد اللي هياخد المشوار" htmlFor="description">
             <Textarea
               id="description"

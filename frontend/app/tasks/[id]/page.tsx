@@ -94,6 +94,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         </div>
       </Card>
 
+      {task.delivery_notes ? (
+        <Card className="space-y-1">
+          <h2 className="font-display text-base font-bold">تعليمات التسليم</h2>
+          <p className="whitespace-pre-line text-sm leading-6 text-ink-soft">{task.delivery_notes}</p>
+          <p className="text-[11px] text-muted">كلام صاحب المشوار زي ما كتبه.</p>
+        </Card>
+      ) : null}
+
       <NextStepCard task={task} role={user.role} userId={user.id} />
       <NoAnswerCard task={task} role={user.role} userId={user.id} />
       <OffersPanel task={task} role={user.role} userId={user.id} />

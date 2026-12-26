@@ -76,6 +76,10 @@ class Task(models.Model):
         related_name="+",
     )
 
+    #: What to do at the door: which floor, whose name, leave it with the
+    #: doorman. The customer's own words, shown to the executor at the pickup and
+    #: at the hand-over, where a message thread is not open in his hand.
+    delivery_notes = models.TextField(blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
     #: The last time the executor said they cannot reach the customer. It is a
     #: timestamp on the task rather than a message so both sides can see it on

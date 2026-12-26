@@ -113,6 +113,7 @@ def create_task(
     category_id: int,
     title: str,
     description: str = "",
+    delivery_notes: str = "",
     category_data: Any = None,
     pickup_address: str,
     destination_address: str = "",
@@ -166,6 +167,12 @@ def create_task(
     cleaned_category_data = validate_category_data(category.required_fields, category_data)
 
     cleaned_description = (description or "").strip()
+    cleaned_notes = (delivery_notes or "").strip()
+    if len(cleaned_notes) > 500:
+        raise ValidationFailed(
+            "تعليمات التسليم طويلة أوي. اختصرها في 500 حرف.",
+            details={"field": "delivery_notes"},
+        )
     cleaned_destination = (destination_address or "").strip()
     # Nothing that lets a deal leave the platform: no phone numbers, emails or
     # handles in any free-text field the customer controls.
@@ -173,6 +180,7 @@ def create_task(
         [
             ("title", cleaned_title),
             ("description", cleaned_description),
+            ("delivery_notes", cleaned_notes),
             ("pickup_address", cleaned_pickup),
             ("destination_address", cleaned_destination),
             *[(f"category_data.{key}", value) for key, value in cleaned_category_data.items()],
@@ -221,6 +229,7 @@ def create_task(
         category=category,
         title=cleaned_title,
         description=cleaned_description,
+        delivery_notes=cleaned_notes,
         category_data=cleaned_category_data,
         status=TaskStatus.CREATED,
         pickup_address=cleaned_pickup,
@@ -1024,6 +1033,14 @@ def update_task(
         task.title = cleaned
     if "description" in touched:
         task.description = (changes["description"] or "").strip()
+    if "delivery_notes" in touched:
+        notes = (changes["delivery_notes"] or "").strip()
+        if len(notes) > 500:
+            raise ValidationFailed(
+                "تعليمات التسليم طويلة أوي. اختصرها في 500 حرف.",
+                details={"field": "delivery_notes"},
+            )
+        task.delivery_notes = notes
     if "pickup_address" in touched:
         cleaned = (changes["pickup_address"] or "").strip()
         if not cleaned:
@@ -1085,6 +1102,7 @@ def update_task(
         [
             ("title", task.title),
             ("description", task.description),
+            ("delivery_notes", task.delivery_notes),
             ("pickup_address", task.pickup_address),
             ("destination_address", task.destination_address),
             *[(f"category_data.{key}", value) for key, value in task.category_data.items()],

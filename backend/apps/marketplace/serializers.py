@@ -77,6 +77,9 @@ class TaskCreateSerializer(serializers.Serializer):
     category = serializers.IntegerField()
     title = serializers.CharField(max_length=200)
     description = serializers.CharField(required=False, allow_blank=True, default="")
+    delivery_notes = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=500
+    )
     category_data = serializers.JSONField(required=False, default=dict)
     pickup_address = serializers.CharField(max_length=300)
     destination_address = serializers.CharField(
@@ -185,6 +188,7 @@ class TaskDetailSerializer(TaskListSerializer):
     class Meta(TaskListSerializer.Meta):
         fields = TaskListSerializer.Meta.fields + [
             "description",
+            "delivery_notes",
             "category_data",
             "category_data_spec",
             "approved_purchase_amount_piasters",
@@ -375,6 +379,7 @@ class TaskUpdateSerializer(serializers.Serializer):
 
     title = serializers.CharField(required=False, max_length=200)
     description = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    delivery_notes = serializers.CharField(required=False, allow_blank=True, max_length=500)
     pickup_address = serializers.CharField(required=False, max_length=300)
     destination_address = serializers.CharField(required=False, allow_blank=True, max_length=300)
     pickup_lat = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
