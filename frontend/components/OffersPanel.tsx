@@ -125,6 +125,10 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
 
   const offers = payload?.offers ?? [];
   const mine = isExecutor ? offers.find((offer) => offer.executor === userId) : undefined;
+  // Once somebody is picked the open offers close, so the customer's page keeps
+  // showing who took the task instead of falling back to "no offers yet".
+  const accepted = task.offers?.find((offer) => offer.id === task.accepted_offer);
+  const openForOffers = ["CREATED", "PUBLISHED", "RECEIVING_OFFERS", "OFFER_SELECTED"].includes(task.status);
 
   // An executor who already has an offer edits it, so the form starts from
   // what they said rather than from the customer's budget.
@@ -239,7 +243,26 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
         </div>
       ) : null}
 
-      {isOwner ? (
+      {isOwner && offers.length === 0 && accepted ? (
+        <div className="mt-4 rounded-xl border border-brand-200 bg-brand-50/40 p-4">
+          <p className="text-xs font-bold text-brand-700">المنفّذ اللي اخترته</p>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="text-sm font-bold">{accepted.executor_name}</p>
+            <p className="num text-lg font-bold text-brand-700">{money(accepted.amount_piasters)}</p>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            {etaLabel(accepted.eta_minutes)} · العروض التانية اتقفلت لما اخترت
+          </p>
+        </div>
+      ) : null}
+
+      {isOwner && offers.length === 0 && !accepted && !openForOffers ? (
+        <p className="mt-4 rounded-xl bg-sand p-4 text-xs leading-6 text-ink-soft">
+          مفيش عروض مفتوحة على المشوار ده دلوقتي.
+        </p>
+      ) : null}
+
+      {isOwner && (offers.length > 0 || openForOffers) ? (
         offers.length === 0 ? (
           <div className="mt-4">
             <EmptyState
