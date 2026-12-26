@@ -68,11 +68,15 @@ export function egpToPiasters(value: string): number {
   return Math.round(Number(normalized) * 100);
 }
 
+// The app is for Egypt, so every time on screen is Cairo time. Pinning the
+// zone is what keeps the server-rendered text and the browser's own render the
+// same; without it the server prints UTC and the page re-renders on hydration.
 const dateFormatter = new Intl.DateTimeFormat("ar-EG", {
   day: "numeric",
   month: "long",
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: "Africa/Cairo",
 });
 
 export function dateTime(value: string | null | undefined): string {
@@ -86,7 +90,11 @@ export function shortDate(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(date);
+  return new Intl.DateTimeFormat("ar-EG", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Africa/Cairo",
+  }).format(date);
 }
 
 /**

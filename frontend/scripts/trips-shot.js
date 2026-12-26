@@ -1,0 +1,24 @@
+const puppeteer = require("puppeteer-core");
+const BASE = "https://3lmashy.vercel.app";
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  p.on("pageerror", e => console.log("PAGEERROR:", String(e).slice(0,200)));
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
+  await p.type('input[type="tel"], #phone', "01000000032", { delay: 8 });
+  await p.type('input[type="password"]', "Exec2Test!2026", { delay: 8 });
+  await Promise.all([p.waitForNavigation({ waitUntil: "networkidle2" }).catch(()=>{}), p.click('button[type="submit"]')]);
+  await new Promise(r => setTimeout(r, 1500));
+  await p.goto(`${BASE}/trips`, { waitUntil: "networkidle2" });
+  await new Promise(r => setTimeout(r, 3000));
+  console.log("page:", await p.evaluate(() => document.body.innerText.slice(0, 200).replace(/\n/g, " | ")));
+  await p.evaluate(() => { const btn=[...document.querySelectorAll("button")].find(x=>(x.textContent||"").includes("على طريقك")); if (btn) { btn.scrollIntoView({block:"center"}); btn.click(); } });
+  await new Promise(r => setTimeout(r, 3500));
+  console.log("after:", await p.evaluate(() => { const m = document.body.innerText.match(/ظرف من الدقي[\s\S]{0,160}/); return m ? m[0].replace(/\n/g," | ") : "NO MATCH SHOWN"; }));
+  await p.evaluate(() => { const el=[...document.querySelectorAll("p")].find(x=>(x.textContent||"").includes("محطة مترو الدقي")); if (el) el.scrollIntoView({block:"center"}); });
+  await new Promise(r => setTimeout(r, 800));
+  await p.screenshot({ path: "/downloads/trips-1-matches.png" });
+  console.log("shot");
+  await b.close();
+})();
