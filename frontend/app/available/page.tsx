@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getCurrentUser, getTasks } from "@/lib/api";
+import { getCurrentUser, getTasksPage } from "@/lib/api";
 import { AcceptTaskButton } from "@/components/AcceptTaskButton";
-import { EmptyState } from "@/components/ui";
+import { ButtonLink, EmptyState } from "@/components/ui";
 import { TaskFilters } from "@/components/TaskFilters";
 import { dateTime, money } from "@/lib/format";
 
@@ -26,7 +26,14 @@ export default async function AvailableTasksPage({
     const single = Array.isArray(value) ? value[0] : value;
     if (single) filters.set(key, single);
   }
-  const tasks = await getTasks(`?${filters.toString()}`);
+  const page = Number(Array.isArray(params.page) ? params.page[0] : params.page) || 1;
+  if (page > 1) filters.set("page", String(page));
+  const listing = await getTasksPage(`?${filters.toString()}`);
+  const tasks = listing.results;
+  const moreParams = new URLSearchParams(filters);
+  moreParams.delete("page");
+  moreParams.set("page", String(page + 1));
+  const moreHref = `/available?${moreParams.toString()}`;
 
   return (
     <div className="container-page">
@@ -45,6 +52,12 @@ export default async function AvailableTasksPage({
           body="جرّب تدوّر بكلمة أقل، أو امسح الفلاتر. أول ما حد ينشر مشوار بيظهر هنا."
         />
       ) : (
+        <>
+        {listing.count > 0 ? (
+          <p className="mb-3 text-xs text-muted">
+            {listing.count} مشوار {page > 1 ? `· صفحة ${page}` : ""}
+          </p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {tasks.map((task) => (
             <article key={task.id} className="card flex flex-col p-4 sm:p-5">
@@ -80,6 +93,14 @@ export default async function AvailableTasksPage({
             </article>
           ))}
         </div>
+        {listing.next ? (
+          <div className="mt-5 text-center">
+            <ButtonLink href={moreHref} variant="secondary">
+              شوف مشاوير أكتر
+            </ButtonLink>
+          </div>
+        ) : null}
+        </>
       )}
     </div>
   );

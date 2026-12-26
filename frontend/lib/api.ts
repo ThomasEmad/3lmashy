@@ -64,6 +64,14 @@ export async function getTasks(query = ""): Promise<Task[]> {
   return result.ok && result.data ? result.data.results : [];
 }
 
+/** One page of tasks with the count and the next link, for lists that grow. */
+export async function getTasksPage(query = ""): Promise<Paginated<Task>> {
+  const result = await apiGet<Paginated<Task>>(`/api/v1/tasks/${query}`);
+  return result.ok && result.data
+    ? result.data
+    : { count: 0, next: null, previous: null, results: [] };
+}
+
 export async function getTask(id: string | number): Promise<Task | null> {
   const result = await apiGet<Task>(`/api/v1/tasks/${id}/`);
   return result.ok ? result.data : null;
