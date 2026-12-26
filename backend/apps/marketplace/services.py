@@ -408,9 +408,16 @@ def executor_histories(executor_ids) -> dict[int, ExecutorHistory]:
         .values_list("accepted_offer__executor_id")
         .annotate(total=Count("id"))
     )
+    #: Only the executor's own cancellations count against him. A customer who
+    #: changes his mind used to lower the executor's reliability on every future
+    #: offer, because this counted any cancelled task he had been chosen for.
     cancelled = dict(
-        Task.objects.filter(accepted_offer__executor_id__in=ids, status=TaskStatus.CANCELLED)
-        .values_list("accepted_offer__executor_id")
+        TaskStateHistory.objects.filter(
+            to_status=TaskStatus.CANCELLED,
+            actor_role=UserRole.EXECUTOR,
+            task__accepted_offer__executor_id__in=ids,
+        )
+        .values_list("task__accepted_offer__executor_id")
         .annotate(total=Count("id"))
     )
     ratings = rating_summary(ids)

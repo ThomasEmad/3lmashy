@@ -8,7 +8,10 @@ import type { Role, Task } from "@/lib/types";
 
 type Action = { label: string; status: string; variant?: "primary" | "secondary" | "danger" };
 
-const CANCELLABLE = ["CREATED", "PUBLISHED", "RECEIVING_OFFERS", "OFFER_SELECTED", "ACCEPTED", "GOING_TO_PICKUP"];
+//: Exactly the statuses the transition table allows to reach CANCELLED. It used
+//: to include GOING_TO_PICKUP, where the table refuses the move, so the button
+//: was there and always failed.
+const CANCELLABLE = ["CREATED", "PUBLISHED", "RECEIVING_OFFERS", "OFFER_SELECTED", "ACCEPTED"];
 
 export function actionsFor(task: Task, role: Role, userId: number): Action[] {
   const actions: Action[] = [];

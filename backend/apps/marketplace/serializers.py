@@ -182,6 +182,7 @@ class TaskListSerializer(serializers.ModelSerializer):
 
 class TaskDetailSerializer(TaskListSerializer):
     state_history = TaskStateHistorySerializer(many=True, read_only=True)
+    confirm_deadline = serializers.SerializerMethodField()
     offers = TaskOfferSerializer(many=True, read_only=True)
     category_data_spec = serializers.JSONField(source="category.required_fields", read_only=True)
 
@@ -200,10 +201,19 @@ class TaskDetailSerializer(TaskListSerializer):
             "accepted_offer",
             "published_at",
             "unreachable_flagged_at",
+            "confirm_deadline",
             "updated_at",
             "state_history",
             "offers",
         ]
+
+
+    def get_confirm_deadline(self, obj) -> str | None:
+        """When the customer's window to confirm the delivery runs out."""
+        from apps.marketplace.state_service import delivery_confirm_deadline
+
+        deadline = delivery_confirm_deadline(obj)
+        return deadline.isoformat() if deadline else None
 
 
 class TransitionSerializer(serializers.Serializer):

@@ -134,6 +134,11 @@ SERVICE_FEE_PIASTERS = env_int("SERVICE_FEE_PIASTERS", 0)
 OFFER_MIN_PIASTERS = env_int("OFFER_MIN_PIASTERS", 2_000)
 OFFER_MAX_PIASTERS = env_int("OFFER_MAX_PIASTERS", 100_000)
 OFFER_WINDOW_HOURS = env_int("OFFER_WINDOW_HOURS", 24)
+#: How long a customer has to confirm a delivery before the task is considered
+#: stale. Nothing closes the task automatically yet; the number is the promise
+#: the interface makes to the customer and the executor, and it is the owner's
+#: to change.
+DELIVERY_CONFIRM_HOURS = env_int("DELIVERY_CONFIRM_HOURS", 72)
 OFFER_TTL_MINUTES = env_int("OFFER_TTL_MINUTES", 720)
 OFFER_MAX_ACTIVE_PER_EXECUTOR = env_int("OFFER_MAX_ACTIVE_PER_EXECUTOR", 10)
 OFFER_MAX_ETA_MINUTES = env_int("OFFER_MAX_ETA_MINUTES", 240)

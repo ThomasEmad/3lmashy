@@ -22,6 +22,8 @@ type Earnings = {
   running_piasters: number;
   held_count: number;
   held_piasters: number;
+  cancelled_count?: number;
+  cancelled_piasters?: number;
   rows: EarningRow[];
 };
 
@@ -71,6 +73,15 @@ export default async function EarningsPage() {
               <p className="num mt-1 text-2xl font-bold">{money(data.running_piasters)}</p>
               <p className="mt-1 text-[11px] text-muted">{data.running_count} مشوار لسه مخلصش</p>
             </Card>
+            {(data.cancelled_count ?? 0) > 0 ? (
+              <Card className="text-center">
+                <p className="text-xs text-muted">اتلغى</p>
+                <p className="num mt-1 text-2xl font-bold text-muted">{money(data.cancelled_piasters ?? 0)}</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  {data.cancelled_count} مشوار اتلغى قبل ما يخلص
+                </p>
+              </Card>
+            ) : null}
           </div>
 
           {data.rows.length === 0 ? (
@@ -97,7 +108,9 @@ export default async function EarningsPage() {
                           ? " · خلّص"
                           : row.status === "DISPUTED"
                             ? " · معلّق في نزاع"
-                            : " · لسه شغّال"}
+                            : row.status === "CANCELLED"
+                              ? " · اتلغى"
+                              : " · لسه شغّال"}
                         {row.finished_at ? ` · ${dateTime(row.finished_at)}` : ""}
                       </p>
                     </div>

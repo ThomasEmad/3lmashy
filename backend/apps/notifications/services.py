@@ -52,12 +52,11 @@ def notify_offer_selected(*, task, offer) -> Notification | None:
     )
 
 
-def notify_status_changed(*, task, to_status: str, recipient) -> Notification | None:
-    return notify(
-        recipient,
-        NotificationKind.TASK_STATUS_CHANGED,
-        {"task_id": task.pk, "task_title": task.title, "status": to_status},
-    )
+def notify_status_changed(*, task, to_status: str, recipient, extra: dict | None = None):
+    payload = {"task_id": task.pk, "task_title": task.title, "status": to_status}
+    if extra:
+        payload.update(extra)
+    return notify(recipient, NotificationKind.TASK_STATUS_CHANGED, payload)
 
 
 def notify_verification(*, user) -> Notification | None:

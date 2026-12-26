@@ -24,6 +24,7 @@ from core.exceptions import (
     OTPError,
     ValidationFailed,
 )
+from apps.notifications.services import notify_verification
 from core.statuses import OTPPurpose, UserRole, VerificationStatus
 
 PUBLIC_REGISTRATION_ROLES = (UserRole.CUSTOMER, UserRole.EXECUTOR)
@@ -234,6 +235,8 @@ def verify_otp(
             user.save(
                 update_fields=["email_verified_at", "verification_status", "updated_at"]
             )
+            if user.verification_status == VerificationStatus.VERIFIED:
+                notify_verification(user=user)
         else:
             user = User.objects.filter(phone=normalized).first()
             if user is None:
@@ -242,6 +245,8 @@ def verify_otp(
             if user.verification_status == VerificationStatus.UNVERIFIED:
                 user.verification_status = VerificationStatus.VERIFIED
             user.save(update_fields=["phone_verified_at", "verification_status", "updated_at"])
+            if user.verification_status == VerificationStatus.VERIFIED:
+                notify_verification(user=user)
 
     return otp
 

@@ -31,7 +31,7 @@ const NEXT_STEP: Record<string, { title: string; hint: string; codeKind?: "PICKU
   },
   DELIVERED: {
     title: "الحاجة وصلت",
-    hint: "لو استلمت وحاجتك زي ما هي، قول لنا تحت في التقييم.",
+    hint: "أكد الاستلام لو حاجتك وصلت زي ما هي، وقيّم اللي وصّلهالك تحت.",
   },
 };
 
@@ -56,10 +56,28 @@ export function NextStepCard({ task, role, userId }: { task: Task; role: Role; u
 
   if (role !== "CUSTOMER" || !isCustomer || !step) return null;
 
+  //: The clock on a delivery, in the customer's own words. Nothing closes the
+  //: task automatically yet, so this says what is expected of him rather than
+  //: promising a closure that does not happen.
+  const deadline = task.confirm_deadline ? new Date(task.confirm_deadline) : null;
+  const hoursLeft =
+    deadline && !Number.isNaN(deadline.getTime())
+      ? Math.ceil((deadline.getTime() - Date.now()) / 3_600_000)
+      : null;
+  const deadlineLine =
+    task.status !== "DELIVERED" || hoursLeft === null
+      ? null
+      : hoursLeft > 0
+        ? `المفروض تأكد الاستلام خلال ${hoursLeft} ساعة، ولو في مشكلة افتح نزاع قبل الميعاد.`
+        : "ميعاد التأكيد عدّى. لو في مشكلة افتح نزاع، ولو حاجتك تمام أكد الاستلام.";
+
   return (
     <Card className="space-y-2">
       <p className="text-sm font-bold">{step.title}</p>
       <p className="text-xs leading-5 text-ink-soft">{step.hint}</p>
+      {deadlineLine ? (
+        <p className="rounded-xl bg-sand px-3 py-2 text-[11px] leading-5 text-ink-soft">{deadlineLine}</p>
+      ) : null}
       {step.codeKind ? (
         code ? (
           <div className="mt-1 rounded-xl bg-sand p-3 text-center">

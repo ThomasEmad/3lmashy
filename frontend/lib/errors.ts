@@ -57,6 +57,23 @@ const MESSAGES: Record<string, string> = {
   task_code_missing: "مفيش كود شغّال على المشوار ده دلوقتي. صاحب المشوار يفتح صفحة المشوار ويجيب الكود.",
   server_error: "حصلت مشكلة عندنا. جرّب كمان شوية.",
   request_failed: "مقدرناش نكمّل. جرّب تاني.",
+
+  //: Codes the backend raises that were missing here, so their specific
+  //: sentences never reached a person. backend/tests/test_error_codes.py now
+  //: fails the suite when a backend code has no entry, so this cannot rot.
+  task_not_editable: "المشوار ده اتقفل للتعديل. تقدر تلغيه وتنشر واحد جديد.",
+  not_on_the_way: "البلاغ ده بيشتغل وانت في السكة أو عند الاستلام أو معاك الحاجة.",
+  nudge_too_soon: "بلّغت صاحب المشوار قريب. استنى شوية قبل ما تبعت تاني.",
+  saved_address_limit: "وصلت لأقصى عدد أماكن محفوظة. امسح مكان عشان تضيف غيره.",
+  saved_address_duplicate_label: "عندك مكان محفوظ بنفس الاسم ده. غيّر الاسم.",
+  tracking_not_active: "تتبع المكان بيفتح بعد ما المشوار يبدأ.",
+  channel_required: "اختار طريقة توصلك بيها الكود الأول.",
+  email_already_registered: "الإيميل ده متسجل عندنا. ادخل بحسابك.",
+  google_signin_failed: "الدخول بجوجل مكمّلش. جرّب تاني أو ادخل بالرقم.",
+  google_not_configured: "الدخول بجوجل مش متظبّط على السيرفر لسه.",
+  google_email_unverified: "إيميل جوجل ده مش متأكد عند جوجل نفسه.",
+  totp_challenge_expired: "وقت الكود خلص. اطلب واحد جديد.",
+  totp_challenge_invalid: "الكود مش صح. جرّب تاني.",
 };
 
 const FIELD_LABELS: Record<string, string> = {

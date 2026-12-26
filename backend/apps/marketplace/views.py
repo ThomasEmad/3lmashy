@@ -502,10 +502,15 @@ class MyEarningsView(APIView):
         # finished, so it is counted apart from both "earned" and "still running".
         completed = [row for row in rows if row.task.status == TaskStatus.COMPLETED]
         held = [row for row in rows if row.task.status == TaskStatus.DISPUTED]
+        #: A cancelled task is not work he is still doing. It used to fall into
+        #: the running bucket, so his money screen reported an errand that no
+        #: longer existed as in progress.
+        cancelled = [row for row in rows if row.task.status == TaskStatus.CANCELLED]
         running = [
             row
             for row in rows
-            if row.task.status not in (TaskStatus.COMPLETED, TaskStatus.DISPUTED)
+            if row.task.status
+            not in (TaskStatus.COMPLETED, TaskStatus.DISPUTED, TaskStatus.CANCELLED)
         ]
         month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         this_month = sum(
@@ -522,6 +527,8 @@ class MyEarningsView(APIView):
                 "running_piasters": sum(row.amount_piasters for row in running),
                 "held_count": len(held),
                 "held_piasters": sum(row.amount_piasters for row in held),
+                "cancelled_count": len(cancelled),
+                "cancelled_piasters": sum(row.amount_piasters for row in cancelled),
                 "rows": [
                     {
                         "task_id": row.task_id,
@@ -530,7 +537,7 @@ class MyEarningsView(APIView):
                         "status": row.task.status,
                         "finished_at": row.task.updated_at,
                     }
-                    for row in (completed + held + running)
+                    for row in (completed + held + running + cancelled)
                 ],
             }
         )

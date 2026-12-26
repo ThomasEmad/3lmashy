@@ -100,6 +100,8 @@ export type Task = {
   scheduled_at: string | null;
   //: Set when the executor last told the customer they cannot reach them.
   unreachable_flagged_at?: string | null;
+  //: When the customer's window to confirm a delivery runs out.
+  confirm_deadline?: string | null;
   created_at: string;
   description?: string;
   //: What to do at the door, in the customer's own words.

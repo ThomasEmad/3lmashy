@@ -10,10 +10,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.marketplace.models import Task, TaskStateHistory
+from apps.notifications.services import notify_status_changed
 from core import state_machine
 from core.exceptions import InvalidTransition, NotFound, RoleNotAllowed
 from core.statuses import TaskStatus, UserRole
@@ -27,7 +31,9 @@ CUSTOMER_CANCELLABLE = frozenset(
         TaskStatus.RECEIVING_OFFERS,
         TaskStatus.OFFER_SELECTED,
         TaskStatus.ACCEPTED,
-        TaskStatus.GOING_TO_PICKUP,
+        #: Not GOING_TO_PICKUP: the transition table has no CANCELLED edge from
+        #: there, and the table is the specification. Listing it here only made
+        #: the interface offer a button that the machine refuses.
     }
 )
 
@@ -56,6 +62,79 @@ STAFF_ONLY_SOURCES = frozenset(
         TaskStatus.FAILED_DELIVERY,
     }
 )
+
+
+#: Statuses that carry their own notification, so the generic "the task moved"
+#: does not arrive twice for the same event.
+SELF_NOTIFIED_TARGETS = frozenset(
+    {
+        # The dispute has its own notification with its own payload.
+        TaskStatus.DISPUTED,
+        # Choosing an offer already tells the executor, in more detail than
+        # "the task moved" could.
+        TaskStatus.OFFER_SELECTED,
+        TaskStatus.ACCEPTED,
+    }
+)
+
+
+def _notify_other_side(task, *, from_status: str, to_status: str, actor) -> None:
+    """Tell the person on the other side that the task moved.
+
+    Every status change in the system comes through this module, which is why the
+    notification lives here rather than in each caller: a new caller cannot
+    forget it. Nobody is told about their own action, and a step the platform
+    takes by itself (actor=None) is bookkeeping, not news.
+    """
+    if to_status in SELF_NOTIFIED_TARGETS:
+        return
+    if actor is None or getattr(actor, "pk", None) is None:
+        return
+    role = getattr(actor, "role", "")
+    offer = task.accepted_offer
+    extra = None
+    if to_status == TaskStatus.DELIVERED:
+        # The customer's clock starts when the parcel lands, and the notification
+        # carries the deadline so the sentence can name it.
+        deadline = delivery_confirm_deadline(task)
+        if deadline is not None:
+            extra = {"confirm_deadline": deadline.isoformat()}
+    if role == UserRole.CUSTOMER:
+        if offer is not None:
+            notify_status_changed(
+                task=task, to_status=to_status, recipient=offer.executor, extra=extra
+            )
+        return
+    if role == UserRole.EXECUTOR:
+        notify_status_changed(task=task, to_status=to_status, recipient=task.customer, extra=extra)
+        return
+    if role == UserRole.STAFF:
+        # A staff move is news to both sides.
+        notify_status_changed(task=task, to_status=to_status, recipient=task.customer)
+        if offer is not None:
+            notify_status_changed(task=task, to_status=to_status, recipient=offer.executor)
+
+
+def delivery_confirm_deadline(task: Task):
+    """When the customer's window to confirm a delivery runs out, or None.
+
+    Measured from the moment the task entered DELIVERED, which is on the state
+    history, so it cannot drift from the record of what happened.
+    """
+    if task.status != TaskStatus.DELIVERED:
+        return None
+    hours = getattr(settings, "DELIVERY_CONFIRM_HOURS", 0)
+    if not hours:
+        return None
+    entered = (
+        TaskStateHistory.objects.filter(task=task, to_status=TaskStatus.DELIVERED)
+        .order_by("-created_at")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    if entered is None:
+        return None
+    return entered + timedelta(hours=float(hours))
 
 
 def _assigned_executor_id(task: Task) -> int | None:
@@ -188,6 +267,8 @@ def _apply_locked(
         update_fields.append("published_at")
 
     task.save(update_fields=update_fields)
+
+    _notify_other_side(task, from_status=from_status, to_status=to_status, actor=actor)
 
     return TaskStateHistory.objects.create(
         task=task,
