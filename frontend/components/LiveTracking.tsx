@@ -131,7 +131,13 @@ export function LiveTracking({ task, role, userId }: { task: Task; role: Role; u
       },
       (failure) => {
         stopSharing();
-        setNotice(geoErrorMessage(failure));
+        // Here the only way forward is the browser's own permission; there is
+        // no map search on this card to fall back to.
+        setNotice(
+          (failure as GeolocationPositionError).code === 1
+            ? "مش مسموح لنا نعرف مكانك، فمش بنقدر نشاركه. لو عايز، اسمح بالموقع من إعدادات المتصفح وجرّب تاني."
+            : geoErrorMessage(failure),
+        );
       },
       { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
     );
