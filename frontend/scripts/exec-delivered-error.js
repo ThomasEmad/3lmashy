@@ -1,0 +1,20 @@
+const puppeteer = require("puppeteer-core");
+const TASK = process.env.TASK_ID, BASE = "https://3lmashy.vercel.app";
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  p.on("console", m => { if (m.type() === "error") console.log("CONSOLE:", m.text().slice(0, 600)); });
+  p.on("pageerror", e => console.log("PAGEERROR:", String(e).slice(0, 800)));
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
+  await p.type('input[type="tel"], #phone', "01000000032", { delay: 8 });
+  await p.type('input[type="password"]', "Exec2Test!2026", { delay: 8 });
+  await Promise.all([p.waitForNavigation({ waitUntil: "networkidle2" }).catch(()=>{}), p.click('button[type="submit"]')]);
+  await new Promise(r => setTimeout(r, 1500));
+  const resp = await p.goto(`${BASE}/tasks/${TASK}`, { waitUntil: "networkidle2" });
+  await new Promise(r => setTimeout(r, 3000));
+  console.log("status:", resp.status());
+  console.log("BODY:", await p.evaluate(() => document.body.innerText.slice(0, 300)));
+  await p.screenshot({ path: "/downloads/handover-11-exec-error.png" });
+  await b.close();
+})();

@@ -47,14 +47,17 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const actions = actionsFor(task, role, userId);
-
-  if (actions.length === 0) return null;
-
   // Pickup and delivery hand something over: the executor types the customer's
   // code. The button opens the field instead of firing straight away.
   const [pendingHandover, setPendingHandover] = useState<string | null>(null);
   const [handoverCode, setHandoverCode] = useState("");
+
+  const actions = actionsFor(task, role, userId);
+
+  // Every hook runs before this line. Returning early above the two hand-over
+  // hooks made React see fewer hooks after a status change and crash the page
+  // with "a client-side exception has occurred" right after a successful step.
+  if (actions.length === 0) return null;
 
   async function run(status: string) {
     if ((status === "PICKED_UP" || status === "DELIVERED") && pendingHandover !== status) {
