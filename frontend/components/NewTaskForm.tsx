@@ -358,7 +358,8 @@ export function NewTaskForm() {
         </Field>
         {weightBand ? (
           <p className="rounded-xl bg-sand p-3 text-xs leading-6 text-ink-soft">
-            الوزن ده <span className="font-bold">{weightBand.label}</span> — {weightBand.hint}
+            الوزن ده <span className="font-bold">{Number(weightKg)} كجم</span> ·{" "}
+            <span className="font-bold">{weightBand.label}</span> — {weightBand.hint}
           </p>
         ) : null}
         <div>
@@ -470,7 +471,9 @@ export function NewTaskForm() {
             <p className="mt-1 text-xs text-ink-soft">
               {suggestion.distance_km} كم
               {(suggestion as { distance_source?: string }).distance_source === "straight" ? " (خط مستقيم)" : ""}
-              {" · "}وزن {isCustom ? "مخصص" : (bandFor(Number(weightKg))?.label ?? "—")}
+              {" · "}
+              {Number(weightKg) > 0 ? `${Number(weightKg)} كجم · ` : ""}
+              وزن {isCustom ? "مخصص" : (bandFor(Number(weightKg))?.label ?? "—")}
               {" · "}حجم {SIZES.find((item) => item.value === size)?.label}
             </p>
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
@@ -480,6 +483,7 @@ export function NewTaskForm() {
               </li>
               <li>
                 × معامل الوزن {weightMultiplier} — وزن {isCustom ? "مخصص" : bandFor(Number(weightKg))?.label}
+                {Number(weightKg) > 0 ? ` (${Number(weightKg)} كجم)` : ""}
               </li>
               <li>× معامل الحجم {sizeMultiplier} — حجم {SIZES.find((item) => item.value === size)?.label}</li>
               {(suggestion as { custom_request?: boolean }).custom_request ? (

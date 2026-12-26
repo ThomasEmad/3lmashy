@@ -7,7 +7,7 @@ const buttonStyles: Record<ButtonVariant, string> = {
   primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-300",
   secondary: "bg-surface text-brand-700 border border-brand-300 hover:bg-brand-50",
   ghost: "bg-transparent text-ink-soft hover:bg-line/50",
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  danger: "border border-red-300 bg-transparent text-red-700 hover:bg-red-50",
 };
 
 const base =
