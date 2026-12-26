@@ -194,7 +194,18 @@ REST_FRAMEWORK = {
     # throttle bucket on the proxy's own address, which turns a per-IP limit
     # into one shared bucket for the whole site.
     "NUM_PROXIES": 1,
+    # Every endpoint gets a ceiling, not just the auth ones. A free instance is
+    # one small process: a client that loops, or a script that scrapes, would
+    # take the site down for everyone. These are far above what a person does -
+    # the busiest screen polls once every 12 seconds - and far below what a
+    # runaway client does.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
     "DEFAULT_THROTTLE_RATES": {
+        "anon": "60/min",
+        "user": "300/min",
         "otp_send": "10/hour",
         "otp_verify": "30/hour",
         "login": "30/hour",
