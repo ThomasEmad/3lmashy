@@ -331,14 +331,22 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                 </div>
 
                 <div className="mt-3">
-                  <Button
-                    type="button"
-                    onClick={() => choose(offer.id)}
-                    disabled={busy || task.status !== "RECEIVING_OFFERS"}
-                    className="w-full sm:w-auto"
-                  >
-                    اختار العرض ده
-                  </Button>
+                  {accepted && accepted.id === offer.id ? (
+                    <p className="rounded-xl bg-brand-50 px-3 py-2 text-center text-xs font-bold text-brand-700">
+                      العرض المختار
+                    </p>
+                  ) : accepted ? (
+                    <p className="px-1 text-[11px] text-muted">العروض التانية اتقفلت لما اخترت.</p>
+                  ) : (
+                    <Button
+                      type="button"
+                      onClick={() => choose(offer.id)}
+                      disabled={busy || task.status !== "RECEIVING_OFFERS"}
+                      className="w-full sm:w-auto"
+                    >
+                      اختار العرض ده
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}

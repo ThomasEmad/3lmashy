@@ -1,0 +1,22 @@
+const puppeteer = require("puppeteer-core");
+const BASE = "https://3lmashy.vercel.app";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const id = process.argv[2] || "21";
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  p.on("pageerror", e => console.log("PAGEERROR:", String(e).slice(0,200)));
+  p.on("response", async (r) => { if (["POST","PATCH"].includes(r.request().method())) { let t=""; try{t=await r.text();}catch(e){} console.log("RES", r.status(), r.url().slice(30,110), t.slice(0,160)); } });
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
+  await p.type("#phone", "01000000021"); await p.type("#password", "MashyTest!2026");
+  await p.click("button[type=submit]"); await sleep(4000);
+  await p.goto(`${BASE}/tasks/${id}`, { waitUntil: "networkidle2" }); await sleep(2500);
+  const clicked = await p.evaluate(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.includes("اختار العرض ده")); if (b) { b.scrollIntoView({block:"center"}); b.click(); return true; } return false; });
+  console.log("accept clicked:", clicked);
+  await sleep(5000);
+  const txt = await p.evaluate(() => document.body.innerText.replace(/\n+/g," | ").slice(0, 700));
+  console.log("AFTER ACCEPT:", txt);
+  await p.screenshot({ path: "/downloads/walk-10-accepted.png", fullPage: true });
+  await b.close();
+})();
