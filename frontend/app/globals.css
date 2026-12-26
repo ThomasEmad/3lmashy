@@ -159,11 +159,15 @@
   height: 9px;
   border-radius: 999px;
   background: var(--accent);
-  box-shadow: 0 0 0 2px rgba(6, 18, 31, 0.75);
+  box-shadow: none;
+  border: 1px solid var(--page);
   overflow: hidden;
   color: transparent;
   font-size: 0;
 }
+/*: A place dot is not a control a person tabs to; the browser's focus ring was
+   the one stray colour on the map, so the dot itself is the only mark. */
+.leaflet-marker-icon:focus, .leaflet-marker-icon:focus-visible { outline: none !important; box-shadow: none !important; }
 .map-place:hover span {
   width: auto;
   height: auto;
