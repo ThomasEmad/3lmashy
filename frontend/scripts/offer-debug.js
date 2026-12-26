@@ -1,0 +1,34 @@
+const puppeteer = require("puppeteer-core");
+const BASE = "https://3lmashy.vercel.app";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  p.on("request", (r) => { if (["POST","PATCH","PUT"].includes(r.method())) console.log("REQ", r.method(), r.url(), (r.postData()||"").slice(0,200)); });
+  p.on("response", async (r) => { if (["POST","PATCH","PUT"].includes(r.request().method())) { let t=""; try{t=await r.text();}catch(e){} console.log("RES", r.status(), r.url().slice(0,120), t.slice(0,300)); } });
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
+  await p.type("#phone", "01000000031"); await p.type("#password", "Exec1Test!2026");
+  await p.click("button[type=submit]"); await sleep(4000);
+  await p.goto(`${BASE}/tasks/21`, { waitUntil: "networkidle2" }); await sleep(2500);
+  const price = await p.$('form input[inputmode="decimal"]');
+  await price.click(); await price.type("65");
+  const sel = await p.evaluate(() => {
+    const s = document.querySelector("form select");
+    if (!s) return "no select";
+    const opts = [...s.options].map(o => o.value);
+    s.value = opts[1] ?? opts[0];
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+    return s.value;
+  });
+  console.log("eta value:", sel);
+  await sleep(500);
+  const btn = await p.evaluate(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.includes("ابعت العرض")); if (b) { b.scrollIntoView({block:"center"}); b.click(); return true; } return false; });
+  console.log("clicked:", btn);
+  await sleep(5000);
+  const alerts = await p.evaluate(() => [...document.querySelectorAll('[role="alert"], .text-red-700, .text-danger')].map(x=>x.textContent.trim()).join(" || "));
+  console.log("ALERTS:", alerts || "(none)");
+  const body = await p.evaluate(() => document.body.innerText.match(/العروض[\s\S]{0,300}/)?.[0].replace(/\n/g," | ") ?? "");
+  console.log("SECTION:", body);
+  await b.close();
+})();

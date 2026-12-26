@@ -61,7 +61,9 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState<string>((task.budget_piasters / 100).toFixed(0));
+  // Starts empty. Prefilling it with the customer's budget meant an executor who
+  // typed their own price got the two numbers glued together: 61 + 65 = 6165.
+  const [amount, setAmount] = useState<string>("");
   const [eta, setEta] = useState<string>("30");
   const [message, setMessage] = useState<string>("");
 
@@ -188,6 +190,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 inputMode="decimal"
+                placeholder={`الميزانية ${(task.budget_piasters / 100).toFixed(0)} ج.م`}
                 required
               />
             </label>
