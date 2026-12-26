@@ -72,6 +72,7 @@ export function TaskCard({
           {weight ? <span className="chip bg-sand-deep text-ink-soft">{weight} كجم</span> : null}
           {size ? <span className="chip bg-sand-deep text-ink-soft">{size}</span> : null}
           {task.is_custom_request ? <span className="chip bg-saffron-100 text-saffron-600">طلب مخصص</span> : null}
+          {task.is_demo ? <span className="chip bg-saffron-100 text-saffron-600">تجريبي</span> : null}
           {when ? <span className="chip bg-surface text-muted">{when}</span> : null}
         </div>
       </Link>

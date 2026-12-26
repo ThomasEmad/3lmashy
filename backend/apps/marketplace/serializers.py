@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings
 from rest_framework import serializers
 
 from apps.marketplace.models import (
@@ -107,6 +108,15 @@ class TaskCreateSerializer(serializers.Serializer):
     )
 
 
+DEMO_PHONE_PREFIX = getattr(settings, "DEMO_PHONE_PREFIX", "+2010000000")
+
+
+def is_demo_owner(task) -> bool:
+    """True when the task belongs to one of the reserved demo accounts."""
+    phone = getattr(getattr(task, "customer", None), "phone", "") or ""
+    return phone.startswith(DEMO_PHONE_PREFIX)
+
+
 class TaskListSerializer(serializers.ModelSerializer):
     category_slug = serializers.CharField(source="category.slug", read_only=True)
     category_name_ar = serializers.CharField(source="category.name_ar", read_only=True)
@@ -114,6 +124,10 @@ class TaskListSerializer(serializers.ModelSerializer):
     order_value_egp = serializers.SerializerMethodField()
     customer_name = serializers.SerializerMethodField()
     agreed_amount_piasters = serializers.SerializerMethodField()
+    #: Demo data is data created by one of the reserved demo accounts, not a
+    #: string scattered through the text: the flag follows the owner, so every
+    #: screen can label it and one query can find all of it.
+    is_demo = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
@@ -126,6 +140,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             "category_name_ar",
             "customer",
             "customer_name",
+            "is_demo",
             "budget_piasters",
             "budget_egp",
             "order_value_piasters",
@@ -163,6 +178,9 @@ class TaskListSerializer(serializers.ModelSerializer):
         if accepted is not None and getattr(accepted, "executor_id", None) == user.id:
             return obj.customer.name
         return ""
+
+    def get_is_demo(self, obj: Task) -> bool:
+        return is_demo_owner(obj)
 
     def get_agreed_amount_piasters(self, obj: Task) -> int | None:
         """What the customer and the executor actually agreed, once they have.
