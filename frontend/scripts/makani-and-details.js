@@ -86,25 +86,44 @@ const stripText = () =>
   const p4 = await login(b);
   await p4.goto(BASE + "/", { waitUntil: "domcontentloaded", timeout: 45000 });
   await sleep(7000);
+  //: Scroll the page once, then measure, then tap: measuring before the scroll
+  //: settles gives coordinates for where the pin used to be.
+  await p4.evaluate(() => {
+    const pins = [...document.querySelectorAll(".map-pin")];
+    const target = pins.find((pin) => {
+      const r = pin.getBoundingClientRect();
+      return r.top > 140 && r.bottom < 600;
+    });
+    (target || pins[0])?.scrollIntoView({ block: "center" });
+  });
+  await sleep(1200);
   const tapped = await p4.evaluate(() => {
-    const pin = document.querySelector(".map-pin");
-    if (!pin) return "no-pin";
-    const r = pin.getBoundingClientRect();
-    return JSON.stringify({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + 15) });
+    const pins = [...document.querySelectorAll(".map-pin")];
+    for (const pin of pins) {
+      const r = pin.getBoundingClientRect();
+      if (r.top > 120 && r.bottom < 640) {
+        const x = Math.round(r.x + r.width / 2);
+        const y = Math.round(r.top + 10);
+        const hit = document.elementFromPoint(x, y);
+        return JSON.stringify({ x, y, inPin: Boolean(hit && hit.closest(".map-pin")) });
+      }
+    }
+    return "no-clear-pin";
   });
   console.log("PIN:", tapped);
   const coords = JSON.parse(tapped);
   if (typeof coords === "object") {
     await p4.touchscreen.tap(coords.x, coords.y);
-    await sleep(2000);
-    const before = p4.url();
+    await sleep(2500);
+    console.log("CARD_OPEN:", await p4.evaluate(() => document.body.innerText.includes("اقفل الكارت")));
+    await p4.screenshot({ path: "/downloads/details-card-open.png" });
     await p4.evaluate(() => {
       const el = [...document.querySelectorAll("button")].find((x) => (x.textContent || "").includes("شوف تفاصيل الطلب"));
       el?.click();
     });
-    await sleep(4000);
-    console.log("DETAILS_BEFORE:", before, "AFTER:", p4.url());
-    console.log("DETAILS_TEXT:", JSON.stringify(await p4.evaluate(() => document.body.innerText.replace(/\n+/g, " | ").slice(0, 300))));
+    await sleep(4500);
+    console.log("AFTER:", p4.url());
+    console.log("DETAILS_TEXT:", JSON.stringify(await p4.evaluate(() => document.body.innerText.replace(/\n+/g, " | ").slice(0, 220))));
     await p4.screenshot({ path: "/downloads/details-from-map-card.png" });
   }
 

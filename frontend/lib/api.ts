@@ -64,6 +64,17 @@ export async function getTasks(query = ""): Promise<Task[]> {
   return result.ok && result.data ? result.data.results : [];
 }
 
+/**
+ * The list as a visitor sees it: every open task, with no session attached.
+ *
+ * The live map draws exactly this list, so a screen that has to agree with the
+ * map has to ask the same question the map asks.
+ */
+export async function getOpenTasks(query = ""): Promise<Task[]> {
+  const result = await request<Paginated<Task>>(`/api/v1/tasks/${query}`, "");
+  return result.ok && result.data ? result.data.results : [];
+}
+
 /** One page of tasks with the count and the next link, for lists that grow. */
 export async function getTasksPage(query = ""): Promise<Paginated<Task>> {
   const result = await apiGet<Paginated<Task>>(`/api/v1/tasks/${query}`);

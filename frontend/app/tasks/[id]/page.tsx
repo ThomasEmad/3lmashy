@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getCurrentUser, getTask } from "@/lib/api";
+import { getCurrentUser, getOpenTasks, getTask } from "@/lib/api";
 import { StatusChip } from "@/components/StatusChip";
 import { Timeline } from "@/components/Timeline";
 import { NextStepCard } from "@/components/NextStepCard";
@@ -13,6 +13,7 @@ import { HandoverPanel } from "@/components/HandoverPanel";
 import { DisputePanel } from "@/components/DisputePanel";
 import { RatingCard } from "@/components/RatingCard";
 import { LiveTracking } from "@/components/LiveTracking";
+import { TaskPreview } from "@/components/TaskPreview";
 import { Card } from "@/components/ui";
 import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
 
@@ -24,7 +25,15 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   if (!user) redirect("/login");
 
   const task = await getTask(id);
-  if (!task) notFound();
+  if (!task) {
+    //: The map shows every open task to everyone, so a tap on a pin can land on
+    //: a task this person is not party to. That is a preview, not a 404: the
+    //: API refuses the full record, and the public fields come from the list.
+    const open = await getOpenTasks("?page_size=60");
+    const publicCopy = open.find((candidate) => String(candidate.id) === String(id));
+    if (!publicCopy) notFound();
+    return <TaskPreview task={publicCopy} />;
+  }
 
   const history = task.state_history ?? [];
   const acceptedOffer = task.offers?.find((offer) => offer.id === task.accepted_offer);
