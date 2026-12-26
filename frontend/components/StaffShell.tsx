@@ -16,6 +16,7 @@ export function StaffShell({
     { href: "/staff", label: "نظرة عامة" },
     { href: "/staff/tasks", label: "المشاوير" },
     { href: "/staff/users", label: "الناس" },
+    { href: "/staff/disputes", label: "النزاعات" },
   ];
   return (
     <div className="container-page">

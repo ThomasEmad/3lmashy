@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.audit.serializers import (
+    AdminDisputeSerializer,
     AdminTaskDetailSerializer,
     AdminTaskListSerializer,
     AdminUserSerializer,
@@ -19,6 +20,7 @@ from apps.audit.serializers import (
 from apps.audit.services import intervene_on_task, record_audit
 from apps.catalog.models import Category
 from apps.marketplace.models import Task
+from apps.trust.models import Dispute
 from core.exceptions import NotFound
 from core.permissions import IsStaffMember, require_role
 from core.statuses import TaskStatus, UserRole, VerificationStatus
@@ -210,3 +212,16 @@ class AuditLogListView(StaffListAPIView):
         if entity_type:
             queryset = queryset.filter(entity_type=entity_type)
         return queryset.order_by("-created_at", "-id")
+
+
+class AdminDisputeListView(StaffListAPIView):
+    """Disputes waiting for a decision, newest first."""
+
+    serializer_class = AdminDisputeSerializer
+
+    def get_queryset(self):
+        status_filter = self.request.query_params.get("status", "OPEN")
+        rows = Dispute.objects.select_related("task", "opened_by").order_by("-created_at")
+        if status_filter and status_filter.upper() != "ALL":
+            rows = rows.filter(status=status_filter.upper())
+        return rows

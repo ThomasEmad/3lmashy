@@ -5,6 +5,7 @@ from rest_framework import serializers
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.marketplace.serializers import TaskDetailSerializer, TaskListSerializer
+from apps.trust.models import Dispute
 from core.statuses import TaskStatus
 
 
@@ -65,3 +66,36 @@ class AuditLogSerializer(serializers.ModelSerializer):
             "reason",
             "created_at",
         ]
+
+
+class AdminDisputeSerializer(serializers.ModelSerializer):
+    """One dispute as the staff console reads it."""
+
+    task_title = serializers.CharField(source="task.title", read_only=True)
+    task_status = serializers.CharField(source="task.status", read_only=True)
+    opened_by_name = serializers.SerializerMethodField()
+    opened_by_phone = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Dispute
+        fields = [
+            "id",
+            "task",
+            "task_title",
+            "task_status",
+            "opened_by",
+            "opened_by_name",
+            "opened_by_phone",
+            "category",
+            "description",
+            "status",
+            "resolution",
+            "resolved_at",
+            "created_at",
+        ]
+
+    def get_opened_by_name(self, obj) -> str | None:
+        return obj.opened_by.name if obj.opened_by_id else None
+
+    def get_opened_by_phone(self, obj) -> str | None:
+        return obj.opened_by.phone if obj.opened_by_id else None

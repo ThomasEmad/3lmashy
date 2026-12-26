@@ -167,3 +167,22 @@ def test_a_closed_dispute_cannot_be_closed_twice(delivered_task, customer):
             note="محاولة تانية بعد ما قفلناه خلاص.",
         )
     assert "dispute_closed" in str(getattr(caught.value, "code", "")) or "already" in str(caught.value).lower()
+
+
+def test_staff_see_open_disputes_in_the_console(delivered_task, customer):
+    task, _ = delivered_task
+    client_for(customer).post(
+        f"/api/v1/tasks/{task.pk}/disputes/",
+        {"category": "DAMAGED_ITEM", "details": DETAILS},
+        format="json",
+    )
+    staff = StaffFactory()
+    response = client_for(staff).get("/api/v1/admin/disputes/")
+    assert response.status_code == 200, response.json()
+    rows = response.json()["results"] if isinstance(response.json(), dict) else response.json()
+    assert any(row["task"] == task.pk for row in rows)
+
+
+def test_a_customer_cannot_read_the_dispute_queue(delivered_task, customer):
+    response = client_for(customer).get("/api/v1/admin/disputes/")
+    assert response.status_code in {403, 401}

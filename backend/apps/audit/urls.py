@@ -16,5 +16,6 @@ urlpatterns = [
         CategoryActivationView.as_view(),
         name="category-activation",
     ),
+    path("disputes/", views.AdminDisputeListView.as_view(), name="dispute-list"),
     path("audit-log/", views.AuditLogListView.as_view(), name="audit-log"),
 ]
