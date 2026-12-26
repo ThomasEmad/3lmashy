@@ -116,17 +116,69 @@ export function shortDate(value: string | null | undefined): string {
  * This maps them for display only; a reason typed by a person is shown exactly
  * as typed, and the stored history is never rewritten.
  */
+/** PRD 12.1, in the words people actually use. */
+export const DISPUTE_CATEGORY_LABELS: Record<string, string> = {
+  MISSING_ITEM: "حاجة ناقصة",
+  DAMAGED_ITEM: "حاجة اتكسرت أو اتخربت",
+  INCORRECT_PURCHASE: "جاب حاجة غلط",
+  FAILED_DELIVERY: "محدش وصّل",
+  UNAUTHORIZED_SPENDING: "صرف من غير إذني",
+  DELAYED_EXECUTION: "اتأخر كتير",
+  MISCONDUCT: "تعامل وحش",
+  SUSPECTED_FRAUD: "حاسس إن فيه نصب",
+};
+
+/** Every reason the system writes into a task's history, in English, and what
+ *  the page says instead. A new one added on the server belongs here too. */
 export const SYSTEM_REASON_LABELS: Record<string, string> = {
   "Task created": "تم إنشاء الطلب",
   "Customer published the task": "نشر العميل الطلب",
   "Offers opened": "بدأ استقبال العروض",
   "Offer selected": "تم اختيار عرض المنفّذ",
   "Executor accepted the task": "استلم المنفّذ الطلب",
+  "Customer selected an offer": "اختار العميل عرض المنفّذ",
+  "Selected offer accepted": "تم قبول العرض المختار",
 };
 
+const ARABIC_TEXT = /[\u0600-\u06FF]/;
+
+/**
+ * A stored reason, as the page says it.
+ *
+ * The record keeps what was written: system steps in English, and a person's
+ * own words in Arabic. The page says the Arabic line for a known system step,
+ * keeps a person's words exactly as he wrote them, and - for anything else,
+ * including a system step nobody has mapped yet - says a neutral line instead
+ * of leaking English onto an Arabic page.
+ */
 export function reasonLabel(reason: string): string {
-  if (!reason) return "";
-  return SYSTEM_REASON_LABELS[reason.trim()] ?? reason;
+  const text = (reason ?? "").trim();
+  if (!text) return "";
+
+  // A dispute being resolved: "dispute 12: <the staff note>".
+  const resolved = text.match(/^dispute (\d+):\s*([\s\S]*)$/i);
+  if (resolved) {
+    const note = resolved[2].trim();
+    return `نزاع #${resolved[1]}${note ? ` · ${note}` : ""}`;
+  }
+
+  // A dispute being opened: "<CATEGORY>: <what the person wrote>".
+  const coded = text.match(/^([A-Z_]{3,}):\s*([\s\S]*)$/);
+  if (coded) {
+    const label = DISPUTE_CATEGORY_LABELS[coded[1]];
+    if (label) {
+      const note = coded[2].trim();
+      return note ? `${label} · ${note}` : label;
+    }
+  }
+
+  const known = SYSTEM_REASON_LABELS[text];
+  if (known) return known;
+
+  // Arabic is somebody's own words: shown as written, never rewritten.
+  if (ARABIC_TEXT.test(text)) return text;
+
+  return "خطوة في الطلب";
 }
 
 export function fieldValueLabel(value: unknown): string {

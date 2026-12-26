@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Select, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
+import { DISPUTE_CATEGORY_LABELS } from "@/lib/format";
 import type { Role, Task } from "@/lib/types";
 
 type DisputeRow = {
@@ -19,17 +20,6 @@ type DisputeRow = {
   created_at: string;
 };
 
-// PRD 12.1, in the words people actually use.
-const CATEGORIES: Record<string, string> = {
-  MISSING_ITEM: "حاجة ناقصة",
-  DAMAGED_ITEM: "حاجة اتكسرت أو اتخربت",
-  INCORRECT_PURCHASE: "جاب حاجة غلط",
-  FAILED_DELIVERY: "محدش وصّل",
-  UNAUTHORIZED_SPENDING: "صرف من غير إذني",
-  DELAYED_EXECUTION: "اتأخر كتير",
-  MISCONDUCT: "تعامل وحش",
-  SUSPECTED_FRAUD: "حاسس إن فيه نصب",
-};
 
 const MIN_DETAILS = 15;
 
@@ -103,7 +93,7 @@ export function DisputePanel({ task, role, userId }: { task: Task; role: Role; u
           {rows.map((row) => (
             <li key={row.id} className="rounded-xl border border-line p-4 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-bold">{CATEGORIES[row.category] ?? "نزاع"}</span>
+                <span className="text-sm font-bold">{DISPUTE_CATEGORY_LABELS[row.category] ?? "نزاع"}</span>
                 <span className="rounded-full bg-sand px-2 py-0.5 text-[11px] text-ink-soft">
                   {row.status === "OPEN" ? "مفتوح — بنراجعه" : "اتقفل"}
                 </span>
@@ -128,7 +118,7 @@ export function DisputePanel({ task, role, userId }: { task: Task; role: Role; u
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-ink-soft">إيه اللي حصل؟</span>
             <Select value={category} onChange={(event) => setCategory(event.target.value)}>
-              {Object.entries(CATEGORIES).map(([value, label]) => (
+              {Object.entries(DISPUTE_CATEGORY_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
