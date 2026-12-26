@@ -53,7 +53,9 @@ async function pickPlace(page, query) {
   await sleep(2000);
 
   // destination
-  await p.evaluate(() => { const btns=[...document.querySelectorAll("button")].filter(x=>x.textContent.includes("حدد على الخريطة")); if (btns[1]) btns[1].click(); });
+  const beforeDest = await p.evaluate(() => [...document.querySelectorAll("button")].filter(x=>x.textContent.includes("حدد على الخريطة")).length);
+  console.log("map buttons before destination:", beforeDest);
+  await p.evaluate(() => { const btns=[...document.querySelectorAll("button")].filter(x=>x.textContent.includes("حدد على الخريطة")); const b = btns[btns.length-1]; if (b) { b.scrollIntoView({block:"center"}); b.click(); } });
   await sleep(3500);
   await p.evaluate(() => { const b=[...document.querySelectorAll('[role="dialog"] button')].find(x=>x.textContent.includes("مش لاقي المكان")); if (b) b.click(); });
   await sleep(1200);
@@ -64,6 +66,7 @@ async function pickPlace(page, query) {
   await sleep(2500);
   await p.evaluate(() => { const b=[...document.querySelectorAll('[role="dialog"] button')].find(x=>x.textContent.includes("أكد المكان")); if (b) b.click(); });
   await sleep(2000);
+  console.log("pins set:", await p.evaluate(() => document.body.innerText.includes("لسه محددتش المكان")));
 
   // weight + size
   await p.evaluate(() => { const el=document.querySelector("#weight"); if (el) { el.scrollIntoView({block:"center"}); } });
