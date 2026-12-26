@@ -4,7 +4,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGES = [
   ["home", "/", false],
   ["available", "/available", true],
-  ["task-detail", "/tasks/22", true],
+  ["task-detail", "/tasks/26", true],
   ["earnings", "/earnings", true],
 ];
 (async () => {
@@ -24,7 +24,7 @@ const PAGES = [
       await cdp.send("Network.clearBrowserCache");
     }
     const t0 = Date.now();
-    await p.goto(`${BASE}${path}`, { waitUntil: "load" });
+    await p.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 45000 });
     const loadMs = Date.now() - t0;
     await sleep(1200);
     const stats = await p.evaluate(() => {

@@ -53,6 +53,9 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
   const fresh = recently(task.unreachable_flagged_at);
   const canSendAgain = !within(task.unreachable_flagged_at, NUDGE_COOLDOWN_MINUTES);
 
+  //: A finished task has nobody to chase: the note would sit on a completed
+  //: errand telling the customer to cancel something that already happened.
+  if (!FLAGGABLE.includes(task.status)) return null;
   if (!canFlag && !fresh) return null;
 
   async function flag() {
