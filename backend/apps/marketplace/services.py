@@ -61,7 +61,16 @@ from core.money import (
     egp_to_piasters,
 )
 from core.permissions import require_role
-from core.statuses import DisputeCategory, DisputeStatus, OfferStatus, TaskStatus, UserRole, VerificationStatus
+from core.statuses import (
+    CUSTOM_WEIGHT_OVER_KG,
+    DisputeCategory,
+    DisputeStatus,
+    OfferStatus,
+    TaskStatus,
+    UserRole,
+    VerificationStatus,
+    weight_class_for,
+)
 
 EXECUTOR_VISIBLE_STATUSES = (TaskStatus.PUBLISHED, TaskStatus.RECEIVING_OFFERS)
 
@@ -114,6 +123,8 @@ def create_task(
     scheduled_at=None,
     budget_egp: Any,
     approved_purchase_amount_egp: Any = Decimal("0.00"),
+    weight_kg=None,
+    size_class: str = "SMALL",
 ) -> Task:
     """Create a task in CREATED status after every business rule passes."""
     require_role(customer, UserRole.CUSTOMER)
@@ -125,6 +136,24 @@ def create_task(
         raise ValidationFailed(
             "Choose an active service category.", details={"field": "category"}
         )
+
+    # The owner's weight bands. A weight is required, because the suggestion and
+    # the band both hang off it.
+    # The API requires a weight (the serializer enforces it). This default only
+    # covers internal callers — the seed and the tests — so an old code path
+    # cannot create a task whose price was never grounded in anything.
+    if weight_kg is None:
+        weight_kg = Decimal("3")
+    try:
+        weight_kg = Decimal(str(weight_kg))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValidationFailed("اكتب الوزن بالكيلو بالأرقام.", details={"field": "weight_kg"})
+    if weight_kg < 0:
+        raise ValidationFailed("الوزن مش ممكن يكون بالسالب.", details={"field": "weight_kg"})
+    # Above the top band the errand is not refused: it is flagged as a custom
+    # request, priced on the weight that was entered, and keeps its category so
+    # the category's own questions still make sense.
+    is_custom_request = weight_kg > CUSTOM_WEIGHT_OVER_KG
 
     cleaned_title = (title or "").strip()
     if len(cleaned_title) < 3:
@@ -201,6 +230,10 @@ def create_task(
         destination_lat=destination_lat,
         destination_lng=destination_lng,
         scheduled_at=scheduled_at,
+        weight_kg=weight_kg,
+        weight_class=weight_class_for(weight_kg),
+        size_class=size_class if size_class in {"SMALL", "MEDIUM", "LARGE"} else "SMALL",
+        is_custom_request=is_custom_request,
         budget_piasters=budget_piasters,
         approved_purchase_amount_piasters=approved_purchase_piasters,
         commission_rate_bps=commission_rate_bps,

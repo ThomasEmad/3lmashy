@@ -95,6 +95,54 @@ class LedgerKind(models.TextChoices):
     REIMBURSEMENT = "REIMBURSEMENT", "Purchase reimbursement"
 
 
+class WeightClass(models.TextChoices):
+    """Weight bands, in kilograms, as the owner set them.
+
+    صغير up to 5 kg, متوسط 5 to 12, تقيل 12 to 20. Each band is half-open so a
+    boundary weight lands in exactly one. Anything over 20 kg is not refused: it
+    becomes a custom request, priced on the weight the customer entered.
+    """
+
+    SMALL = "SMALL", "Small"
+    MEDIUM = "MEDIUM", "Medium"
+    HEAVY = "HEAVY", "Heavy"
+    CUSTOM = "CUSTOM", "Custom request"
+
+
+#: Upper bound of each band in kilograms, exclusive, except the last.
+WEIGHT_BANDS = (
+    (WeightClass.SMALL, 5),
+    (WeightClass.MEDIUM, 12),
+    (WeightClass.HEAVY, 20),
+)
+
+#: Above this the errand stops being a standard task and becomes a custom one.
+CUSTOM_WEIGHT_OVER_KG = 20
+
+
+def weight_class_for(kg) -> str:
+    """The band for a weight. Over the last band it is a custom request."""
+    from decimal import Decimal
+
+    value = Decimal(str(kg))
+    if value < 0:
+        raise ValueError("weight cannot be negative")
+    for band, upper in WEIGHT_BANDS:
+        if value < upper:
+            return band
+    if value <= CUSTOM_WEIGHT_OVER_KG:
+        return WeightClass.HEAVY
+    return WeightClass.CUSTOM
+
+
+class SizeClass(models.TextChoices):
+    """How much room the thing takes (PRD 8 pricing)."""
+
+    SMALL = "SMALL", "Small"
+    MEDIUM = "MEDIUM", "Medium"
+    LARGE = "LARGE", "Large"
+
+
 class TripStatus(models.TextChoices):
     PLANNED = "PLANNED", "Planned"
     ACTIVE = "ACTIVE", "Active"

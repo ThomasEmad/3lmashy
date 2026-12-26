@@ -12,7 +12,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.catalog.models import Category
-from core.statuses import EvidenceKind, OfferStatus, TaskStatus
+from core.statuses import EvidenceKind, OfferStatus, SizeClass, TaskStatus, WeightClass
 
 #: PRD 6.2. Mirrors settings.MAX_ORDER_VALUE_PIASTERS; the database enforces it
 #: independently of the application so an application bug cannot store an
@@ -42,6 +42,21 @@ class Task(models.Model):
     destination_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
     scheduled_at = models.DateTimeField(null=True, blank=True)
+
+    #: Part of what the suggested price is built on, so it is a real field and
+    #: not a note in the free-text category data. The band is derived from the
+    #: kilograms on write; both are kept so a later band change can be applied
+    #: to old tasks deliberately rather than silently.
+    weight_kg = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    weight_class = models.CharField(
+        max_length=8, choices=WeightClass.choices, default=WeightClass.MEDIUM
+    )
+    size_class = models.CharField(
+        max_length=8, choices=SizeClass.choices, default=SizeClass.SMALL
+    )
+    #: Over the top weight band the errand is a custom request: same category,
+    #: priced higher, and flagged so every list can say so.
+    is_custom_request = models.BooleanField(default=False)
 
     budget_piasters = models.BigIntegerField()
     approved_purchase_amount_piasters = models.BigIntegerField(default=0)

@@ -64,6 +64,7 @@ def test_verify_then_publish_a_task(api_client, otp_log, seeded):
             "pickup_address": "١٢ شارع الجيش، القاهرة",
             "destination_address": "٥ شارع الهرم، الجيزة",
             "budget_egp": "80.00",
+            "weight_kg": "3",
         },
         format="json",
     )
@@ -101,6 +102,7 @@ def test_publishing_requires_a_verified_phone(api_client, seeded):
             "category_data": {"item_description": "حاجة"},
             "pickup_address": "شارع الجيش",
             "budget_egp": "50.00",
+            "weight_kg": "3",
         },
         format="json",
     )

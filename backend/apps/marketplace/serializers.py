@@ -75,6 +75,9 @@ class TaskCreateSerializer(serializers.Serializer):
     destination_lng = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True, default=None
     )
+    #: Required: the suggested price and the weight band both hang off it.
+    weight_kg = serializers.DecimalField(max_digits=6, decimal_places=2, required=True)
+    size_class = serializers.ChoiceField(choices=["SMALL", "MEDIUM", "LARGE"], required=False, default="SMALL")
     scheduled_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
     budget_egp = serializers.DecimalField(max_digits=9, decimal_places=2)
     approved_purchase_amount_egp = serializers.DecimalField(
@@ -111,6 +114,10 @@ class TaskListSerializer(serializers.ModelSerializer):
             "destination_lat",
             "destination_lng",
             "scheduled_at",
+            "weight_kg",
+            "weight_class",
+            "size_class",
+            "is_custom_request",
             "created_at",
         ]
 

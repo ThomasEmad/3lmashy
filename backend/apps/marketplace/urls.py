@@ -5,6 +5,7 @@ from apps.marketplace import views
 app_name = "marketplace"
 
 urlpatterns = [
+    path("pricing/suggestion/", views.PriceSuggestionView.as_view(), name="price-suggestion"),
     path("tasks/", views.TaskListCreateView.as_view(), name="task-list"),
     path("tasks/<int:pk>/", views.TaskDetailView.as_view(), name="task-detail"),
     path("tasks/<int:pk>/publish/", views.TaskPublishView.as_view(), name="task-publish"),

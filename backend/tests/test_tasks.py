@@ -22,6 +22,7 @@ def _task_payload(category, budget="80.00", purchase="0.00", **overrides):
         "destination_address": "٥ شارع الهرم، الجيزة",
         "budget_egp": budget,
         "approved_purchase_amount_egp": purchase,
+        "weight_kg": "3",
     }
     payload.update(overrides)
     return payload

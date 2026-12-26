@@ -17,6 +17,37 @@ const LIMIT_PIASTERS = 100_000;
  * where it starts, where it ends, and what it pays. Everything else lives
  * behind one optional section so the common errand is three taps and a number.
  */
+type SuggestionFactor = {
+  code: "distance" | "weight" | "peak" | "rush";
+  detail: number | string;
+  amount_piasters?: number;
+  multiplier?: number;
+};
+
+type Suggestion = {
+  suggested_piasters: number | null;
+  distance_km: number | null;
+  factors: SuggestionFactor[];
+  reason: string;
+};
+
+//: The owner's bands, half-open: 5 belongs to متوسط, 12 to تقيل.
+const BANDS = [
+  { upper: 5, label: "صغير", hint: "ورق، ظرف، مفتاح" },
+  { upper: 12, label: "متوسط", hint: "شنطة صغيرة، أكل" },
+  { upper: 20, label: "تقيل", hint: "شنطة كبيرة، جهاز" },
+];
+
+const SIZES: { value: "SMALL" | "MEDIUM" | "LARGE"; label: string }[] = [
+  { value: "SMALL", label: "صغير" },
+  { value: "MEDIUM", label: "متوسط" },
+  { value: "LARGE", label: "كبير" },
+];
+
+function bandFor(kg: number) {
+  return BANDS.find((band) => kg < band.upper) ?? null;
+}
+
 export function NewTaskForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -26,6 +57,10 @@ export function NewTaskForm() {
   const [pickupPin, setPickupPin] = useState<Pin | null>(null);
   const [destinationPin, setDestinationPin] = useState<Pin | null>(null);
   const [budget, setBudget] = useState("");
+  const [weightKg, setWeightKg] = useState("");
+  const [size, setSize] = useState<"SMALL" | "MEDIUM" | "LARGE">("SMALL");
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [suggestionUsed, setSuggestionUsed] = useState(false);
   const [description, setDescription] = useState("");
   const [purchase, setPurchase] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
@@ -74,6 +109,38 @@ export function NewTaskForm() {
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }, [scheduledDate, scheduledHour, scheduledMinute, scheduledMeridiem]);
 
+  useEffect(() => {
+    if (!pickupPin || !destinationPin) {
+      setSuggestion(null);
+      return;
+    }
+    let cancelled = false;
+    const query = new URLSearchParams({
+      pickup_lat: String(pickupPin.lat),
+      pickup_lng: String(pickupPin.lng),
+      destination_lat: String(destinationPin.lat),
+      destination_lng: String(destinationPin.lng),
+      weight_kg: weightKg,
+      size,
+    });
+    if (scheduledIso) query.set("scheduled_at", scheduledIso);
+    api
+      .get(`/api/v1/pricing/suggestion/?${query.toString()}`)
+      .then((data) => {
+        if (!cancelled) setSuggestion(data as Suggestion);
+      })
+      .catch(() => {
+        if (!cancelled) setSuggestion(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pickupPin, destinationPin, weightKg, size, scheduledIso]);
+
+  const weightValue = Number(weightKg.replace(",", "."));
+  const weightBand = Number.isFinite(weightValue) && weightValue > 0 ? bandFor(weightValue) : null;
+  const isCustom = Number.isFinite(weightValue) && weightValue > 20;
+
   const budgetPiasters = egpToPiasters(budget);
   const purchasePiasters = egpToPiasters(purchase);
   const total = budgetPiasters + purchasePiasters;
@@ -120,6 +187,8 @@ export function NewTaskForm() {
         destination_lat: destinationPin ? destinationPin.lat.toFixed(6) : null,
         destination_lng: destinationPin ? destinationPin.lng.toFixed(6) : null,
         scheduled_at: scheduledIso,
+        weight_kg: weightKg,
+        size_class: size,
         budget_egp: budget,
         approved_purchase_amount_egp: purchase || "0.00",
       })) as Task;
@@ -215,7 +284,90 @@ export function NewTaskForm() {
       </Card>
 
       <Card className="space-y-4">
+        <h2 className="font-display text-base font-bold">وزن الحاجة كام؟</h2>
+        <p className="text-xs leading-5 text-muted">
+          الوزن بيفرق في السعر: شنطة تقيلة مش زي ظرف. لحد ٥ كيلو صغير، من ٥ لـ١٢ متوسط، من ١٢ لـ٢٠ تقيل.
+        </p>
+        <Field label="الوزن بالكيلو" htmlFor="weight">
+          <Input
+            id="weight"
+            required
+            inputMode="decimal"
+            value={weightKg}
+            onChange={(event) => setWeightKg(event.target.value)}
+            placeholder="3"
+          />
+        </Field>
+        {weightBand ? (
+          <p className="rounded-xl bg-sand p-3 text-xs leading-6 text-ink-soft">
+            الوزن ده <span className="font-bold">{weightBand.label}</span> — {weightBand.hint}
+          </p>
+        ) : null}
+        <div>
+          <span className="mb-1 block text-xs font-bold text-ink-soft">حجمها إيه؟</span>
+          <div className="grid grid-cols-3 gap-2">
+            {SIZES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setSize(option.value)}
+                aria-pressed={size === option.value}
+                className={`rounded-2xl border px-2 py-2.5 text-center text-sm font-bold transition ${
+                  size === option.value
+                    ? "border-brand-600 bg-brand-50 text-brand-700"
+                    : "border-line bg-surface text-ink-soft"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {isCustom ? (
+          <Alert>
+            فوق ٢٠ كيلو بنعمله طلب مخصص بسعر أعلى، والسعر بيتحسب على الوزن اللي كتبته. تقدر تكمّل عادي.
+          </Alert>
+        ) : null}
+      </Card>
+
+      <Card className="space-y-4">
         <h2 className="font-display text-base font-bold">هتدفع كام؟</h2>
+        {suggestion && suggestion.suggested_piasters ? (
+          <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
+            <p className="text-xs font-bold text-brand-700">السعر المقترح</p>
+            <p className="num mt-1 text-2xl font-bold text-brand-700">
+              {money(suggestion.suggested_piasters)}
+            </p>
+            <p className="mt-1 text-xs text-ink-soft">
+              {suggestion.distance_km} كم
+              {(suggestion as { distance_source?: string }).distance_source === "straight" ? " (خط مستقيم)" : ""}
+              {" · "}وزن {bandFor(Number(weightKg))?.label ?? "—"}
+              {" · "}حجم {SIZES.find((item) => item.value === size)?.label}
+            </p>
+            <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
+              <li>١٥ ج.م أساسي + ٦ ج.م لكل كيلو، وزيادة على الوزن وزيادة على الحجم.</li>
+              {(suggestion as { custom_request?: boolean }).custom_request ? (
+                <li>فوق ٢٠ كيلو، فده طلب مخصص وفوق السعر العادي بـ١٥ ج.م و٣ ج.م لكل كيلو.</li>
+              ) : null}
+              <li className="text-muted">السعر ده اقتراح: عدّله زي ما تحب، ومش بيتغيّر لو انت كتبت رقم.</li>
+            </ul>
+            <Button
+              type="button"
+              variant="secondary"
+              className="mt-3"
+              onClick={() => {
+                setBudget((suggestion.suggested_piasters! / 100).toFixed(0));
+                setSuggestionUsed(true);
+              }}
+            >
+              {suggestionUsed ? "حطينا السعر ده، عدّله لو عايز" : "استخدم السعر المقترح"}
+            </Button>
+          </div>
+        ) : (
+          <p className="rounded-xl bg-sand p-3 text-[11px] leading-5 text-muted">
+            حدد مكان الاستلام والوصول على الخريطة، وهنحسبلك سعر مقترح تقدر تعدّله.
+          </p>
+        )}
         <Field label="قيمة المشوار للمنفّذ (ج.م)" htmlFor="budget">
           <Input
             id="budget"

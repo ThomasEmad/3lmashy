@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rest_framework import status
 from rest_framework.generics import ListCreateAPIView, RetrieveAPIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.marketplace.models import Task, TaskCode, TaskOffer
 from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
+from apps.marketplace.pricing import routed_distance_km, suggest_price
 from apps.marketplace.serializers import (
     AcceptSerializer,
     DisputeCreateSerializer,
@@ -114,6 +115,8 @@ class TaskListCreateView(ListCreateAPIView):
             scheduled_at=data.get("scheduled_at"),
             budget_egp=data["budget_egp"],
             approved_purchase_amount_egp=data.get("approved_purchase_amount_egp"),
+            weight_kg=data.get("weight_kg"),
+            size_class=data.get("size_class", "SMALL"),
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
         return Response(
@@ -449,3 +452,46 @@ class TaskLocationView(APIView):
         return Response(
             {"task": ping.task_id, "recorded_at": ping.recorded_at}, status=status.HTTP_201_CREATED
         )
+
+
+class PriceSuggestionView(APIView):
+    """What we would suggest for this trip, and why.
+
+    A suggestion only: the customer types whatever number they want.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        def pair(lat_key, lng_key):
+            lat, lng = request.query_params.get(lat_key), request.query_params.get(lng_key)
+            if lat in (None, "") or lng in (None, ""):
+                return None
+            try:
+                return (float(lat), float(lng))
+            except ValueError:
+                return None
+
+        scheduled_raw = request.query_params.get("scheduled_at")
+        scheduled = None
+        if scheduled_raw:
+            from django.utils.dateparse import parse_datetime
+
+            scheduled = parse_datetime(scheduled_raw)
+        weight_raw = request.query_params.get("weight_kg")
+        weight_kg = None
+        if weight_raw not in (None, ""):
+            try:
+                weight_kg = float(weight_raw)
+            except ValueError:
+                weight_kg = None
+        distance, source = routed_distance_km(
+            pair("pickup_lat", "pickup_lng"), pair("destination_lat", "destination_lng")
+        )
+        result = suggest_price(
+            distance_km=distance,
+            weight_kg=weight_kg,
+            size_class=request.query_params.get("size", "SMALL"),
+            distance_source=source,
+        )
+        return Response(result)
