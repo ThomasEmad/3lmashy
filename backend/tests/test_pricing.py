@@ -150,3 +150,52 @@ def test_the_customer_keeps_the_last_word_on_the_price(seeded):
     )
     assert task.budget_piasters == 4_000
     assert task.budget_piasters != suggested
+
+
+def test_a_long_trip_has_no_suggested_price():
+    result = suggest_price(distance_km=80, weight_kg=5, size_class="SMALL")
+    assert result["suggested_piasters"] is None
+    assert result["reason"] == "by_agreement"
+    assert result["why"] == "long_distance"
+
+
+def test_two_governorates_means_priced_by_agreement():
+    result = suggest_price(
+        distance_km=20,
+        weight_kg=5,
+        size_class="SMALL",
+        pickup_address="٤ شارع التحرير، الدقي، الجيزة، مصر",
+        destination_address="١٢ شارع ٩، المعادي، القاهرة، مصر",
+    )
+    assert result["suggested_piasters"] is None
+    assert result["why"] == "different_governorates"
+
+
+def test_the_same_governorate_still_gets_the_formula():
+    result = suggest_price(
+        distance_km=10,
+        weight_kg=15,
+        size_class="LARGE",
+        pickup_address="الدقي، الجيزة، مصر",
+        destination_address="المهندسين، الجيزة، مصر",
+    )
+    assert result["reason"] == "ok"
+    assert result["suggested_piasters"] == 14_600
+
+
+def test_the_endpoint_answers_by_agreement_for_a_long_trip(seeded):
+    response = APIClient().get(
+        "/api/v1/pricing/suggestion/",
+        {
+            "pickup_lat": 30.0444,
+            "pickup_lng": 31.2357,
+            "destination_lat": 31.2001,
+            "destination_lng": 29.9187,  # Alexandria
+            "weight_kg": "5",
+            "size": "SMALL",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["suggested_piasters"] is None
+    assert body["reason"] == "by_agreement"

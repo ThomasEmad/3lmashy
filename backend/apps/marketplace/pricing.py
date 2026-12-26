@@ -47,6 +47,29 @@ MIN_PIASTERS = 2_500
 #: Above 20 kg it is a custom request at the تقيل factor; no extra multiplier.
 CUSTOM_FACTOR = 1.00
 
+#: Beyond this the trip is not a city errand and the formula stops applying.
+LONG_DISTANCE_KM = 50
+
+#: The governorates, as the geocoder writes them. Two pins whose addresses name
+#: different governorates are an intercity trip: priced by agreement, not here.
+GOVERNORATES = (
+    "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الشرقية", "الدقهلية", "البحيرة",
+    "المنوفية", "الغربية", "كفر الشيخ", "دمياط", "بورسعيد", "الإسماعيلية", "السويس",
+    "شمال سيناء", "جنوب سيناء", "الفيوم", "بني سويف", "المنيا", "أسيوط", "سوهاج",
+    "قنا", "الأقصر", "أسوان", "البحر الأحمر", "الوادي الجديد", "مطروح",
+)
+
+
+def governorate_of(address: str | None) -> str | None:
+    """The governorate named in a geocoded address, if one is named."""
+    if not address:
+        return None
+    for name in GOVERNORATES:
+        if name in address:
+            return name
+    return None
+
+
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false"
 OSRM_TIMEOUT_SECONDS = 2.5
 
@@ -86,10 +109,42 @@ def routed_distance_km(pickup, destination) -> tuple[float | None, str]:
         return round(straight, 2), "straight"
 
 
-def suggest_price(*, distance_km, weight_kg, size_class, distance_source: str = "routed") -> dict:
-    """Return the suggested price and the parts it was built from."""
+def suggest_price(
+    *,
+    distance_km,
+    weight_kg,
+    size_class,
+    distance_source: str = "routed",
+    pickup_address: str | None = None,
+    destination_address: str | None = None,
+) -> dict:
+    """Return the suggested price and the parts it was built from.
+
+    Long or intercity trips get no number at all: those are priced by agreement
+    between the two people, and a formula would only get in the way.
+    """
     if distance_km is None:
         return {"suggested_piasters": None, "reason": "needs_locations", "factors": []}
+    origin_gov = governorate_of(pickup_address)
+    dest_gov = governorate_of(destination_address)
+    if distance_km is not None and float(distance_km) > LONG_DISTANCE_KM:
+        return {
+            "suggested_piasters": None,
+            "reason": "by_agreement",
+            "distance_km": round(float(distance_km), 1),
+            "distance_source": distance_source,
+            "why": "long_distance",
+            "factors": [],
+        }
+    if origin_gov and dest_gov and origin_gov != dest_gov:
+        return {
+            "suggested_piasters": None,
+            "reason": "by_agreement",
+            "distance_km": round(float(distance_km), 1),
+            "distance_source": distance_source,
+            "why": "different_governorates",
+            "factors": [],
+        }
     if weight_kg is None:
         return {"suggested_piasters": None, "reason": "needs_weight", "factors": []}
 

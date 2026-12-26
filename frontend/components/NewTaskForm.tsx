@@ -122,6 +122,8 @@ export function NewTaskForm() {
       destination_lng: String(destinationPin.lng),
       weight_kg: weightKg,
       size,
+      pickup_address: pickupPin.address,
+      destination_address: destinationPin.address,
     });
     if (scheduledIso) query.set("scheduled_at", scheduledIso);
     api
@@ -340,6 +342,16 @@ export function NewTaskForm() {
 
       <Card className="space-y-4">
         <h2 className="font-display text-base font-bold">هتدفع كام؟</h2>
+        {suggestion && suggestion.reason === "by_agreement" ? (
+          <div className="rounded-xl border border-line bg-sand p-4">
+            <p className="text-xs font-bold text-ink-soft">السعر بالاتفاق</p>
+            <p className="mt-1 text-[11px] leading-6 text-ink-soft">
+              المشوار ده بين محافظتين أو أطول من 50 كم، فمفيش سعر مقترح مننا. اكتب اللي يناسبك،
+              واتفق مع المنفّذ على الرقم قبل ما يبدأ.
+            </p>
+          </div>
+        ) : null}
+
         {suggestion && suggestion.suggested_piasters ? (
           <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
             <p className="text-xs font-bold text-brand-700">السعر المقترح</p>

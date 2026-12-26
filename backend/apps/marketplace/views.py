@@ -493,5 +493,7 @@ class PriceSuggestionView(APIView):
             weight_kg=weight_kg,
             size_class=request.query_params.get("size", "SMALL"),
             distance_source=source,
+            pickup_address=request.query_params.get("pickup_address"),
+            destination_address=request.query_params.get("destination_address"),
         )
         return Response(result)
