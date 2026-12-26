@@ -16,6 +16,7 @@ urlpatterns = [
     path("offers/<int:pk>/select/", views.OfferSelectView.as_view(), name="offer-select"),
     path("tasks/<int:pk>/codes/<str:kind>/", views.TaskCodeView.as_view(), name="task-code"),
     path("tasks/<int:pk>/evidence/", views.TaskEvidenceView.as_view(), name="task-evidence"),
+    path("tasks/<int:pk>/messages/", views.TaskMessageListCreateView.as_view(), name="task-messages"),
     path("tasks/<int:pk>/disputes/", views.TaskDisputeListCreateView.as_view(), name="task-disputes"),
     path("disputes/<int:pk>/resolve/", views.DisputeResolveView.as_view(), name="dispute-resolve"),
     path("tasks/<int:pk>/ratings/", views.TaskRatingListCreateView.as_view(), name="task-ratings"),

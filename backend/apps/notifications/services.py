@@ -62,3 +62,16 @@ def notify_status_changed(*, task, to_status: str, recipient) -> Notification | 
 
 def notify_verification(*, user) -> Notification | None:
     return notify(user, NotificationKind.ACCOUNT_VERIFICATION, {"status": "VERIFIED"})
+
+
+def notify_task_message(*, task, message, recipient) -> Notification | None:
+    return notify(
+        recipient,
+        NotificationKind.TASK_MESSAGE,
+        {
+            "task_id": task.pk,
+            "task_title": task.title,
+            "message_id": message.pk,
+            "sender_name": message.sender.name,
+        },
+    )

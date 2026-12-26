@@ -23,6 +23,7 @@ class NotificationKind(models.TextChoices):
     DISPUTE_OPENED = "DISPUTE_OPENED", "Dispute opened"
     DISPUTE_RESOLVED = "DISPUTE_RESOLVED", "Dispute resolved"
     RATING_RECEIVED = "RATING_RECEIVED", "Rating received"
+    TASK_MESSAGE = "TASK_MESSAGE", "New message on a task"
 
 
 class Notification(models.Model):

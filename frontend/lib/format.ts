@@ -89,6 +89,17 @@ export function dateTime(value: string | null | undefined): string {
   return dateFormatter.format(date);
 }
 
+export function timeOnly(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Cairo",
+  }).format(date);
+}
+
 export function shortDate(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);

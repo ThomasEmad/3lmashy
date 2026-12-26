@@ -28,8 +28,11 @@ from apps.marketplace.serializers import (
     EvidenceCreateSerializer,
     TaskEvidenceSerializer,
     TaskListSerializer,
+    TaskMessageCreateSerializer,
+    TaskMessageSerializer,
     TransitionSerializer,
 )
+from apps.marketplace.messaging import list_task_messages, send_task_message
 from apps.marketplace.services import (
     current_task_code,
     latest_location,
@@ -363,6 +366,33 @@ def _single_ranked(offer, task):
     histories = executor_histories({offer.executor_id})
     ranked = rank_offers([offer], task=task, histories=histories)
     return ranked[0]
+
+
+class TaskMessageListCreateView(APIView):
+    """The conversation on one task.
+
+    Only the customer and the executor who was chosen can read or write it;
+    staff read it when a dispute needs the record.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        rows = list_task_messages(task_id=pk, reader=request.user)
+        return Response(
+            TaskMessageSerializer(rows, many=True, context={"request": request}).data
+        )
+
+    def post(self, request, pk: int):
+        serializer = TaskMessageCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        message = send_task_message(
+            task_id=pk, sender=request.user, body=serializer.validated_data["body"]
+        )
+        return Response(
+            TaskMessageSerializer(message, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class TaskDisputeListCreateView(APIView):

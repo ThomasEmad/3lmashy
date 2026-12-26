@@ -365,3 +365,30 @@ class TaskLocationPing(models.Model):
         indexes = [
             models.Index(fields=["task", "recorded_at"], name="task_ping_task_recorded_idx"),
         ]
+
+
+class TaskMessage(models.Model):
+    """One message between the two sides of a task.
+
+    The interface promises that talking and agreeing happens inside عالماشي, so
+    this is where it happens. A message belongs to the task, not to a pair of
+    people: the customer and whoever is doing the task are the only readers, and
+    the same rule that keeps phone numbers out of offers keeps them out here.
+    """
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="task_messages"
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "task_message"
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["task", "created_at"], name="task_message_task_time_idx"),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"message {self.pk} on task {self.task_id}"

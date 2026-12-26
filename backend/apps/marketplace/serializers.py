@@ -2,7 +2,14 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.marketplace.models import Task, TaskEvidence, TaskOffer, TaskRating, TaskStateHistory
+from apps.marketplace.models import (
+    Task,
+    TaskEvidence,
+    TaskMessage,
+    TaskOffer,
+    TaskRating,
+    TaskStateHistory,
+)
 from apps.trust.models import Dispute
 from core.money import format_egp
 from core.statuses import DisputeCategory, EvidenceKind, TaskStatus
@@ -316,3 +323,24 @@ class LocationPingSerializer(serializers.Serializer):
     lat = serializers.DecimalField(max_digits=9, decimal_places=6)
     lng = serializers.DecimalField(max_digits=9, decimal_places=6)
     accuracy_m = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+
+
+class TaskMessageSerializer(serializers.ModelSerializer):
+    """One message, with who wrote it and whether it was me."""
+
+    sender_name = serializers.CharField(source="sender.name", read_only=True)
+    sender_role = serializers.CharField(source="sender.role", read_only=True)
+    mine = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TaskMessage
+        fields = ["id", "task", "sender", "sender_name", "sender_role", "body", "created_at", "mine"]
+        read_only_fields = fields
+
+    def get_mine(self, obj) -> bool:
+        request = self.context.get("request")
+        return bool(request and request.user.pk == obj.sender_id)
+
+
+class TaskMessageCreateSerializer(serializers.Serializer):
+    body = serializers.CharField(max_length=1000, allow_blank=False, trim_whitespace=True)
