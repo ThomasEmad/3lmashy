@@ -27,6 +27,7 @@ from apps.marketplace.models import (
     TaskStateHistory,
     code_from_nonce,
 )
+from apps.trust.models import Dispute
 from apps.marketplace.offers import (
     ExecutorHistory,
     RankedOffer,
@@ -36,7 +37,13 @@ from apps.marketplace.offers import (
     rank_offers,
 )
 from apps.marketplace.state_service import apply_transition, apply_transition_locked
-from apps.notifications.services import notify_new_offer, notify_offer_selected
+from apps.notifications.models import NotificationKind
+from apps.notifications.services import (
+    notify,
+    notify_new_offer,
+    notify_offer_selected,
+)
+from core import state_machine
 from core.exceptions import (
     BusinessRuleViolation,
     InvalidTransition,
@@ -52,7 +59,7 @@ from core.money import (
     egp_to_piasters,
 )
 from core.permissions import require_role
-from core.statuses import OfferStatus, TaskStatus, UserRole, VerificationStatus
+from core.statuses import DisputeCategory, DisputeStatus, OfferStatus, TaskStatus, UserRole, VerificationStatus
 
 EXECUTOR_VISIBLE_STATUSES = (TaskStatus.PUBLISHED, TaskStatus.RECEIVING_OFFERS)
 
@@ -649,3 +656,123 @@ def record_evidence(*, task: Task, uploader, kind: str, file_reference: str, not
         note=note or "",
         uploaded_by=uploader,
     )
+
+
+# ---------------------------------------------------------------------------
+# Disputes (PRD 12)
+# ---------------------------------------------------------------------------
+
+MIN_DISPUTE_DETAILS = 15
+MAX_DISPUTE_DETAILS = 2000
+
+
+def task_dispute_people(task: Task) -> list:
+    """The two people on a task: the customer and the accepted executor."""
+    people = [task.customer]
+    accepted = TaskOffer.objects.filter(task=task, status=OfferStatus.ACCEPTED).select_related("executor").first()
+    if accepted is not None and accepted.executor_id:
+        people.append(accepted.executor)
+    return [person for person in people if person is not None]
+
+
+def open_dispute(*, task_id: int, opener, category: str, details: str) -> Dispute:
+    """Raise a dispute on a delivered or completed task.
+
+    The transition table decides whether this task can be disputed at all, and
+    it answers before anything else: a task still on the way cannot be
+    disputed, and the error says so instead of quietly creating a record.
+    """
+    details = (details or "").strip()
+    if len(details) < MIN_DISPUTE_DETAILS:
+        raise ValidationFailed(
+            "Say what went wrong in a few more words.",
+            details={"field": "details", "min_length": MIN_DISPUTE_DETAILS},
+        )
+    if len(details) > MAX_DISPUTE_DETAILS:
+        raise ValidationFailed(
+            "That is longer than we can store.",
+            details={"field": "details", "max_length": MAX_DISPUTE_DETAILS},
+        )
+    if category not in DisputeCategory.values:
+        raise ValidationFailed("Pick what went wrong from the list.", details={"field": "category"})
+
+    task = Task.objects.filter(pk=task_id).select_related("customer").first()
+    if task is None:
+        raise NotFound("Task not found.")
+    people = task_dispute_people(task)
+    if opener.pk not in {person.pk for person in people}:
+        raise RoleNotAllowed("Only the two people on this task can dispute it.")
+
+    existing = Dispute.objects.filter(task=task, status=DisputeStatus.OPEN).first()
+    if existing is not None:
+        raise BusinessRuleViolation(
+            "There is already an open dispute on this task.", code="dispute_already_open"
+        )
+
+    state_machine.assert_allowed(task.status, TaskStatus.DISPUTED, task.fraud_review_origin, None)
+
+    with transaction.atomic():
+        dispute = Dispute.objects.create(
+            task=task, opened_by=opener, category=category, description=details
+        )
+        apply_transition(
+            task_id=task.pk,
+            to_status=TaskStatus.DISPUTED,
+            actor=opener,
+            reason=f"{category}: {details[:200]}",
+        )
+        task.refresh_from_db()
+        for person in people:
+            if person.pk == opener.pk:
+                continue
+            notify(
+                person,
+                NotificationKind.DISPUTE_OPENED,
+                {"task_id": task.pk, "task_title": task.title, "dispute_id": dispute.pk},
+            )
+    return dispute
+
+
+def resolve_dispute(*, dispute_id: int, staff, outcome: str, note: str) -> Dispute:
+    """Close a dispute as completed or cancelled, with the officer's reason."""
+    note = (note or "").strip()
+    if outcome not in {TaskStatus.COMPLETED, TaskStatus.CANCELLED}:
+        raise ValidationFailed(
+            "A dispute closes as completed or cancelled.", details={"field": "outcome"}
+        )
+    if len(note) < MIN_DISPUTE_DETAILS:
+        raise ValidationFailed(
+            "Write why it was decided this way.", details={"field": "note", "min_length": MIN_DISPUTE_DETAILS}
+        )
+    dispute = Dispute.objects.filter(pk=dispute_id).select_related("task").first()
+    if dispute is None:
+        raise NotFound("Dispute not found.")
+    if dispute.status != DisputeStatus.OPEN:
+        raise BusinessRuleViolation("That dispute is already closed.", code="dispute_closed")
+
+    with transaction.atomic():
+        task = dispute.task
+        apply_transition(
+            task_id=task.pk,
+            to_status=outcome,
+            actor=staff,
+            reason=f"dispute {dispute.pk}: {note[:200]}",
+        )
+        dispute.status = DisputeStatus.RESOLVED
+        dispute.resolution = f"{outcome}: {note}"
+        dispute.resolved_by = staff
+        dispute.resolved_at = timezone.now()
+        dispute.save(update_fields=["status", "resolution", "resolved_by", "resolved_at", "updated_at"])
+        task.refresh_from_db()
+        for person in task_dispute_people(task):
+            notify(
+                person,
+                NotificationKind.DISPUTE_RESOLVED,
+                {
+                    "task_id": task.pk,
+                    "task_title": task.title,
+                    "dispute_id": dispute.pk,
+                    "outcome": outcome,
+                },
+            )
+    return dispute

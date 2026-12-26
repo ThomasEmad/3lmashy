@@ -20,6 +20,8 @@ class NotificationKind(models.TextChoices):
     NEW_OFFER = "NEW_OFFER", "New offer"
     OFFER_ACCEPTED = "OFFER_ACCEPTED", "Offer accepted"
     SECURITY_ALERT = "SECURITY_ALERT", "Security alert"
+    DISPUTE_OPENED = "DISPUTE_OPENED", "Dispute opened"
+    DISPUTE_RESOLVED = "DISPUTE_RESOLVED", "Dispute resolved"
 
 
 class Notification(models.Model):

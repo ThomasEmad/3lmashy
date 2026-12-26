@@ -3,8 +3,9 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.marketplace.models import Task, TaskEvidence, TaskOffer, TaskStateHistory
+from apps.trust.models import Dispute
 from core.money import format_egp
-from core.statuses import EvidenceKind, TaskStatus
+from core.statuses import DisputeCategory, EvidenceKind, TaskStatus
 
 
 class TaskStateHistorySerializer(serializers.ModelSerializer):
@@ -240,3 +241,40 @@ class RankedOfferSerializer(serializers.Serializer):
             },
             "rank": position,
         }
+
+
+class DisputeSerializer(serializers.ModelSerializer):
+    opened_by_name = serializers.SerializerMethodField()
+    resolved_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Dispute
+        fields = [
+            "id",
+            "task",
+            "opened_by",
+            "opened_by_name",
+            "category",
+            "description",
+            "status",
+            "resolution",
+            "resolved_by_name",
+            "resolved_at",
+            "created_at",
+        ]
+
+    def get_opened_by_name(self, obj: Dispute) -> str | None:
+        return obj.opened_by.name if obj.opened_by_id else None
+
+    def get_resolved_by_name(self, obj: Dispute) -> str | None:
+        return obj.resolved_by.name if obj.resolved_by_id else None
+
+
+class DisputeCreateSerializer(serializers.Serializer):
+    category = serializers.ChoiceField(choices=DisputeCategory.choices)
+    details = serializers.CharField()
+
+
+class DisputeResolveSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(choices=["COMPLETED", "CANCELLED"])
+    note = serializers.CharField()

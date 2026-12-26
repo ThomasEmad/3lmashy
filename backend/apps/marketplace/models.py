@@ -287,3 +287,4 @@ class TaskCode(models.Model):
         if not self.nonce:
             return None
         return code_from_nonce(self.task_id, self.kind, self.nonce)
+

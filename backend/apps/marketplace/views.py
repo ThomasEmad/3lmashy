@@ -14,10 +14,13 @@ from apps.marketplace.models import Task, TaskCode, TaskOffer
 from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
 from apps.marketplace.serializers import (
     AcceptSerializer,
+    DisputeCreateSerializer,
+    DisputeResolveSerializer,
     OfferCreateSerializer,
     RankedOfferSerializer,
     TaskCreateSerializer,
     TaskDetailSerializer,
+    DisputeSerializer,
     EvidenceCreateSerializer,
     TaskEvidenceSerializer,
     TaskListSerializer,
@@ -25,6 +28,8 @@ from apps.marketplace.serializers import (
 )
 from apps.marketplace.services import (
     current_task_code,
+    open_dispute,
+    resolve_dispute,
     EXECUTOR_VISIBLE_STATUSES,
     accept_task,
     can_view_task,
@@ -349,3 +354,46 @@ def _single_ranked(offer, task):
     histories = executor_histories({offer.executor_id})
     ranked = rank_offers([offer], task=task, histories=histories)
     return ranked[0]
+
+
+class TaskDisputeListCreateView(APIView):
+    """Disputes on one task: either side opens one, both sides read them."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk: int):
+        task = _offer_task_or_raise(request.user, pk)
+        rows = task.disputes.select_related("opened_by", "resolved_by").all()
+        return Response(DisputeSerializer(rows, many=True).data)
+
+    def post(self, request, pk: int):
+        serializer = DisputeCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        dispute = open_dispute(
+            task_id=pk,
+            opener=request.user,
+            category=data["category"],
+            details=data["details"],
+        )
+        return Response(DisputeSerializer(dispute).data, status=status.HTTP_201_CREATED)
+
+
+class DisputeResolveView(APIView):
+    """Staff closes a dispute, and the task moves with it."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        if getattr(request.user, "role", "") != UserRole.STAFF:
+            raise RoleNotAllowed("Only staff resolve disputes.")
+        serializer = DisputeResolveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        dispute = resolve_dispute(
+            dispute_id=pk,
+            staff=request.user,
+            outcome=data["outcome"],
+            note=data["note"],
+        )
+        return Response(DisputeSerializer(dispute).data)

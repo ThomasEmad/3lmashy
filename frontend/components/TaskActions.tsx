@@ -19,9 +19,9 @@ export function actionsFor(task: Task, role: Role, userId: number): Action[] {
     if (CANCELLABLE.includes(task.status)) actions.push({ label: "إلغاء المشوار", status: "CANCELLED", variant: "danger" });
     if (task.status === "DELIVERED") {
       actions.push({ label: "استلمت المشوار", status: "COMPLETED" });
-      actions.push({ label: "في حاجة غلط؟ افتح نزاع", status: "DISPUTED", variant: "secondary" });
     }
-    if (task.status === "COMPLETED") actions.push({ label: "في حاجة غلط؟ افتح نزاع", status: "DISPUTED", variant: "secondary" });
+    // Opening a dispute is not a bare status change: it needs a reason on the
+    // record, so it lives in the dispute panel instead of a button here.
   }
 
   if (role === "EXECUTOR") {

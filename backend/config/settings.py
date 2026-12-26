@@ -184,6 +184,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "core.pagination.DefaultPagination",
     "PAGE_SIZE": 20,
     "EXCEPTION_HANDLER": "core.errors.exception_handler",
+    # Render puts one proxy in front of the app, so the client address is the
+    # last hop of X-Forwarded-For. Without this DRF keys every anonymous
+    # throttle bucket on the proxy's own address, which turns a per-IP limit
+    # into one shared bucket for the whole site.
+    "NUM_PROXIES": 1,
     "DEFAULT_THROTTLE_RATES": {
         "otp_send": "10/hour",
         "otp_verify": "30/hour",
