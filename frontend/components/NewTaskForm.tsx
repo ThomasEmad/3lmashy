@@ -87,7 +87,7 @@ export function NewTaskForm() {
   const category = useMemo(() => categories.find((item) => item.slug === slug), [categories, slug]);
 
   const dayOptions = useMemo(() => {
-    const formatter = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" });
+    const formatter = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long" });
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return Array.from({ length: 30 }, (_, index) => {
@@ -143,11 +143,11 @@ export function NewTaskForm() {
   const weightMultiplier = !Number.isFinite(weightValue)
     ? "—"
     : weightValue < 5
-      ? "١.٠"
+      ? "1.0"
       : weightValue < 12
-        ? "١.٢٥"
-        : "١.٦";
-  const sizeMultiplier = size === "SMALL" ? "١.٠" : size === "MEDIUM" ? "١.١٥" : "١.٣٥";
+        ? "1.25"
+        : "1.6";
+  const sizeMultiplier = size === "SMALL" ? "1.0" : size === "MEDIUM" ? "1.15" : "1.35";
 
   const budgetPiasters = egpToPiasters(budget);
   const purchasePiasters = egpToPiasters(purchase);
@@ -172,7 +172,7 @@ export function NewTaskForm() {
       return;
     }
     if (overLimit) {
-      setError("المشوار عدّى ١٠٠٠ ج.م. قلّل الميزانية أو فلوس الشراء.");
+      setError("المشوار عدّى 1000 ج.م. قلّل الميزانية أو فلوس الشراء.");
       return;
     }
     setBusy(true);
@@ -294,7 +294,7 @@ export function NewTaskForm() {
       <Card className="space-y-4">
         <h2 className="font-display text-base font-bold">وزن الحاجة كام؟</h2>
         <p className="text-xs leading-5 text-muted">
-          الوزن بيفرق في السعر: شنطة تقيلة مش زي ظرف. لحد ٥ كيلو صغير، من ٥ لـ١٢ متوسط، من ١٢ لـ٢٠ تقيل.
+          الوزن بيفرق في السعر: شنطة تقيلة مش زي ظرف. لحد 5 كيلو صغير، من 5 لـ12 متوسط، من 12 لـ20 تقيل.
         </p>
         <Field label="الوزن بالكيلو" htmlFor="weight">
           <Input
@@ -333,7 +333,7 @@ export function NewTaskForm() {
         </div>
         {isCustom ? (
           <Alert>
-            فوق ٢٠ كيلو بنعمله طلب مخصص بسعر أعلى، والسعر بيتحسب على الوزن اللي كتبته. تقدر تكمّل عادي.
+            فوق 20 كيلو بنعمله طلب مخصص بسعر أعلى، والسعر بيتحسب على الوزن اللي كتبته. تقدر تكمّل عادي.
           </Alert>
         ) : null}
       </Card>
@@ -354,7 +354,7 @@ export function NewTaskForm() {
             </p>
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
               <li>
-                (١٥ ج.م + ٦ ج.م × {suggestion.distance_km} كم) ={" "}
+                (15 ج.م + 6 ج.م × {suggestion.distance_km} كم) ={" "}
                 {money(
                   (suggestion.factors.find((f) => f.code === "base")?.amount_piasters ?? 0) +
                     (suggestion.factors.find((f) => f.code === "distance")?.amount_piasters ?? 0),
@@ -365,7 +365,7 @@ export function NewTaskForm() {
               </li>
               <li>× معامل الحجم {sizeMultiplier} — حجم {SIZES.find((item) => item.value === size)?.label}</li>
               {(suggestion as { custom_request?: boolean }).custom_request ? (
-                <li>× ١.٢٥ كمان، لأن اللي فوق ٢٠ كيلو بنعمله طلب مخصص.</li>
+                <li>× 1.25 كمان، لأن اللي فوق 20 كيلو بنعمله طلب مخصص.</li>
               ) : null}
               <li className="text-muted">
                 السعر ده اقتراح: عدّله زي ما تحب، ومش بيتغيّر لو انت كتبت رقم.
@@ -413,7 +413,7 @@ export function NewTaskForm() {
             />
           </div>
           <p className="mt-1.5 text-[11px] text-muted">
-            {overLimit ? "عدّيت حد ١٠٠٠ ج.م" : "الحد الأقصى للمشوار ١٠٠٠ ج.م"}
+            {overLimit ? "عدّيت حد 1000 ج.م" : "الحد الأقصى للمشوار 1000 ج.م"}
           </p>
         </div>
       </Card>

@@ -71,7 +71,10 @@ export function egpToPiasters(value: string): number {
 // The app is for Egypt, so every time on screen is Cairo time. Pinning the
 // zone is what keeps the server-rendered text and the browser's own render the
 // same; without it the server prints UTC and the page re-renders on hydration.
-const dateFormatter = new Intl.DateTimeFormat("ar-EG", {
+// The -u-nu-latn tag is deliberate: prices, distances and dates are written
+// with Latin digits everywhere, the way they are written in Egypt, so a card
+// never shows two kinds of numeral in one line.
+const dateFormatter = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
   day: "numeric",
   month: "long",
   hour: "2-digit",
@@ -90,7 +93,7 @@ export function shortDate(value: string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("ar-EG", {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
     day: "numeric",
     month: "short",
     timeZone: "Africa/Cairo",

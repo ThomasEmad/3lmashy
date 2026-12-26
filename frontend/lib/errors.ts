@@ -21,7 +21,7 @@ const MESSAGES: Record<string, string> = {
   forbidden_role: "حسابك مش مسموح له بالإجراء ده.",
   not_found: "الحاجة اللي بتدور عليها مش موجودة.",
   invalid_transition: "المشوار مش في وضع يسمح بالخطوة دي دلوقتي.",
-  order_value_exceeded: "المشوار تعدّى الحد: ١٠٠٠ ج.م.",
+  order_value_exceeded: "المشوار تعدّى الحد: 1000 ج.م.",
   business_rule_violation: "فيه قاعدة في عالماشي بتمنع الخطوة دي دلوقتي.",
   conflict: "حد تاني عدّل المشوار في نفس اللحظة. حدّث الصفحة وجرّب تاني.",
   otp_invalid: "الكود مش صح. اتأكد منه أو اطلب واحد جديد.",

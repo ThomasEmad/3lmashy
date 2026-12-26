@@ -4,7 +4,7 @@ export const metadata = {
   title: "الخصوصية — عالماشي",
 };
 
-const UPDATED = "٢٦ ديسمبر ٢٠٢٦";
+const UPDATED = "26 ديسمبر 2026";
 
 export default function PrivacyPage() {
   return (
@@ -83,7 +83,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="font-display text-base font-bold text-ink">الإطار القانوني</h2>
           <p className="mt-2">
-            بنتعامل مع بياناتك على أساس قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠: نجمع
+            بنتعامل مع بياناتك على أساس قانون حماية البيانات الشخصية المصري رقم 151 لسنة 2020: نجمع
             أقل قدر لازم لخدمة واضحة، ونستخدمه في الغرض اللي اتجمع عشانه، ونحافظ عليه، ونديك حقّك في
             الوصول والمسح والاعتراض.
           </p>

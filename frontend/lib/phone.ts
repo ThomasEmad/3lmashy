@@ -34,7 +34,7 @@ export function normalizeEgyptPhone(raw: string): PhoneCheck {
   if (!NATIONAL.test(national)) {
     return {
       ok: false,
-      message: "رقم الموبايل لازم يكون ١١ رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.",
+      message: "رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.",
     };
   }
   return { ok: true, local: `0${national}`, e164: `+20${national}` };
