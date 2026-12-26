@@ -17,6 +17,15 @@ const FACTOR_LABELS: Record<string, string> = {
 
 const FACTOR_ORDER = ["price", "speed", "reliability", "trust", "verification"];
 
+// The API answers in English status names; the interface never shows one.
+const OFFER_STATUS_LABELS: Record<string, string> = {
+  PENDING: "مستني اختيار صاحب المشوار",
+  ACCEPTED: "صاحب المشوار اختارك",
+  WITHDRAWN: "سحبت عرضك",
+  REJECTED: "صاحب المشوار اختار حد تاني",
+  EXPIRED: "العرض ده انتهت مدته",
+};
+
 const ETA_CHOICES = [
   { value: "15", label: "ربع ساعة" },
   { value: "30", label: "نص ساعة" },
@@ -228,7 +237,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
             <span className="num text-lg font-bold text-brand-700">{money(mine.amount_piasters)}</span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            {etaLabel(mine.eta_minutes)} · {mine.status === "PENDING" ? "مستني اختيار صاحب المشوار" : mine.status}
+            {etaLabel(mine.eta_minutes)} · {OFFER_STATUS_LABELS[mine.status] ?? "عرضك عند صاحب المشوار"}
           </p>
           {mine.status === "PENDING" ? (
             <button
