@@ -2,13 +2,15 @@
 
 The owner's formula, implemented as given:
 
-    price = 15 + 6 * distance_km + weight_surcharge + size_surcharge
+    price = (15 + 6 * distance_km) * weight_factor * size_factor
 
-    weight: خفيف (up to 5 kg) 0, متوسط (5 to 12) 10, تقيل (12 to 20) 25
-    size:   صغير 0, متوسط 5, كبير 15
+    weight: خفيف (up to 5 kg) 1.0, متوسط (5 to 12) 1.25, تقيل (12 to 20) 1.6
+    size:   صغير 1.0, متوسط 1.15, كبير 1.35
     floor:  25 whatever the distance
+    above 20 kg it is a custom request: the same result * 1.25
 
-    above 20 kg it is a custom request: the same formula plus 15 + 3 * distance
+The owner's two worked examples are tests: 2 km خفيف صغير is 27, and 10 km تقيل
+كبير is 162. Rounded to the nearest pound.
 
 Distance is the driving distance from OSRM's public router when it answers, and
 the straight-line distance when it does not; which one was used is returned with
@@ -26,23 +28,23 @@ from core.statuses import CUSTOM_WEIGHT_OVER_KG, SizeClass, WeightClass, weight_
 BASE_PIASTERS = 1_500
 PER_KM_PIASTERS = 600
 
-WEIGHT_SURCHARGE = {
-    WeightClass.SMALL: 0,
-    WeightClass.MEDIUM: 1_000,
-    WeightClass.HEAVY: 2_500,
+WEIGHT_FACTORS = {
+    WeightClass.SMALL: 1.00,
+    WeightClass.MEDIUM: 1.25,
+    WeightClass.HEAVY: 1.60,
 }
 
-SIZE_SURCHARGE = {
-    SizeClass.SMALL: 0,
-    SizeClass.MEDIUM: 500,
-    SizeClass.LARGE: 1_500,
+SIZE_FACTORS = {
+    SizeClass.SMALL: 1.00,
+    SizeClass.MEDIUM: 1.15,
+    SizeClass.LARGE: 1.35,
 }
 
 MIN_PIASTERS = 2_500
 
-#: A custom request is the same trip plus this, and three pounds a kilometre.
-CUSTOM_BASE_EXTRA = 1_500
-CUSTOM_PER_KM = 300
+#: Above 20 kg the same result is multiplied by this and sent down the custom
+#: request path.
+CUSTOM_FACTOR = 1.25
 
 OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false"
 OSRM_TIMEOUT_SECONDS = 2.5
@@ -91,17 +93,19 @@ def suggest_price(*, distance_km, weight_kg, size_class, distance_source: str = 
         return {"suggested_piasters": None, "reason": "needs_weight", "factors": []}
 
     band = weight_class_for(weight_kg)
-    size = size_class if size_class in SIZE_SURCHARGE else SizeClass.SMALL
-    # A custom request is still weighed as تقيل; the custom part is added below.
-    weight_extra = WEIGHT_SURCHARGE.get(band, WEIGHT_SURCHARGE[WeightClass.HEAVY])
-    size_extra = SIZE_SURCHARGE[size]
+    size = size_class if size_class in SIZE_FACTORS else SizeClass.SMALL
+    # A custom request is weighed as تقيل before its own multiplier applies.
+    weight_factor = WEIGHT_FACTORS.get(band, WEIGHT_FACTORS[WeightClass.HEAVY])
+    size_factor = SIZE_FACTORS[size]
 
-    distance_part = BASE_PIASTERS + int(round(float(distance_km) * PER_KM_PIASTERS))
-    total = distance_part + weight_extra + size_extra
+    base_egp = 15 + 6 * float(distance_km)
+    weighted = base_egp * weight_factor * size_factor
     custom = band == WeightClass.CUSTOM
     if custom:
-        total += CUSTOM_BASE_EXTRA + int(round(float(distance_km) * CUSTOM_PER_KM))
-    suggested = max(MIN_PIASTERS, total)
+        weighted *= CUSTOM_FACTOR
+
+    egp = round(weighted)
+    suggested = max(MIN_PIASTERS, egp * 100)
 
     return {
         "suggested_piasters": suggested,
@@ -113,9 +117,11 @@ def suggest_price(*, distance_km, weight_kg, size_class, distance_source: str = 
         "custom_request": custom,
         "reason": "ok",
         "factors": [
-            {"code": "distance", "detail": round(float(distance_km), 1), "amount_piasters": distance_part},
-            {"code": "weight", "detail": band, "amount_piasters": weight_extra},
-            {"code": "size", "detail": size, "amount_piasters": size_extra},
+            {"code": "base", "detail": 15, "amount_piasters": 1_500},
+            {"code": "distance", "detail": round(float(distance_km), 1), "amount_piasters": int(round(6 * float(distance_km) * 100))},
+            {"code": "weight", "detail": band, "multiplier": weight_factor},
+            {"code": "size", "detail": size, "multiplier": size_factor},
+            {"code": "custom", "detail": 20, "multiplier": CUSTOM_FACTOR if custom else 1.0},
         ],
-        "floor_applied": suggested == MIN_PIASTERS and total < MIN_PIASTERS,
+        "floor_applied": suggested == MIN_PIASTERS and egp * 100 < MIN_PIASTERS,
     }

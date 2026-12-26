@@ -140,6 +140,14 @@ export function NewTaskForm() {
   const weightValue = Number(weightKg.replace(",", "."));
   const weightBand = Number.isFinite(weightValue) && weightValue > 0 ? bandFor(weightValue) : null;
   const isCustom = Number.isFinite(weightValue) && weightValue > 20;
+  const weightMultiplier = !Number.isFinite(weightValue)
+    ? "—"
+    : weightValue < 5
+      ? "١.٠"
+      : weightValue < 12
+        ? "١.٢٥"
+        : "١.٦";
+  const sizeMultiplier = size === "SMALL" ? "١.٠" : size === "MEDIUM" ? "١.١٥" : "١.٣٥";
 
   const budgetPiasters = egpToPiasters(budget);
   const purchasePiasters = egpToPiasters(purchase);
@@ -345,11 +353,20 @@ export function NewTaskForm() {
               {" · "}حجم {SIZES.find((item) => item.value === size)?.label}
             </p>
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
-              <li>١٥ ج.م أساسي + ٦ ج.م لكل كيلو، وزيادة على الوزن وزيادة على الحجم.</li>
+              <li>
+                (١٥ ج.م + ٦ ج.م × {suggestion.distance_km} كم) ={" "}
+                {money((15 + 6 * Number(suggestion.distance_km)) * 100)}
+              </li>
+              <li>
+                × معامل الوزن {weightMultiplier} — وزن {bandFor(Number(weightKg))?.label}
+              </li>
+              <li>× معامل الحجم {sizeMultiplier} — حجم {SIZES.find((item) => item.value === size)?.label}</li>
               {(suggestion as { custom_request?: boolean }).custom_request ? (
-                <li>فوق ٢٠ كيلو، فده طلب مخصص وفوق السعر العادي بـ١٥ ج.م و٣ ج.م لكل كيلو.</li>
+                <li>× ١.٢٥ كمان، لأن اللي فوق ٢٠ كيلو بنعمله طلب مخصص.</li>
               ) : null}
-              <li className="text-muted">السعر ده اقتراح: عدّله زي ما تحب، ومش بيتغيّر لو انت كتبت رقم.</li>
+              <li className="text-muted">
+                السعر ده اقتراح: عدّله زي ما تحب، ومش بيتغيّر لو انت كتبت رقم.
+              </li>
             </ul>
             <Button
               type="button"

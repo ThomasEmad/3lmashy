@@ -6,12 +6,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from apps.catalog.models import Category
-from apps.marketplace.pricing import (
-    BASE_PIASTERS,
-    MIN_PIASTERS,
-    PER_KM_PIASTERS,
-    suggest_price,
-)
+from apps.marketplace.pricing import MIN_PIASTERS, suggest_price
 from apps.marketplace.services import create_task
 from core.exceptions import ValidationFailed
 from core.statuses import WeightClass, weight_class_for
@@ -24,27 +19,23 @@ def price(distance, weight, size="SMALL"):
     return suggest_price(distance_km=distance, weight_kg=weight, size_class=size)
 
 
-def test_the_formula_is_fifteen_plus_six_a_kilometre():
-    result = price(5, 3)
-    assert result["suggested_piasters"] == BASE_PIASTERS + 5 * PER_KM_PIASTERS
-    assert result["suggested_piasters"] == 4_500
+def test_the_owners_two_worked_examples():
+    # 2 km, خفيف, صغير: (15 + 12) * 1.0 * 1.0 = 27
+    assert price(2, 3, "SMALL")["suggested_piasters"] == 2_700
+    # 10 km, تقيل, كبير: (15 + 60) * 1.6 * 1.35 = 162
+    assert price(10, 15, "LARGE")["suggested_piasters"] == 16_200
 
 
-def test_the_weight_surcharge_is_zero_ten_or_twenty_five():
-    assert price(5, 3)["suggested_piasters"] == 4_500       # خفيف
-    assert price(5, 7)["suggested_piasters"] == 5_500       # متوسط +10
-    assert price(5, 15)["suggested_piasters"] == 7_000      # تقيل +25
+def test_the_multipliers_stack():
+    # (15 + 30) * 1.25 * 1.15 = 64.68 -> 65
+    assert price(5, 8, "MEDIUM")["suggested_piasters"] == 6_500
 
 
-def test_the_size_surcharge_is_zero_five_or_fifteen():
-    assert price(5, 3, "SMALL")["suggested_piasters"] == 4_500
-    assert price(5, 3, "MEDIUM")["suggested_piasters"] == 5_000
-    assert price(5, 3, "LARGE")["suggested_piasters"] == 6_000
-
-
-def test_the_two_surcharges_add_up():
-    # 15 + 6*4 = 39, متوسط +10, كبير +15 -> 64
-    assert price(4, 8, "LARGE")["suggested_piasters"] == 6_400
+def test_a_heavier_or_bulkier_job_costs_more():
+    assert price(10, 3, "SMALL")["suggested_piasters"] < price(10, 8, "SMALL")["suggested_piasters"]
+    assert price(10, 8, "SMALL")["suggested_piasters"] < price(10, 15, "SMALL")["suggested_piasters"]
+    assert price(10, 8, "SMALL")["suggested_piasters"] < price(10, 8, "MEDIUM")["suggested_piasters"]
+    assert price(10, 8, "MEDIUM")["suggested_piasters"] < price(10, 8, "LARGE")["suggested_piasters"]
 
 
 def test_the_floor_is_twenty_five():
@@ -52,11 +43,11 @@ def test_the_floor_is_twenty_five():
     assert price(0.2, 1)["suggested_piasters"] == MIN_PIASTERS
 
 
-def test_above_twenty_kilos_is_a_custom_request_on_the_same_formula():
-    # 15 + 6*5 = 45, تقيل +25 = 70, custom adds 15 + 3*5 = 30 -> 100
+def test_above_twenty_kilos_is_a_custom_request_on_the_same_result():
+    # (15 + 30) * 1.6 * 1.0 = 72, times 1.25 for custom = 90
     result = price(5, 25)
     assert result["custom_request"] is True
-    assert result["suggested_piasters"] == 10_000
+    assert result["suggested_piasters"] == 9_000
 
 
 def test_the_bands_are_half_open_at_every_boundary():
@@ -89,7 +80,7 @@ def test_the_endpoint_reports_which_distance_it_used(seeded):
     body = response.json()
     assert body["distance_source"] in {"routed", "straight"}
     assert body["suggested_piasters"] >= MIN_PIASTERS
-    assert [row["code"] for row in body["factors"]] == ["distance", "weight", "size"]
+    assert [row["code"] for row in body["factors"]] == ["base", "distance", "weight", "size", "custom"]
 
 
 def test_the_weight_and_size_are_stored_with_the_task(seeded):
