@@ -344,7 +344,7 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
               <li key={offer.id} className="rounded-xl border border-line p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="num flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white">
+                    <span className="num flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold">
                       {offer.rank}
                     </span>
                     <div>

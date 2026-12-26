@@ -354,7 +354,7 @@ export function MapPicker({
               onConfirm({ lat: center.lat, lng: center.lng, address });
               onClose();
             }}
-            className="flex-[2] rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white disabled:bg-brand-300"
+            className="flex-[2] rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold disabled:bg-brand-300"
           >
             أكد المكان ده
           </button>

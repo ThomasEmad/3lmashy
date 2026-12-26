@@ -275,7 +275,7 @@ export function MapHome({
                     <button
                       type="button"
                       onClick={widen}
-                      className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+                      className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold"
                     >
                       وسّع لـ {nextRadius(radiusKm)} كم
                     </button>
@@ -290,7 +290,7 @@ export function MapHome({
                 ) : (
                   <Link
                     href="/tasks/new"
-                    className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white"
+                    className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold"
                   >
                     اطلب حاجتك
                   </Link>

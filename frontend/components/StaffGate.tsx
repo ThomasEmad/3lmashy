@@ -20,7 +20,7 @@ export function StaffGate({ status }: { status: number }) {
       </p>
       <Link
         href="/settings/security"
-        className="mt-4 inline-block rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white"
+        className="mt-4 inline-block rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold"
       >
         افتح صفحة الأمان وفعّله
       </Link>

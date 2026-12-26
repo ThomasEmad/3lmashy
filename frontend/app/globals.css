@@ -104,8 +104,7 @@
 
   /*: The accent is light by design, so anything sitting on it takes dark text —
      including the places that still carry a text-white utility. */
-  .btn-primary, .bg-brand-600, .bg-brand-500 { color: var(--on-accent); }
-  .bg-brand-600.text-white, .btn-primary.text-white, .bg-brand-500.text-white { color: var(--on-accent) !important; }
+  .btn-primary, .bg-brand-500, .bg-brand-600, .bg-brand-700, .bg-brand-800 { color: var(--on-accent); }
   .btn-primary { background: var(--accent); }
   .btn-primary:hover { background: var(--accent-strong); }
   .btn-secondary { background: var(--card); color: var(--text); border-color: var(--line); }

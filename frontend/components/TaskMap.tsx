@@ -368,7 +368,7 @@ export function TaskMap({
             <button
               type="button"
               onClick={onWiden}
-              className="rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold text-white"
+              className="rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold"
             >
               وسّع لـ {nextRadius(radiusKm)} كم
             </button>
@@ -413,7 +413,7 @@ export function TaskMap({
               <button
                 type="button"
                 onClick={() => onOpen?.(active)}
-                className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white"
+                className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold"
               >
                 شوف تفاصيل الطلب
               </button>

@@ -30,7 +30,7 @@ export function StaffShell({
             key={tab.href}
             href={tab.href}
             className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold ${
-              active === tab.href ? "bg-brand-600 text-white" : "text-ink-soft hover:bg-line/40"
+              active === tab.href ? "bg-brand-600" : "text-ink-soft hover:bg-line/40"
             }`}
           >
             {tab.label}

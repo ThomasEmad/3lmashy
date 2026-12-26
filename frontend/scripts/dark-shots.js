@@ -1,0 +1,32 @@
+const puppeteer = require("puppeteer-core");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const BASE = process.env.SITE || "http://127.0.0.1:3111";
+const TAG = process.env.TAG || "dark";
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const ctx = await b.createBrowserContext();
+  await ctx.overridePermissions(BASE, ["geolocation"]);
+  const p = await ctx.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle2", timeout: 60000 });
+  await p.type("#phone", "01000000021"); await p.type("#password", "MashyTest!2026");
+  await p.click("button[type=submit]"); await sleep(4000);
+  await p.setGeolocation({ latitude: 27.1811, longitude: 31.1839, accuracy: 25 });
+  await p.goto(BASE + "/", { waitUntil: "networkidle2", timeout: 60000 });
+  await sleep(7000);
+  await p.screenshot({ path: `/downloads/${TAG}-home-map.png` });
+  await p.evaluate(() => {
+    const el = [...document.querySelectorAll("button")].find((x) => x.textContent?.trim() === "لستة");
+    el?.click();
+  });
+  await sleep(3000);
+  await p.screenshot({ path: `/downloads/${TAG}-list.png` });
+  await p.goto(`${BASE}/tasks/33`, { waitUntil: "networkidle2", timeout: 60000 });
+  await sleep(3000);
+  await p.screenshot({ path: `/downloads/${TAG}-details-top.png` });
+  await p.evaluate(() => window.scrollBy(0, 900));
+  await sleep(1500);
+  await p.screenshot({ path: `/downloads/${TAG}-details-value.png` });
+  console.log("done", BASE);
+  await b.close();
+})();

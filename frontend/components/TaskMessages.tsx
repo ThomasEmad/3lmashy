@@ -104,11 +104,11 @@ export function TaskMessages({ task, role, userId }: { task: Task; role: Role; u
             <div key={row.id} className={row.mine ? "flex justify-start" : "flex justify-end"}>
               <div
                 className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 ${
-                  row.mine ? "bg-brand-600 text-white" : "border border-line bg-surface text-ink"
+                  row.mine ? "bg-brand-600" : "border border-line bg-surface text-ink"
                 }`}
               >
                 <p className="whitespace-pre-wrap break-words">{row.body}</p>
-                <p className={`mt-1 text-[10px] ${row.mine ? "text-white/70" : "text-muted"}`}>
+                <p className={`mt-1 text-[10px] ${row.mine ? "text-ink-soft" : "text-muted"}`}>
                   {row.mine ? "انت" : row.sender_name} · {timeOnly(row.created_at)}
                 </p>
               </div>

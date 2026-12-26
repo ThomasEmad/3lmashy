@@ -130,7 +130,7 @@ export function LocationPicker({
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="flex-1 rounded-xl bg-brand-600 px-3 py-2.5 text-xs font-bold text-white"
+            className="flex-1 rounded-xl bg-brand-600 px-3 py-2.5 text-xs font-bold"
           >
             {value ? "غيّر المكان على الخريطة" : "حدد على الخريطة"}
           </button>
@@ -163,7 +163,7 @@ export function LocationPicker({
               <button
                 type="submit"
                 disabled={!name.trim()}
-                className="rounded-xl bg-brand-600 px-2.5 py-2 text-[11px] font-bold text-white disabled:opacity-60"
+                className="rounded-xl bg-brand-600 px-2.5 py-2 text-[11px] font-bold disabled:opacity-60"
               >
                 احفظ
               </button>

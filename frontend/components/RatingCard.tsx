@@ -95,7 +95,7 @@ export function RatingCard({ task, role, userId }: { task: Task; role: Role; use
                   aria-label={`${value}`}
                   className={`num h-10 w-10 rounded-xl border text-sm font-bold ${
                     score === value
-                      ? "border-brand-600 bg-brand-600 text-white"
+                      ? "border-brand-600 bg-brand-600"
                       : "border-line bg-white text-ink-soft"
                   }`}
                 >
