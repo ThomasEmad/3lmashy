@@ -18,7 +18,7 @@ const LIMIT_PIASTERS = 100_000;
  * behind one optional section so the common errand is three taps and a number.
  */
 type SuggestionFactor = {
-  code: "distance" | "weight" | "peak" | "rush";
+  code: "base" | "distance" | "weight" | "size" | "custom";
   detail: number | string;
   amount_piasters?: number;
   multiplier?: number;
