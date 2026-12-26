@@ -60,7 +60,7 @@ from apps.marketplace.services import (
 from apps.marketplace.state_service import apply_transition
 from core import state_machine
 from core.exceptions import NotFound, RoleNotAllowed
-from core.statuses import TaskStatus, UserRole
+from core.statuses import OfferStatus, TaskStatus, UserRole
 
 
 PUBLIC_STATUSES = [
@@ -407,6 +407,53 @@ def _single_ranked(offer, task):
     histories = executor_histories({offer.executor_id})
     ranked = rank_offers([offer], task=task, histories=histories)
     return ranked[0]
+
+
+class MyEarningsView(APIView):
+    """What an executor has actually earned, from the tasks he completed.
+
+    The money is read from the offer he was chosen on and the task's own
+    completion state, not from a stored total, so it can never drift from the
+    tasks themselves.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if getattr(request.user, "role", "") != UserRole.EXECUTOR:
+            raise RoleNotAllowed("Earnings are the executor's own record.")
+        rows = (
+            TaskOffer.objects.filter(executor=request.user, status=OfferStatus.ACCEPTED)
+            .select_related("task")
+            .order_by("-task__updated_at", "-id")
+        )
+        completed = [row for row in rows if row.task.status == TaskStatus.COMPLETED]
+        running = [row for row in rows if row.task.status != TaskStatus.COMPLETED]
+        month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        this_month = sum(
+            row.amount_piasters
+            for row in completed
+            if row.task.updated_at and row.task.updated_at >= month_start
+        )
+        return Response(
+            {
+                "completed_count": len(completed),
+                "completed_piasters": sum(row.amount_piasters for row in completed),
+                "this_month_piasters": this_month,
+                "running_count": len(running),
+                "running_piasters": sum(row.amount_piasters for row in running),
+                "rows": [
+                    {
+                        "task_id": row.task_id,
+                        "title": row.task.title,
+                        "amount_piasters": row.amount_piasters,
+                        "status": row.task.status,
+                        "finished_at": row.task.updated_at,
+                    }
+                    for row in (completed + running)
+                ],
+            }
+        )
 
 
 class TaskMessageListCreateView(APIView):

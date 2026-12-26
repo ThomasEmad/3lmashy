@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { apiGet, getCurrentUser } from "@/lib/api";
+import { ButtonLink, Card, EmptyState } from "@/components/ui";
+import { dateTime, money } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+type EarningRow = {
+  task_id: number;
+  title: string;
+  amount_piasters: number;
+  status: string;
+  finished_at: string | null;
+};
+
+type Earnings = {
+  completed_count: number;
+  completed_piasters: number;
+  this_month_piasters: number;
+  running_count: number;
+  running_piasters: number;
+  rows: EarningRow[];
+};
+
+//: What a person asks on day two: where is my money. One screen, three numbers
+//: and the tasks behind them.
+export default async function EarningsPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "EXECUTOR") redirect("/tasks");
+
+  const result = await apiGet<Earnings>("/api/v1/me/earnings/");
+  const data = result.data;
+
+  return (
+    <div className="container-page">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold">فلوسك</h1>
+        <p className="mt-2 text-sm text-muted">
+          كل مشوار خلّصته والسعر اللي اتفقت عليه. الأرقام دي جاية من المشاوير نفسها، مش من حساب منفصل.
+        </p>
+      </div>
+
+      {!data ? (
+        <EmptyState title="مقدرناش نجيب الأرقام دلوقتي" body="حدّث الصفحة وجرّب تاني." />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Card className="text-center">
+              <p className="text-xs text-muted">اتحصّل</p>
+              <p className="num mt-1 text-2xl font-bold text-brand-700">{money(data.completed_piasters)}</p>
+              <p className="mt-1 text-[11px] text-muted">من {data.completed_count} مشوار خلّص</p>
+            </Card>
+            <Card className="text-center">
+              <p className="text-xs text-muted">الشهر ده</p>
+              <p className="num mt-1 text-2xl font-bold">{money(data.this_month_piasters)}</p>
+              <p className="mt-1 text-[11px] text-muted">من أول الشهر لحد النهاردة</p>
+            </Card>
+            <Card className="text-center">
+              <p className="text-xs text-muted">شغّال عليه دلوقتي</p>
+              <p className="num mt-1 text-2xl font-bold">{money(data.running_piasters)}</p>
+              <p className="mt-1 text-[11px] text-muted">{data.running_count} مشوار لسه مخلصش</p>
+            </Card>
+          </div>
+
+          {data.rows.length === 0 ? (
+            <div className="mt-5">
+              <EmptyState
+                title="لسه مفيش مشاوير خلّصتها"
+                body="أول مشوار تخلّصه هيظهر هنا بسعره وتاريخه."
+                action={<ButtonLink href="/available">شوف المشاوير المتاحة</ButtonLink>}
+              />
+            </div>
+          ) : (
+            <Card className="mt-5">
+              <h2 className="font-display text-base font-bold">المشاوير</h2>
+              <ul className="mt-3 divide-y divide-line">
+                {data.rows.map((row) => (
+                  <li key={row.task_id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <Link href={`/tasks/${row.task_id}`} className="block truncate text-sm font-semibold">
+                        {row.title}
+                      </Link>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        #{row.task_id}
+                        {row.status === "COMPLETED" ? " · خلّص" : " · لسه شغّال"}
+                        {row.finished_at ? ` · ${dateTime(row.finished_at)}` : ""}
+                      </p>
+                    </div>
+                    <p
+                      className={`num shrink-0 text-sm font-bold ${
+                        row.status === "COMPLETED" ? "text-brand-700" : "text-muted"
+                      }`}
+                    >
+                      {money(row.amount_piasters)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
