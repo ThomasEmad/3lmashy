@@ -5,7 +5,6 @@ import { Alert, Button, Card, EmptyState, Input, Select, Textarea } from "@/comp
 import { RequestFailed, api } from "@/lib/client";
 import type { Role, Task } from "@/lib/types";
 
-type CodeResponse = { kind: string; code: string; expires_at: string | null };
 type EvidenceRow = {
   id: number;
   kind: string;
@@ -24,7 +23,6 @@ const EVIDENCE_LABELS: Record<string, string> = {
 };
 
 export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; userId: number }) {
-  const [code, setCode] = useState<CodeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [evidence, setEvidence] = useState<EvidenceRow[]>([]);
@@ -42,19 +40,6 @@ export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; 
       .then((data) => setEvidence((data as EvidenceRow[]) ?? []))
       .catch(() => setEvidence([]));
   }, [task.id]);
-
-  async function showCode() {
-    if (!kindNeeded) return;
-    setError(null);
-    setBusy(true);
-    try {
-      setCode((await api.get(`/api/v1/tasks/${task.id}/codes/${kindNeeded}/`)) as CodeResponse);
-    } catch (caught) {
-      setError(caught instanceof RequestFailed ? caught.message : "تعذّر جلب الكود.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function addEvidence(event: React.FormEvent) {
     event.preventDefault();
@@ -89,28 +74,8 @@ export function HandoverPanel({ task, role, userId }: { task: Task; role: Role; 
         </div>
       ) : null}
 
-      {isCustomer && kindNeeded ? (
-        <div className="mt-4 rounded-xl bg-sand p-4">
-          <p className="text-sm font-bold">
-            {kindNeeded === "PICKUP" ? "كود الاستلام" : "كود التسليم"}
-          </p>
-          <p className="mt-1 text-[11px] leading-5 text-muted">
-            {kindNeeded === "PICKUP"
-              ? "المنفّذ بيقوله عليك الكود ده لما يستلم الحاجة منك. متقولوش لحد تاني."
-              : "المنفّذ بيقوله عليك الكود ده لما يوصّلك. متقولوش غير لما تستلم حاجتك."}
-          </p>
-          {code ? (
-            <p className="num mt-3 text-4xl font-bold tracking-[0.35em] text-brand-700" dir="ltr">
-              {code.code}
-            </p>
-          ) : (
-            <Button className="mt-3" onClick={showCode} disabled={busy}>
-              {busy ? "بنجيبه…" : "وريني الكود"}
-            </Button>
-          )}
-        </div>
-      ) : null}
-
+      {/* The customer's code lives in the card at the top of the page, where it
+          is visible without a tap while the executor is at the door. */}
       {!isCustomer && kindNeeded ? (
         <p className="mt-4 rounded-xl bg-sand p-4 text-xs leading-6 text-ink-soft">
           صاحب المشوار عنده كود {kindNeeded === "PICKUP" ? "الاستلام" : "التسليم"}. اكتبه في الخانة

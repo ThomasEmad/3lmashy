@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, getTask } from "@/lib/api";
 import { StatusChip } from "@/components/StatusChip";
 import { Timeline } from "@/components/Timeline";
+import { NextStepCard } from "@/components/NextStepCard";
 import { NoAnswerCard } from "@/components/NoAnswerCard";
 import { TaskActions } from "@/components/TaskActions";
 import { OffersPanel } from "@/components/OffersPanel";
@@ -93,6 +94,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         </div>
       </Card>
 
+      <NextStepCard task={task} role={user.role} userId={user.id} />
       <NoAnswerCard task={task} role={user.role} userId={user.id} />
       <OffersPanel task={task} role={user.role} userId={user.id} />
       <TaskMessages task={task} role={user.role} userId={user.id} />
