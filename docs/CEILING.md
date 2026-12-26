@@ -20,10 +20,14 @@ Cold cache, 390px, live site, tonight:
 
 | Page | Requests | JavaScript | Total transfer | Load |
 | --- | --- | --- | --- | --- |
-| Home (map) | 21 | 161 KB | 177 KB | ~0.6-1.1 s |
-| Available list | 18 | 115 KB | 132 KB | ~0.4-0.5 s |
-| Task detail | 18-20 | 124 KB | 141 KB | ~0.4-0.7 s |
-| Earnings | 17 | 110 KB | 127 KB | ~0.5-0.7 s |
+| Home (map) | 21 | 162 KB | 177 KB | 0.49 s |
+| Available list | 18 | 115 KB | 133 KB | 0.70 s |
+| Task detail | 23 | 126 KB | 145 KB | 0.52 s |
+| Earnings | 18 | 110 KB | 128 KB | 0.38 s |
+
+Re-measured at 09:02 after the night's changes; the task page carries two more
+requests than the first measurement because it now fetches the hand-over code
+and the next-step card.
 
 Database queries per screen, measured: list 2, filtered list 2, task detail 5,
 offers 7, earnings 1, messages 2. No N+1: the counts do not grow with the rows.
