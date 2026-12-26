@@ -2,14 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
+/**
+ * The token block. Every colour in the product comes from here, so a light mode
+ * is a second set of values and nothing else.
+ *
+ * Dark: pure black page, near-black cards, one blue that carries every action,
+ * the price and the map pins.
+ */
 :root {
+  --page: #000000;
+  --card: #0b0b0d;
+  --card-raised: #121216;
+  --line: #212126;
+  --line-soft: #191920;
+  --text: #e8e4de;
+  --text-soft: #b9b6b0;
+  --muted: #9a9aa2;
+  --accent: #8cc4ff;
+  --accent-strong: #5faeff;
+  --accent-tint: #10202f;
+  --accent-tint-soft: #0c1620;
+  --on-accent: #06121f;
+  --money: #8cc4ff;
+  --chip: #17171c;
+  --warning-bg: #2a2213;
+  --warning-text: #e8c87a;
+  --danger-bg: #2a1414;
+  --danger-line: #4a2020;
+  --danger-text: #f0a79c;
+
+  /*: Triplets for the surfaces that are used with an opacity modifier
+     (bg-sand/95, border-line/80): Tailwind needs the channels apart. */
+  --page-rgb: 0 0 0;
+  --card-rgb: 11 11 13;
+  --card-raised-rgb: 18 18 22;
+  --line-rgb: 33 33 38;
+  --line-soft-rgb: 25 25 32;
+  --text-rgb: 232 228 222;
+  --text-soft-rgb: 185 182 176;
+  --muted-rgb: 154 154 162;
+  --accent-rgb: 140 196 255;
+  --accent-strong-rgb: 95 174 255;
+  --accent-tint-rgb: 16 32 47;
+  --chip-rgb: 23 23 28;
+
   --font-body: "IBM Plex Sans Arabic";
   --font-display: "Noto Kufi Arabic";
 }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { @apply bg-sand text-base text-ink font-sans antialiased; }
+  html { background: var(--page); }
+  body { @apply text-base font-sans antialiased; background: var(--page); color: var(--text); }
+  /*: Nothing in the product sets text below 12px on the dark theme: the small
+     labels are what make a dark screen tiring to read. */
+  .text-2xs { font-size: 12px; line-height: 18px; }
   h1, h2, h3, h4 { @apply font-display text-ink; letter-spacing: -0.01em; }
   h1 { @apply text-2xl font-bold sm:text-3xl; }
   h2 { @apply text-xl font-bold sm:text-2xl; }
@@ -54,13 +101,30 @@
   .field-error { @apply border-danger-500 focus:border-danger-500 focus:ring-danger-500/25; }
 
   .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-2xs font-bold; }
+
+  /*: The accent is light by design, so anything sitting on it takes dark text —
+     including the places that still carry a text-white utility. */
+  .btn-primary, .bg-brand-600, .bg-brand-500 { color: var(--on-accent); }
+  .bg-brand-600.text-white, .btn-primary.text-white, .bg-brand-500.text-white { color: var(--on-accent) !important; }
+  .btn-primary { background: var(--accent); }
+  .btn-primary:hover { background: var(--accent-strong); }
+  .btn-secondary { background: var(--card); color: var(--text); border-color: var(--line); }
+  .btn-secondary:hover { background: var(--card-raised); }
+  .btn-ghost { color: var(--text-soft); }
+  .btn-ghost:hover { background: var(--card-raised); }
+  .card { background: var(--card); border-color: var(--line); }
+  .field { background: var(--card); color: var(--text); border-color: var(--line); }
+  .field::placeholder { color: var(--muted); }
   .skeleton { @apply animate-pulse rounded-sm bg-line/60; }
 }
 
 /* ---- live map ---- */
+.leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.9) saturate(0.75);
+}
 .leaflet-container {
   font-family: inherit;
-  background: #e8ece6;
+  background: #0a0d10;
   z-index: 0;
   /* Leaflet lays tiles out in LTR pixel space; inside an RTL page the tile pane
      ends up offset and the map paints as a strip. Keep the canvas LTR and put

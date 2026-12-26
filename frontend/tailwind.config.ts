@@ -13,30 +13,40 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Text, from the darkest ink to a quiet label.
-        ink: "#0F1B19",
-        "ink-soft": "#394744",
-        muted: "#6B7A75",
-        line: "#E6DFD1",
-        "line-soft": "#F0EBE1",
-        // Two surfaces only: the page (cream) and the card (white).
-        sand: "#FAF6EE",
-        "sand-deep": "#F3ECDF",
-        surface: "#FFFFFF",
+        //: Every one of these reads a CSS variable from the token block in
+        //: globals.css. Nothing in the product hardcodes a colour.
+        ink: "rgb(var(--text-rgb) / <alpha-value>)",
+        "ink-soft": "var(--text-soft)",
+        muted: "rgb(var(--muted-rgb) / <alpha-value>)",
+        line: "rgb(var(--line-rgb) / <alpha-value>)",
+        "line-soft": "var(--line-soft)",
+        sand: "rgb(var(--page-rgb) / <alpha-value>)",
+        "sand-deep": "var(--chip)",
+        surface: "rgb(var(--card-rgb) / <alpha-value>)",
         brand: {
-          50: "#EAF5F2",
-          100: "#D2EAE4",
-          200: "#AFD9CF",
-          300: "#8AC6B8",
-          400: "#4E9F90",
-          500: "#12786A",
-          600: "#0E6B5B",
-          700: "#0A5748",
-          800: "#08443A",
-          900: "#06322A",
+          50: "rgb(var(--accent-tint-rgb) / <alpha-value>)",
+          100: "rgb(var(--accent-tint-rgb) / <alpha-value>)",
+          200: "rgb(var(--accent-tint-rgb) / <alpha-value>)",
+          300: "rgb(var(--accent-rgb) / <alpha-value>)",
+          400: "rgb(var(--accent-rgb) / <alpha-value>)",
+          500: "rgb(var(--accent-rgb) / <alpha-value>)",
+          600: "rgb(var(--accent-rgb) / <alpha-value>)",
+          700: "rgb(var(--accent-strong-rgb) / <alpha-value>)",
+          800: "rgb(var(--accent-strong-rgb) / <alpha-value>)",
+          900: "var(--accent-tint)",
         },
-        saffron: { 100: "#FBF0D6", 200: "#F5DFA8", 400: "#DFAE45", 600: "#A97812" },
-        danger: { 50: "#FDF1EF", 300: "#E9A79C", 500: "#C4462F", 700: "#93291A" },
+        saffron: {
+          100: "var(--warning-bg)",
+          200: "var(--warning-bg)",
+          400: "var(--warning-text)",
+          600: "var(--warning-text)",
+        },
+        danger: {
+          50: "var(--danger-bg)",
+          300: "var(--danger-line)",
+          500: "var(--danger-text)",
+          700: "var(--danger-text)",
+        },
       },
       fontFamily: {
         display: ["var(--font-display)", "Noto Kufi Arabic", "system-ui", "sans-serif"],
