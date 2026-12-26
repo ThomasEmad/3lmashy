@@ -346,8 +346,8 @@ export function NewTaskForm() {
           <div className="rounded-xl border border-line bg-sand p-4">
             <p className="text-xs font-bold text-ink-soft">السعر بالاتفاق</p>
             <p className="mt-1 text-[11px] leading-6 text-ink-soft">
-              المشوار ده بين محافظتين أو أطول من 50 كم، فمفيش سعر مقترح مننا. اكتب اللي يناسبك،
-              واتفق مع المنفّذ على الرقم قبل ما يبدأ.
+              المشوار ده بين محافظتين وطويل، أو أطول من 50 كم، فمفيش سعر مقترح مننا. اكتب اللي
+              يناسبك، واتفق مع المنفّذ على الرقم قبل ما يبدأ.
             </p>
           </div>
         ) : null}
