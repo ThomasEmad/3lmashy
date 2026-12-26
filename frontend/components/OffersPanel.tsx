@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, EmptyState, Input, Textarea } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
@@ -300,9 +299,6 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
               <Button type="button" variant="secondary" onClick={shareTask}>
                 {shared ? "اتنسخ اللينك" : "انسخ لينك المشوار"}
               </Button>
-              <Link href={`/tasks/${task.id}`} className="text-xs font-semibold text-brand-700 underline">
-                افتح صفحة المشوار
-              </Link>
             </div>
           </div>
         ) : (
