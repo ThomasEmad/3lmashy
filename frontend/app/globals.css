@@ -122,7 +122,10 @@
    it, and the canvas behind them is dark so no white flashes through while
    they load. */
 .leaflet-tile, .leaflet-tile-container img, img.leaflet-tile {
-  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.9) saturate(0.75) !important;
+  /*: Fully desaturated: the basemap keeps its labels and roads in greys, and
+     the only colour on the map is ours. The tiles also carry their own POI
+     icons, which in colour read as a second accent (a red pharmacy ring). */
+  filter: invert(1) hue-rotate(180deg) brightness(0.86) contrast(0.92) saturate(0) !important;
 }
 .leaflet-container {
   font-family: inherit;
