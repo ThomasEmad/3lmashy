@@ -101,6 +101,7 @@ def test_publishing_requires_a_verified_phone(api_client, seeded):
             "title": "طلب غير موثّق",
             "category_data": {"item_description": "حاجة"},
             "pickup_address": "شارع الجيش",
+            "destination_address": "شارع الهرم",
             "budget_egp": "50.00",
             "weight_kg": "3",
         },

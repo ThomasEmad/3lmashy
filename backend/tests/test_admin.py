@@ -19,6 +19,7 @@ def _accepted_task(customer, executor, category):
         title="توصيل طلب",
         category_data={"item_description": "شنطة"},
         pickup_address="شارع الجيش",
+        destination_address="شارع الهرم",
         budget_egp="70.00",
     )
     publish_task(task_id=task.pk, customer=customer)

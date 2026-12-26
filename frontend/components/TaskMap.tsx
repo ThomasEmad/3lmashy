@@ -290,13 +290,13 @@ export function TaskMap({
       ) : null}
 
       {notice && live && !active ? (
-        <p className="absolute inset-x-3 bottom-32 z-[600] rounded-xl bg-surface/95 px-3 py-2 text-[11px] leading-5 text-ink-soft shadow-card">
+        <p className="fixed inset-x-3 bottom-40 z-[1200] rounded-xl bg-surface/95 px-3 py-2 text-[11px] leading-5 text-ink-soft shadow-card">
           {notice}
         </p>
       ) : null}
 
       {active ? (
-        <div className="absolute inset-x-3 bottom-3 z-[600]">
+        <div className="fixed inset-x-3 bottom-20 z-[1200]">
           <div className="rounded-2xl border border-line bg-surface p-3 shadow-lift">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -327,7 +327,7 @@ export function TaskMap({
           </div>
         </div>
       ) : live ? (
-        <div className="absolute inset-x-3 bottom-3 z-[600]">
+        <div className="fixed inset-x-3 bottom-20 z-[1200]">
           <div className="rounded-2xl border border-line bg-surface p-3 shadow-lift">
             <p className="text-[10px] font-semibold text-muted">المكان اللي تحت الدبوس</p>
             <p className="mt-0.5 text-sm font-bold leading-6">

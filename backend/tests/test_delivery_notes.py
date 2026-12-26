@@ -17,6 +17,7 @@ def _create(customer, seeded, notes: str):
         category_id=seeded["delivery"].pk,
         title="شنطة من الدقي",
         pickup_address="الدقي",
+        destination_address="المهندسين",
         budget_egp="50.00",
         weight_kg=3,
         category_data={"item_description": "شنطة", "is_fragile": False},

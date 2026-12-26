@@ -174,6 +174,13 @@ def create_task(
             details={"field": "delivery_notes"},
         )
     cleaned_destination = (destination_address or "").strip()
+    #: A task with nowhere to go is not a task: it cannot be priced on distance,
+    #: the executor cannot see where he is taking it, and the customer was left
+    #: choosing a number with no trip behind it.
+    if not cleaned_destination:
+        raise ValidationFailed(
+            "حدد توصل فين الأول.", details={"field": "destination_address"}
+        )
     # Nothing that lets a deal leave the platform: no phone numbers, emails or
     # handles in any free-text field the customer controls.
     assert_no_contact_details(
@@ -1054,7 +1061,12 @@ def update_task(
             raise ValidationFailed("A pickup address is required.", details={"field": "pickup_address"})
         task.pickup_address = cleaned
     if "destination_address" in touched:
-        task.destination_address = (changes["destination_address"] or "").strip()
+        cleaned = (changes["destination_address"] or "").strip()
+        if not cleaned:
+            raise ValidationFailed(
+                "حدد توصل فين الأول.", details={"field": "destination_address"}
+            )
+        task.destination_address = cleaned
     for key in ("pickup_lat", "pickup_lng", "destination_lat", "destination_lng"):
         if key in touched:
             setattr(task, key, changes[key])

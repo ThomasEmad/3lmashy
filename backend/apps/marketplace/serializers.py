@@ -82,9 +82,9 @@ class TaskCreateSerializer(serializers.Serializer):
     )
     category_data = serializers.JSONField(required=False, default=dict)
     pickup_address = serializers.CharField(max_length=300)
-    destination_address = serializers.CharField(
-        max_length=300, required=False, allow_blank=True, default=""
-    )
+    #: Required: a task with no destination cannot be priced on distance and
+    #: tells the executor nothing about where he is going.
+    destination_address = serializers.CharField(max_length=300)
     pickup_lat = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True, default=None
     )
@@ -391,7 +391,7 @@ class TaskUpdateSerializer(serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     delivery_notes = serializers.CharField(required=False, allow_blank=True, max_length=500)
     pickup_address = serializers.CharField(required=False, max_length=300)
-    destination_address = serializers.CharField(required=False, allow_blank=True, max_length=300)
+    destination_address = serializers.CharField(required=False, allow_blank=False, max_length=300)
     pickup_lat = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
     pickup_lng = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)
     destination_lat = serializers.DecimalField(max_digits=9, decimal_places=6, required=False, allow_null=True)

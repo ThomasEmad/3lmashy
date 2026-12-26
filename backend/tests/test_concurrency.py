@@ -32,6 +32,7 @@ class ConcurrentAcceptanceTests(TransactionTestCase):
             title="توصيل شنطة",
             category_data={"item_description": "شنطة"},
             pickup_address="شارع الجيش",
+            destination_address="شارع الهرم",
             budget_egp="90.00",
         )
         self.task = publish_task(task_id=task.pk, customer=self.customer)
