@@ -35,7 +35,7 @@ export function TaskCard({
       <Link href={href ?? `/tasks/${task.id}`} className="block p-4 transition-colors hover:bg-sand/60">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="num text-2xl font-bold leading-none tracking-tight">{money(price.value)}</p>
+            <p className="num text-2xl font-bold leading-none tracking-tight text-brand-600">{money(price.value)}</p>
             <p className="mt-1 text-xs text-muted">{price.label}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">

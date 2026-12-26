@@ -47,7 +47,7 @@ export default async function MyOffersPage() {
               <li key={offer.id} className="card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="num text-xl font-bold leading-none">{money(offer.amount_piasters)}</p>
+                    <p className="num text-xl font-bold leading-none text-brand-600">{money(offer.amount_piasters)}</p>
                     <p className="mt-1 text-xs text-muted">
                       {["CHOSEN", "DONE", "DISPUTED"].includes(offer.state) && offer.commission_piasters > 0
                         ? `صافي بعد عمولة الموقع ${money(offer.amount_piasters - offer.commission_piasters)}`
