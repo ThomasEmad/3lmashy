@@ -463,7 +463,12 @@ export function NewTaskForm() {
           </div>
         ) : null}
 
-        {suggestion && suggestion.suggested_piasters ? (
+        {suggestion && suggestion.suggested_piasters ? (() => {
+          const baseAmount =
+            suggestion.factors.find((item) => item.code === "base")?.amount_piasters ?? 1_500;
+          const distanceAmount =
+            suggestion.factors.find((item) => item.code === "distance")?.amount_piasters ?? 0;
+          return (
           <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4">
             <p className="text-xs font-bold text-brand-700">السعر المقترح</p>
             <p className="num mt-1 text-2xl font-bold text-brand-700">
@@ -478,9 +483,11 @@ export function NewTaskForm() {
               {" · "}حجم {SIZES.find((item) => item.value === size)?.label}
             </p>
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
-              <li>
-                (15 ج.م + 5 ج.م × {suggestion.distance_km} كم) ={" "}
-                {money(Math.round((15 + 5 * Number(suggestion.distance_km)) * 100))}
+              {/* The two amounts come from the server, not from the distance on
+                  screen: that distance is rounded to one decimal, and rebuilding
+                  the sum from it made the card disagree with its own headline. */}
+              <li className="num">
+                ({money(baseAmount)} + {money(distanceAmount)}) = {money(baseAmount + distanceAmount)}
               </li>
               <li>
                 × معامل الوزن {weightMultiplier} — وزن {isCustom ? "مخصص" : bandFor(Number(weightKg))?.label}
@@ -490,8 +497,8 @@ export function NewTaskForm() {
               {suggestion.exact_piasters != null &&
               suggestion.exact_piasters !== suggestion.suggested_piasters ? (
                 <li className="num">
-                  الحساب بيطلع {money(suggestion.exact_piasters)} ج.م، وبنقرّبه لأقرب جنيه ={" "}
-                  {money(suggestion.suggested_piasters!)} ج.م
+                  الحساب بيطلع {money(suggestion.exact_piasters)}، وبنقرّبه لأقرب جنيه ={" "}
+                  {money(suggestion.suggested_piasters!)}
                 </li>
               ) : null}
               {(suggestion as { custom_request?: boolean }).custom_request ? (
@@ -513,7 +520,8 @@ export function NewTaskForm() {
               {suggestionUsed ? "حطينا السعر ده، عدّله لو عايز" : "استخدم السعر المقترح"}
             </Button>
           </div>
-        ) : (
+          );
+        })() : (
           <p className="rounded-xl bg-sand p-3 text-[11px] leading-5 text-muted">
             حدد مكان الاستلام والوصول على الخريطة، وهنحسبلك سعر مقترح تقدر تعدّله.
           </p>
