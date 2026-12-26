@@ -383,9 +383,15 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                       </p>
                     </div>
                   </div>
-                  <div className="text-end">
-                    <p className="num text-lg font-bold text-brand-700">{money(offer.amount_piasters)}</p>
-                    <p className="text-[11px] text-muted">
+                  {/* The price is the number this card exists for, so it holds
+                      its line: "95.00 ج.م" never breaks between the amount and
+                      the currency, and the note under it is allowed to wrap
+                      instead. */}
+                  <div className="shrink-0 text-end">
+                    <p className="num whitespace-nowrap text-lg font-bold text-brand-700">
+                      {money(offer.amount_piasters)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-4 text-muted">
                       {offer.amount_piasters <= task.budget_piasters ? "في حدود ميزانيتك" : "أعلى من ميزانيتك"}
                     </p>
                   </div>
