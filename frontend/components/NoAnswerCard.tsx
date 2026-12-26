@@ -13,6 +13,19 @@ const VISIBLE_FOR_HOURS = 2;
 
 const FLAGGABLE = ["GOING_TO_PICKUP", "PICKED_UP", "IN_TRANSIT"];
 
+//: The note has to agree with the status chip above it. Saying "he is waiting
+//: at the pickup" under a chip that reads "on the way to the pickup" tells the
+//: customer someone is standing there because of them.
+const SENTENCE: Record<string, string> = {
+  GOING_TO_PICKUP: "المنفّذ في الطريق للاستلام ومش لاقي رد منك",
+  PICKED_UP: "المنفّذ استلم الحاجة ومش لاقي رد منك",
+  IN_TRANSIT: "المنفّذ معاه الحاجة وفي السكة للتسليم ومش لاقي رد منك",
+};
+
+export function unreachableSentence(status: string): string {
+  return SENTENCE[status] ?? "المنفّذ مش لاقي رد منك";
+}
+
 function recently(value: string | null | undefined): boolean {
   if (!value) return false;
   const when = new Date(value).getTime();
@@ -53,11 +66,10 @@ export function NoAnswerCard({ task, role, userId }: { task: Task; role: Role; u
         role === "CUSTOMER" ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
             <p className="text-sm font-bold text-amber-900">
-              المنفّذ مش لاقي رد منك الساعة {timeOnly(task.unreachable_flagged_at)}
+              {unreachableSentence(task.status)} الساعة {timeOnly(task.unreachable_flagged_at)}
             </p>
             <p className="mt-1 text-[11px] leading-5 text-ink-soft">
-              هو مستني عند الاستلام. راجع تليفونه، أو ابعتله رسالة من مربع الرسايل تحت، أو الغي المشوار لو
-              مش هتقدر توصله.
+              راجع تليفونك، أو ابعتله رسالة من مربع الرسايل تحت، أو الغي المشوار لو مش هتقدر توصله.
             </p>
           </div>
         ) : (

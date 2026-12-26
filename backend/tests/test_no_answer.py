@@ -40,6 +40,7 @@ def test_the_executor_can_say_they_cannot_reach_the_customer(running_task, custo
     note = Notification.objects.get(user=customer, kind=NotificationKind.CUSTOMER_UNREACHABLE)
     assert note.payload["task_id"] == task.pk
     assert note.payload["executor_name"] == executor.name
+    assert note.payload["status"] == TaskStatus.GOING_TO_PICKUP
 
 
 def test_the_customer_cannot_flag_themselves(running_task, customer):

@@ -90,5 +90,8 @@ def notify_customer_unreachable(*, task, executor) -> Notification | None:
             "task_id": task.pk,
             "task_title": task.title,
             "executor_name": getattr(executor, "name", "") or "",
+            #: Where the executor was when they sent it, so the sentence can
+            #: say "on the way" or "has the parcel" instead of guessing.
+            "status": task.status,
         },
     )

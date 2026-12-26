@@ -50,7 +50,17 @@ function line(row: NotificationRow): string {
     }
     case "CUSTOMER_UNREACHABLE": {
       const who = typeof p.executor_name === "string" && p.executor_name ? p.executor_name : "المنفّذ";
-      return `${title} · ${who} عند الاستلام ومش لاقي رد منك، راجع تليفونك.`;
+      //: Same rule as the note on the task: the sentence follows the status
+      //: the executor was in when they sent it.
+      const where: Record<string, string> = {
+        GOING_TO_PICKUP: "في الطريق للاستلام",
+        PICKED_UP: "استلم الحاجة",
+        IN_TRANSIT: "معاه الحاجة وفي السكة للتسليم",
+      };
+      const place = typeof p.status === "string" ? where[p.status] : undefined;
+      return place
+        ? `${title} · ${who} ${place} ومش لاقي رد منك، راجع تليفونك.`
+        : `${title} · ${who} مش لاقي رد منك، راجع تليفونك.`;
     }
     case "TASK_MESSAGE": {
       const sender = typeof p.sender_name === "string" && p.sender_name ? p.sender_name : "الطرف التاني";
