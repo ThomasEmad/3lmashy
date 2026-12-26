@@ -8,12 +8,25 @@ import { dateTime, money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-export default async function AvailableTasksPage() {
+export default async function AvailableTasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "EXECUTOR") redirect("/tasks");
 
-  const tasks = await getTasks("?status=PUBLISHED&status=RECEIVING_OFFERS");
+  const params = (await searchParams) ?? {};
+  const filters = new URLSearchParams();
+  filters.append("status", "PUBLISHED");
+  filters.append("status", "RECEIVING_OFFERS");
+  for (const key of ["q", "sort", "scheduled", "min_egp", "max_egp"] as const) {
+    const value = params[key];
+    const single = Array.isArray(value) ? value[0] : value;
+    if (single) filters.set(key, single);
+  }
+  const tasks = await getTasks(`?${filters.toString()}`);
 
   return (
     <div className="container-page">
