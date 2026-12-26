@@ -211,7 +211,6 @@ def create_task(
     order_value_piasters = compute_order_value_piasters(
         budget_piasters=budget_piasters,
         approved_purchase_amount_piasters=approved_purchase_piasters,
-        commission_piasters=commission_piasters,
         service_fee_piasters=service_fee_piasters,
     )
     limit = settings.MAX_ORDER_VALUE_PIASTERS
@@ -1107,7 +1106,6 @@ def update_task(
     task.order_value_piasters = compute_order_value_piasters(
         budget_piasters=task.budget_piasters,
         approved_purchase_amount_piasters=task.approved_purchase_amount_piasters,
-        commission_piasters=task.commission_piasters,
         service_fee_piasters=task.service_fee_piasters,
     )
     limit = settings.MAX_ORDER_VALUE_PIASTERS

@@ -109,9 +109,10 @@ class Task(models.Model):
             models.CheckConstraint(
                 condition=Q(
                     order_value_piasters=(
+                        #: The commission is the site's cut of the executor's
+                        #: side, not part of what the customer pays.
                         F("budget_piasters")
                         + F("approved_purchase_amount_piasters")
-                        + F("commission_piasters")
                         + F("service_fee_piasters")
                     )
                 ),

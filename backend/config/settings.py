@@ -123,7 +123,9 @@ EGP = "EGP"
 
 # Commission basis, service fee and deposit rules are open business decisions
 # (PRD 23). They are configuration, not hardcoded policy.
-COMMISSION_RATE_BPS = env_int("COMMISSION_RATE_BPS", 0)
+#: The site's cut of the agreed amount, taken from the executor's side. The
+#: customer pays the agreed amount and nothing on top of it for the commission.
+COMMISSION_RATE_BPS = env_int("COMMISSION_RATE_BPS", 2_500)
 SERVICE_FEE_PIASTERS = env_int("SERVICE_FEE_PIASTERS", 0)
 
 # --- Offers (PRD 7) -------------------------------------------------------

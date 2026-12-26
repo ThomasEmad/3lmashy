@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from core.money import (
+    compute_executor_net_piasters,
     MoneyError,
     compute_commission_piasters,
     compute_order_value_piasters,
@@ -46,13 +47,42 @@ def test_commission_rounds_half_up():
     assert compute_commission_piasters(5000, 0) == 0
 
 
-def test_order_value_is_the_sum_of_components():
+def test_order_value_is_what_the_customer_pays():
+    # The commission is not a component of this: it comes out of the executor's
+    # side, so the customer's total is the budget plus the purchase money.
     assert (
         compute_order_value_piasters(
             budget_piasters=5000,
             approved_purchase_amount_piasters=3000,
-            commission_piasters=500,
             service_fee_piasters=0,
         )
-        == 8500
+        == 8000
     )
+
+
+def test_the_fee_and_the_net_add_back_to_the_agreed_amount():
+    for amount in (2_000, 6_000, 100_000, 3_333):
+        fee = compute_commission_piasters(amount, 2_500)
+        net = compute_executor_net_piasters(amount, fee)
+        assert fee + net == amount
+
+
+def test_the_customers_charge_does_not_move_with_the_rate(settings, customer, seeded):
+    """At 0% and at 25% the customer pays the same for the same task."""
+    from apps.marketplace.services import create_task
+
+    def charge(rate: int) -> int:
+        settings.COMMISSION_RATE_BPS = rate
+        task = create_task(
+            customer=customer,
+            category_id=seeded["delivery"].pk,
+            title="مشوار لقياس العمولة",
+            pickup_address="الدقي",
+            destination_address="المهندسين",
+            budget_egp="60.00",
+            weight_kg=3,
+            category_data={"item_description": "شنطة", "is_fragile": False},
+        )
+        return task.order_value_piasters
+
+    assert charge(0) == charge(2_500) == 6_000

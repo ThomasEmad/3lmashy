@@ -127,13 +127,16 @@ def test_a_task_exactly_at_the_limit_is_accepted(customer_client, seeded):
     assert response.data["order_value_piasters"] == 100_000
 
 
-def test_commission_counts_toward_the_limit(customer_client, seeded, settings):
+def test_the_commission_does_not_count_toward_the_customers_limit(customer_client, seeded, settings):
+    """A 950 task at 10% commission is still a 950 task to the customer."""
     settings.COMMISSION_RATE_BPS = 1000  # 10%
     response = customer_client.post(
         "/api/v1/tasks/", _task_payload(seeded["delivery"], budget="950.00"), format="json"
     )
-    assert response.status_code == 422
-    assert response.data["error"]["details"]["components"]["commission_piasters"] == 9_500
+    assert response.status_code == 201
+    assert response.data["order_value_piasters"] == 95_000
+    # The site's cut is recorded, and it is the executor's side of the money.
+    assert response.data["commission_piasters"] == 9_500
 
 
 def test_service_layer_also_refuses_an_over_limit_task(customer, seeded):
@@ -252,11 +255,14 @@ def test_anonymous_sees_the_public_map_but_no_private_data(api_client, customer,
         title="مسودة مش منشورة",
         status="CREATED",
         pickup_address="شارع الجيش",
+        destination_address="شارع الهرم",
         budget_piasters=5_000,
         commission_rate_bps=1_000,
         commission_piasters=500,
         service_fee_piasters=0,
-        order_value_piasters=5_500,
+        # The commission is the executor's side of the deal, so the customer's
+        # total here is the budget alone.
+        order_value_piasters=5_000,
         currency="EGP",
     )
 

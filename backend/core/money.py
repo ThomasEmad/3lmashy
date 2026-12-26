@@ -75,18 +75,18 @@ def compute_order_value_piasters(
     *,
     budget_piasters: int,
     approved_purchase_amount_piasters: int,
-    commission_piasters: int,
     service_fee_piasters: int,
 ) -> int:
-    """The all-in economic value of an order, in piasters.
+    """What the customer pays for an order, in piasters.
 
-    PRD 6.2: the limit covers everything the customer pays for the task, so this
-    is the number compared against the EGP 1,000 ceiling.
+    The site's commission is not part of this number: it comes out of the
+    executor's side of the agreed amount, so the customer pays what he agreed to
+    and no more. The EGP 1,000 ceiling is checked against this, because it is
+    what a person is actually asked to pay.
     """
     for part in (
         budget_piasters,
         approved_purchase_amount_piasters,
-        commission_piasters,
         service_fee_piasters,
     ):
         if not isinstance(part, int) or isinstance(part, bool) or part < 0:
@@ -94,6 +94,12 @@ def compute_order_value_piasters(
     return (
         budget_piasters
         + approved_purchase_amount_piasters
-        + commission_piasters
         + service_fee_piasters
     )
+
+
+def compute_executor_net_piasters(amount_piasters: int, commission_piasters: int) -> int:
+    """What the executor actually receives from an agreed amount."""
+    if commission_piasters < 0 or commission_piasters > amount_piasters:
+        raise MoneyError("The commission cannot exceed the agreed amount.")
+    return amount_piasters - commission_piasters
