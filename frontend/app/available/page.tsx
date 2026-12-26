@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, getTasks } from "@/lib/api";
 import { AcceptTaskButton } from "@/components/AcceptTaskButton";
 import { EmptyState } from "@/components/ui";
+import { TaskFilters } from "@/components/TaskFilters";
 import { dateTime, money } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -23,10 +24,12 @@ export default async function AvailableTasksPage() {
         </p>
       </div>
 
+      <TaskFilters basePath="/available" />
+
       {tasks.length === 0 ? (
         <EmptyState
-          title="مفيش مشاوير للاخد الآن"
-          body="أول ما حد ينشر مشوار هتلاقيه هنا. ارجع كمان شوية."
+          title="مفيش مشاوير مطابقة"
+          body="جرّب تدوّر بكلمة أقل، أو امسح الفلاتر. أول ما حد ينشر مشوار بيظهر هنا."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

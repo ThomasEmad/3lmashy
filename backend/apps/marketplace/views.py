@@ -8,6 +8,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.marketplace.models import Task, TaskCode, TaskOffer
@@ -72,6 +73,16 @@ PUBLIC_STATUSES = [
 ]
 
 
+def _piasters_param(raw):
+    """Read a pounds figure from the query string, or None when it is not one."""
+    if raw in (None, ""):
+        return None
+    try:
+        return int(round(float(raw) * 100))
+    except (TypeError, ValueError):
+        return None
+
+
 class TaskListCreateView(ListCreateAPIView):
     """The list is public read (that is the live map); creating needs a login."""
 
@@ -85,18 +96,48 @@ class TaskListCreateView(ListCreateAPIView):
 
     def get_queryset(self):
         if not self.request.user.is_authenticated:
-            return Task.objects.filter(status__in=PUBLIC_STATUSES).select_related(
+            queryset = Task.objects.filter(status__in=PUBLIC_STATUSES).select_related(
                 "category", "customer", "accepted_offer"
             )
-        queryset = visible_tasks_for(self.request.user).select_related(
-            "category", "customer", "accepted_offer"
-        )
-        status_filter = self.request.query_params.getlist("status")
+        else:
+            queryset = visible_tasks_for(self.request.user).select_related(
+                "category", "customer", "accepted_offer"
+            )
+        params = self.request.query_params
+        status_filter = params.getlist("status")
         if status_filter:
             queryset = queryset.filter(status__in=status_filter)
-        category = self.request.query_params.get("category")
+        category = params.get("category")
         if category:
             queryset = queryset.filter(category__slug=category)
+        # A growing list is only usable if people can narrow it. The search is a
+        # plain case-insensitive match on the words a person typed, not a
+        # ranking: the map and the list both read the same rows.
+        query = (params.get("q") or "").strip()
+        if query:
+            queryset = queryset.filter(
+                Q(title__icontains=query)
+                | Q(pickup_address__icontains=query)
+                | Q(destination_address__icontains=query)
+            )
+        cheapest = _piasters_param(params.get("min_egp"))
+        if cheapest is not None:
+            queryset = queryset.filter(budget_piasters__gte=cheapest)
+        dearest = _piasters_param(params.get("max_egp"))
+        if dearest is not None:
+            queryset = queryset.filter(budget_piasters__lte=dearest)
+        scheduled = params.get("scheduled")
+        if scheduled == "now":
+            queryset = queryset.filter(scheduled_at__isnull=True)
+        elif scheduled == "later":
+            queryset = queryset.filter(scheduled_at__isnull=False)
+        sort = params.get("sort")
+        if sort == "cheapest":
+            queryset = queryset.order_by("budget_piasters", "-id")
+        elif sort == "dearest":
+            queryset = queryset.order_by("-budget_piasters", "-id")
+        elif sort == "newest":
+            queryset = queryset.order_by("-created_at", "-id")
         return queryset
 
     def create(self, request, *args, **kwargs):
