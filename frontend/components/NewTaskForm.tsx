@@ -202,6 +202,9 @@ export function NewTaskForm() {
         budget_egp: budget,
         approved_purchase_amount_egp: purchase || "0.00",
       })) as Task;
+      // The form says "publish", so it publishes. Saving a draft and asking the
+      // customer to press publish again on the next screen was one tap too many.
+      await api.post(`/api/v1/tasks/${created.id}/publish/`, {});
       router.push(`/tasks/${created.id}`);
       router.refresh();
     } catch (caught) {
@@ -238,6 +241,51 @@ export function NewTaskForm() {
       </Card>
     );
   }
+
+  type CategoryFieldDef = NonNullable<typeof category>["required_fields"][number];
+  const renderCategoryField = (field: CategoryFieldDef) => (
+    <Field key={field.key} label={`${field.label_ar}${field.required ? " *" : ""}`} htmlFor={field.key}>
+      {field.type === "boolean" ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            id={field.key}
+            type="checkbox"
+            className="h-4 w-4 rounded border-line"
+            checked={Boolean(values[field.key])}
+            onChange={(event) =>
+              setValues((current) => ({ ...current, [field.key]: event.target.checked }))
+            }
+          />
+          أيوه
+        </label>
+      ) : field.type === "long_text" ? (
+        <Textarea
+          id={field.key}
+          required={field.required}
+          maxLength={field.max_length}
+          value={String(values[field.key] ?? "")}
+          onChange={(event) =>
+            setValues((current) => ({ ...current, [field.key]: event.target.value }))
+          }
+        />
+      ) : (
+        <Input
+          id={field.key}
+          required={field.required}
+          maxLength={field.max_length}
+          inputMode={field.type === "integer" || field.type === "number" ? "numeric" : "text"}
+          value={String(values[field.key] ?? "")}
+          onChange={(event) =>
+            setValues((current) => ({ ...current, [field.key]: event.target.value }))
+          }
+        />
+      )}
+    </Field>
+  );
+  // A required field inside a collapsed "optional" section is a dead end: the
+  // browser refuses to submit and points at something the customer cannot see.
+  const requiredCategoryFields = (category?.required_fields ?? []).filter((field) => field.required);
+  const optionalCategoryFields = (category?.required_fields ?? []).filter((field) => !field.required);
 
   return (
     <form onSubmit={submit} className="space-y-4">
@@ -340,6 +388,13 @@ export function NewTaskForm() {
         ) : null}
       </Card>
 
+      {requiredCategoryFields.length > 0 ? (
+        <Card className="space-y-3">
+          <h2 className="font-display text-base font-bold">بيانات {category?.name_ar}</h2>
+          {requiredCategoryFields.map(renderCategoryField)}
+        </Card>
+      ) : null}
+
       <Card className="space-y-4">
         <h2 className="font-display text-base font-bold">هتدفع كام؟</h2>
         {suggestion && suggestion.reason === "by_agreement" ? (
@@ -361,7 +416,7 @@ export function NewTaskForm() {
             <p className="mt-1 text-xs text-ink-soft">
               {suggestion.distance_km} كم
               {(suggestion as { distance_source?: string }).distance_source === "straight" ? " (خط مستقيم)" : ""}
-              {" · "}وزن {bandFor(Number(weightKg))?.label ?? "—"}
+              {" · "}وزن {isCustom ? "مخصص" : (bandFor(Number(weightKg))?.label ?? "—")}
               {" · "}حجم {SIZES.find((item) => item.value === size)?.label}
             </p>
             <ul className="mt-2 space-y-1 text-[11px] leading-5 text-ink-soft">
@@ -370,7 +425,7 @@ export function NewTaskForm() {
                 {money(Math.round((15 + 5 * Number(suggestion.distance_km)) * 100))}
               </li>
               <li>
-                × معامل الوزن {weightMultiplier} — وزن {bandFor(Number(weightKg))?.label}
+                × معامل الوزن {weightMultiplier} — وزن {isCustom ? "مخصص" : bandFor(Number(weightKg))?.label}
               </li>
               <li>× معامل الحجم {sizeMultiplier} — حجم {SIZES.find((item) => item.value === size)?.label}</li>
               {(suggestion as { custom_request?: boolean }).custom_request ? (
@@ -502,48 +557,10 @@ export function NewTaskForm() {
             </div>
           </Field>
 
-          {category && category.required_fields.length > 0 ? (
+          {optionalCategoryFields.length > 0 ? (
             <div className="space-y-3">
-              <p className="text-xs font-bold text-muted">بيانات {category.name_ar}</p>
-              {category.required_fields.map((field) => (
-                <Field key={field.key} label={`${field.label_ar}${field.required ? " *" : ""}`} htmlFor={field.key}>
-                  {field.type === "boolean" ? (
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        id={field.key}
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-line"
-                        checked={Boolean(values[field.key])}
-                        onChange={(event) =>
-                          setValues((current) => ({ ...current, [field.key]: event.target.checked }))
-                        }
-                      />
-                      أيوه
-                    </label>
-                  ) : field.type === "long_text" ? (
-                    <Textarea
-                      id={field.key}
-                      required={field.required}
-                      maxLength={field.max_length}
-                      value={String(values[field.key] ?? "")}
-                      onChange={(event) =>
-                        setValues((current) => ({ ...current, [field.key]: event.target.value }))
-                      }
-                    />
-                  ) : (
-                    <Input
-                      id={field.key}
-                      required={field.required}
-                      maxLength={field.max_length}
-                      inputMode={field.type === "integer" || field.type === "number" ? "numeric" : "text"}
-                      value={String(values[field.key] ?? "")}
-                      onChange={(event) =>
-                        setValues((current) => ({ ...current, [field.key]: event.target.value }))
-                      }
-                    />
-                  )}
-                </Field>
-              ))}
+              <p className="text-xs font-bold text-muted">بيانات {category?.name_ar}</p>
+              {optionalCategoryFields.map(renderCategoryField)}
             </div>
           ) : null}
         </div>
@@ -553,7 +570,7 @@ export function NewTaskForm() {
         {busy ? "بننشر المشوار…" : "انشر المشوار"}
       </Button>
       <p className="pb-4 text-center text-xs text-muted">
-        المشوار بيتحفظ كمسودة، وتنشره بزرار واحد من صفحة المشوار.
+        لما تدوس انشر، المشوار بيطلع للمنفّذين على طول، وتقدر تلاقيه في مشاويري.
       </p>
     </form>
   );

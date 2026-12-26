@@ -70,7 +70,7 @@ async function searchPlace(page, q) {
     if (el) el.scrollIntoView({ block: "center" });
   });
   await sleep(900);
-  await p.screenshot({ path: out });
+  await p.screenshot({ path: out, fullPage: process.env.FULL === "1" });
   console.log("shot", out);
   await b.close();
 })();

@@ -200,8 +200,8 @@ export function MapPicker({
     }
   }, [startWatch]);
 
-  async function runSearch(event: React.FormEvent) {
-    event.preventDefault();
+  async function runSearch(event?: { preventDefault: () => void }) {
+    event?.preventDefault();
     setSearching(true);
     try {
       setHits(await searchPlace(query));
@@ -284,21 +284,33 @@ export function MapPicker({
 
         {searchOpen ? (
           <div className="mt-2 space-y-2">
-            <form onSubmit={runSearch} className="flex gap-2">
+            <div className="flex gap-2">
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  // This input lives inside the publish form. A nested form is
+                  // not allowed in HTML, so Enter here used to submit the task
+                  // instead of searching, and the customer got an error about a
+                  // price they had not reached yet.
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void runSearch();
+                  }
+                }}
                 placeholder="اكتب اسم شارع أو مكان"
                 className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm"
               />
               <button
-                type="submit"
+                type="button"
+                onClick={() => void runSearch()}
                 disabled={searching}
                 className="shrink-0 rounded-xl border border-line bg-sand px-3 py-2 text-xs font-semibold"
               >
                 {searching ? "بيدوّر…" : "دوّر"}
               </button>
-            </form>
+            </div>
             {hits.length > 0 ? (
               <ul className="max-h-36 overflow-y-auto rounded-xl border border-line text-xs">
                 {hits.map((hit) => (
