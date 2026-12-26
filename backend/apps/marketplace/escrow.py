@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.marketplace.models import EscrowPayment, Task
+from core.money import resolved_commission_rate
 from apps.marketplace.state_service import delivery_confirm_deadline
 from core.exceptions import BusinessRuleViolation, NotFound, RoleNotAllowed, ValidationFailed
 from core.statuses import EscrowState, TaskStatus
@@ -58,6 +59,20 @@ def claim_escrow(*, task_id: int, customer, reference: str) -> EscrowPayment:
     if len(cleaned) < 4:
         raise ValidationFailed(
             "اكتب رقم عملية التحويل من تطبيق إنستاباي.", details={"field": "reference"}
+        )
+
+    #: A transfer reference belongs to one transfer. The same reference on two
+    #: tasks is either a typo or one transfer claimed twice.
+    duplicate = (
+        EscrowPayment.objects.filter(reference=cleaned, state__in=[EscrowState.CLAIMED, EscrowState.HELD])
+        .exclude(task_id=task.pk)
+        .exists()
+    )
+    if duplicate:
+        raise BusinessRuleViolation(
+            "رقم العملية ده مستخدم على طلب تاني. اتأكد من الرقم.",
+            code="escrow_reference_reused",
+            details={"field": "reference"},
         )
 
     escrow = ensure_escrow(task)
@@ -136,6 +151,16 @@ def release_escrow(*, task_id: int, actor=None) -> EscrowPayment:
         raise BusinessRuleViolation("فيه نزاع مفتوح، والفلوس بتفضل محجوزة لحد ما يتحل.", code="escrow_disputed")
     if task.status != TaskStatus.COMPLETED:
         raise BusinessRuleViolation("الطلب لسه مخلصش.", code="escrow_task_unfinished")
+    escrow = ensure_escrow(task)
+    if escrow.state == EscrowState.RELEASED:
+        return escrow
+    #: Money can only be released if it was actually collected. Checked before
+    #: the window, because a task whose transfer was never claimed has nothing
+    #: to release and must not report the window as the reason.
+    if escrow.state != EscrowState.HELD:
+        raise BusinessRuleViolation(
+            "المبلغ مش محجوز عندنا، فمفيش حاجة تتحرر.", code="escrow_not_held"
+        )
     due = release_due_at(task)
     if due is not None and timezone.now() < due:
         raise BusinessRuleViolation(
@@ -143,9 +168,6 @@ def release_escrow(*, task_id: int, actor=None) -> EscrowPayment:
             code="escrow_window_open",
             details={"release_due_at": due.isoformat()},
         )
-    escrow = ensure_escrow(task)
-    if escrow.state == EscrowState.RELEASED:
-        return escrow
     escrow.state = EscrowState.RELEASED
     escrow.released_at = timezone.now()
     escrow.save(update_fields=["state", "released_at", "updated_at"])

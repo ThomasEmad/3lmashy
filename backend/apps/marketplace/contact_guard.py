@@ -19,6 +19,10 @@ _ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "0123
 
 # Separators people put inside a phone number: 0100 123 4567, 0100-123-4567,
 # 0100.123.4567, (0100) 1234567.
+#: Characters a person (or a script) can hide inside a number: zero-width
+#: joiners and direction marks, and the emoji that get pasted between digits.
+_INVISIBLE = re.compile("[\u200b-\u200f\u202a-\u202e\u2060\ufeff\u00ad]")
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2b00-\u2bff\ufe0f\u200d]")
 _SEPARATORS = re.compile(r"[\s\-_.()\[\]/\\|,،·]+")
 _EG_MOBILE = re.compile(r"(?:\+?20|0020)?1[0125]\d{8}")
 _DIGIT_RUN = re.compile(r"\d{8,}")
@@ -59,6 +63,9 @@ def find_contact_detail(text: str | None) -> str | None:
     """Return what kind of contact detail the text carries, or None."""
     if not text:
         return None
+    #: Normalise before matching: an invisible character between two groups of
+    #: digits is still a phone number, and so is one with an emoji in the middle.
+    text = _EMOJI.sub("", _INVISIBLE.sub("", text))
     lowered = text.lower()
     for word in _CHANNEL_WORDS:
         if word in lowered:

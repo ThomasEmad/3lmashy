@@ -63,9 +63,12 @@ def register_user(
 
     normalized = normalize_or_fail(phone)
     if User.objects.filter(phone=normalized).exists():
+        #: The same answer a wrong login gives: telling a stranger that a number
+        #: already has an account turns the sign-up form into a way to find out
+        #: who is on the platform.
         raise BusinessRuleViolation(
-            "An account already exists for this phone number.",
-            code="phone_already_registered",
+            "الرقم أو كلمة السر مش صح. جرّب تدخل، أو استخدم رقم تاني.",
+            code="invalid_credentials",
             details={"field": "phone"},
         )
 

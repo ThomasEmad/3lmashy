@@ -64,7 +64,7 @@ from apps.marketplace.services import (
 )
 from apps.marketplace.state_service import apply_transition
 from core import state_machine
-from core.exceptions import NotFound, RoleNotAllowed, ValidationFailed
+from core.exceptions import BusinessRuleViolation, NotFound, RoleNotAllowed, ValidationFailed
 from core.statuses import OfferStatus, TaskStatus, UserRole
 
 
@@ -263,6 +263,15 @@ class TaskTransitionView(APIView):
         data = serializer.validated_data
         to_status = data["to_status"]
 
+        #: DISPUTED is reached by opening a dispute, which writes the record
+        #: staff act on. Reaching it through a bare status change froze the
+        #: money with nothing for anyone to review.
+        if to_status == TaskStatus.DISPUTED:
+            raise BusinessRuleViolation(
+                "افتح نزاع من صفحة الطلب، عشان يتسجل ويتشاف.",
+                code="dispute_requires_record",
+            )
+
         kind = self.HANDOVER_CODES.get(to_status)
         if kind:
             task_row = Task.objects.filter(pk=pk).first()
@@ -273,6 +282,12 @@ class TaskTransitionView(APIView):
             state_machine.assert_allowed(
                 task_row.status, to_status, task_row.fraud_review_origin, task_row.intervention_origin
             )
+            #: Only the executor carrying the task may try its code. Before this,
+            #: a stranger could burn five wrong tries and lock the real executor
+            #: out of his own hand-over.
+            accepted = task_row.accepted_offer
+            if accepted is None or accepted.executor_id != request.user.pk:
+                raise RoleNotAllowed("هذا الكود للمنفّذ اللي شايل الطلب.")
             verify_task_code(task=task_row, kind=kind, code=data.get("code", ""))
 
         task = apply_transition(
@@ -772,6 +787,12 @@ class TaskEscrowView(APIView):
         task = Task.objects.filter(pk=pk).first()
         if task is None:
             raise NotFound("Task not found.")
+        #: The same scope as the read. Without it a stranger could release a
+        #: task's money by guessing its id, which is exactly what happened.
+        if not can_view_task(request.user, task):
+            raise RoleNotAllowed("You do not have access to this task.")
+        if action in {"confirm", "refund", "release"} and getattr(request.user, "role", "") != "STAFF":
+            raise RoleNotAllowed("Only staff record money moving on a task.")
 
         if action == "claim":
             claim_escrow(

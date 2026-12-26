@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Sum
 
 from apps.marketplace.models import Task, WalletEntry
-from core.money import compute_commission_piasters
+from core.money import compute_commission_piasters, resolved_commission_rate
 from core.statuses import WalletEntryKind
 
 
@@ -27,7 +27,7 @@ def post_task_earnings(task: Task) -> int:
     offer = task.accepted_offer
     if offer is None or not offer.executor_id:
         return 0
-    rate = task.commission_rate_bps or settings.COMMISSION_RATE_BPS
+    rate = resolved_commission_rate(task.commission_rate_bps, settings.COMMISSION_RATE_BPS)
     commission = compute_commission_piasters(offer.amount_piasters, rate)
     rows = [
         (WalletEntryKind.EARNING, offer.amount_piasters, "أجر مشوار"),

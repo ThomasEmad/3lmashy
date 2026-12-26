@@ -57,6 +57,7 @@ from core.exceptions import (
 from core.money import (
     MoneyError,
     compute_commission_piasters,
+    resolved_commission_rate,
     compute_order_value_piasters,
     egp_to_piasters,
 )
@@ -206,6 +207,11 @@ def create_task(
             ("delivery_notes", cleaned_notes),
             ("pickup_address", cleaned_pickup),
             ("destination_address", cleaned_destination),
+            #: A place name arrives from the client, so it is free text like any
+            #: other: a task with a phone number in its place name is a way to
+            #: publish a contact detail on the public map.
+            ("pickup_place_name", cleaned_pickup_place),
+            ("destination_place_name", cleaned_destination_place),
             *[(f"category_data.{key}", value) for key, value in cleaned_category_data.items()],
         ]
     )
@@ -352,11 +358,18 @@ def accept_task(*, task_id: int, executor, message: str = "") -> Task:
     #: it is taken from the amount he agreed to, not from the budget the
     #: customer guessed before anyone bid. Recomputing here is what keeps a
     #: "net after commission" line honest when the two numbers differ.
-    task.commission_piasters = compute_commission_piasters(
-        offer.amount_piasters, task.commission_rate_bps
-    )
+    #: The rate the task is charged at is written down here, so the page and the
+    #: charge cannot disagree about it later.
+    rate = resolved_commission_rate(task.commission_rate_bps, settings.COMMISSION_RATE_BPS)
+    task.commission_rate_bps = rate
+    task.commission_piasters = compute_commission_piasters(offer.amount_piasters, rate)
     task.save(
-        update_fields=["accepted_offer", "commission_piasters", "updated_at"]
+        update_fields=[
+            "accepted_offer",
+            "commission_rate_bps",
+            "commission_piasters",
+            "updated_at",
+        ]
     )
 
     apply_transition_locked(
@@ -612,7 +625,20 @@ def select_offer(*, offer_id: int, customer) -> Task:
     )
 
     task.accepted_offer = offer
-    task.save(update_fields=["accepted_offer", "updated_at"])
+    #: The rate the task is charged at is written down when the amount is fixed,
+    #: so the page and the charge read the same number. A stored 0 is "not
+    #: recorded", never "free".
+    rate = resolved_commission_rate(task.commission_rate_bps, settings.COMMISSION_RATE_BPS)
+    task.commission_rate_bps = rate
+    task.commission_piasters = compute_commission_piasters(offer.amount_piasters, rate)
+    task.save(
+        update_fields=[
+            "accepted_offer",
+            "commission_rate_bps",
+            "commission_piasters",
+            "updated_at",
+        ]
+    )
 
     notify_offer_selected(task=task, offer=offer)
 
@@ -1152,6 +1178,8 @@ def update_task(
             ("delivery_notes", task.delivery_notes),
             ("pickup_address", task.pickup_address),
             ("destination_address", task.destination_address),
+            ("pickup_place_name", task.pickup_place_name),
+            ("destination_place_name", task.destination_place_name),
             *[(f"category_data.{key}", value) for key, value in task.category_data.items()],
         ]
     )

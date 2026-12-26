@@ -63,6 +63,19 @@ def format_egp(piasters: int) -> str:
     return f"{piasters_to_egp(piasters):.2f}"
 
 
+def resolved_commission_rate(stored_rate_bps: int | None, default_rate_bps: int) -> int:
+    """The rate a task is charged at, stated once.
+
+    A stored 0 is not "free": it means the row predates the rate being recorded.
+    Reading it as 0 on the page while the charge fell back to the setting is how
+    the number shown and the number taken came apart, so both sides ask this
+    function and both get the same answer.
+    """
+    if stored_rate_bps:
+        return int(stored_rate_bps)
+    return int(default_rate_bps or 0)
+
+
 def compute_commission_piasters(amount_piasters: int, rate_bps: int) -> int:
     """Commission in piasters for *amount_piasters* at *rate_bps* basis points."""
     if amount_piasters < 0 or rate_bps < 0:

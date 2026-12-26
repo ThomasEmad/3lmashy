@@ -77,7 +77,12 @@ class TaskOfferSerializer(serializers.ModelSerializer):
 class TaskCreateSerializer(serializers.Serializer):
     category = serializers.IntegerField()
     title = serializers.CharField(max_length=200)
-    description = serializers.CharField(required=False, allow_blank=True, default="")
+    #: The cap is the same one the update path uses, so a description cannot be
+    #: longer on the way in than on the way out. A 50,000-character body was
+    #: reaching the database and tying up the worker.
+    description = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=2000
+    )
     delivery_notes = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=500
     )
@@ -211,7 +216,11 @@ class TaskListSerializer(serializers.ModelSerializer):
 class TaskDetailSerializer(TaskListSerializer):
     state_history = TaskStateHistorySerializer(many=True, read_only=True)
     confirm_deadline = serializers.SerializerMethodField()
-    offers = TaskOfferSerializer(many=True, read_only=True)
+    #: Offers on the task page follow the same rule as the offers endpoint: the
+    #: customer and staff see every offer, an executor sees his own and nothing
+    #: else, and a stranger sees none. Embedding the list for everybody broke
+    #: blind bidding.
+    offers = serializers.SerializerMethodField()
     category_data_spec = serializers.JSONField(source="category.required_fields", read_only=True)
 
     class Meta(TaskListSerializer.Meta):
@@ -235,6 +244,16 @@ class TaskDetailSerializer(TaskListSerializer):
             "offers",
         ]
 
+
+    def get_offers(self, obj) -> list:
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is None or not getattr(user, "is_authenticated", False):
+            return []
+        if user.pk == obj.customer_id or getattr(user, "role", "") == "STAFF":
+            return TaskOfferSerializer(obj.offers.all(), many=True).data
+        mine = [offer for offer in obj.offers.all() if offer.executor_id == user.pk]
+        return TaskOfferSerializer(mine, many=True).data
 
     def get_confirm_deadline(self, obj) -> str | None:
         """When the customer's window to confirm the delivery runs out."""

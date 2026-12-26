@@ -29,7 +29,20 @@ ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
     ["localhost", "127.0.0.1", "testserver"] if DEBUG else [],
 )
-CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", [])
+#: The deployed site's own origins. A browser posting to the API from the app's
+#: domain must not need to spoof its host; anything else is added by env.
+CSRF_TRUSTED_ORIGINS = list(
+    dict.fromkeys(
+        [
+            *env_list("DJANGO_CSRF_TRUSTED_ORIGINS", []),
+            #: The deployed site's own origins, always: a browser posting from
+            #: the app's domain must not have to spoof its host, and a machine's
+            #: .env must not be able to take them away.
+            "https://3lmashy.vercel.app",
+            "https://threelmashy.onrender.com",
+        ]
+    )
+)
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
