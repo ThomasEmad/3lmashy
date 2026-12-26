@@ -71,6 +71,7 @@ export type RankedOffer = {
   expires_at: string | null;
   score: number;
   factors: Record<string, number>;
+  executor_rating: { average: number; count: number };
   executor_history: { completed: number; cancelled: number; is_new: boolean };
   rank: number;
 };

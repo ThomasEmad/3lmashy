@@ -1,0 +1,30 @@
+const puppeteer = require("puppeteer-core");
+const BASE = "https://3lmashy.vercel.app";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [phone, pass, id, out] = process.argv.slice(2);
+(async () => {
+  const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox","--disable-dev-shm-usage"] });
+  const p = await b.newPage();
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  p.on("pageerror", e => console.log("PAGEERROR:", String(e).slice(0,150)));
+  await p.goto(`${BASE}/login`, { waitUntil: "networkidle2" });
+  await p.type("#phone", phone); await p.type("#password", pass);
+  await p.click("button[type=submit]"); await sleep(3000);
+  await p.goto(`${BASE}/tasks/${id}`, { waitUntil: "networkidle2" }); await sleep(2000);
+  const opened = await p.evaluate(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.includes("قيّم")); if (b) { b.scrollIntoView({block:"center"}); b.click(); return b.textContent.trim(); } return null; });
+  console.log("opened rating:", opened);
+  await sleep(2000);
+  const star = await p.evaluate(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.trim()==="5"); if (b) { b.click(); return true; } return false; });
+  console.log("clicked 5:", star);
+  await sleep(800);
+  const area = await p.$("textarea");
+  if (area) { await area.click(); await area.type("سريع وأمين، والمشوار وصل زي ما اتفقنا."); }
+  await p.screenshot({ path: out.replace(".png","-form.png"), fullPage: true });
+  const saved = await p.evaluate(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.includes("سجّل التقييم")); if (b) { b.click(); return true; } return false; });
+  console.log("saved clicked:", saved);
+  await sleep(4000);
+  const txt = await p.evaluate(() => document.body.innerText.replace(/\n+/g," | ").match(/التقييم[\s\S]{0,200}/)?.[0] ?? document.body.innerText.slice(0,300));
+  console.log("AFTER:", txt.slice(0,300));
+  await p.screenshot({ path: out, fullPage: true });
+  await b.close();
+})();

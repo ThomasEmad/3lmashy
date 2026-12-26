@@ -295,7 +295,11 @@ export function OffersPanel({ task, role, userId }: { task: Task; role: Role; us
                       <p className="text-sm font-bold">{offer.executor_name}</p>
                       <p className="text-[11px] text-muted">
                         {etaLabel(offer.eta_minutes)}
-                        {offer.executor_history.is_new ? " · منفّذ جديد" : ""}
+                        {offer.executor_rating?.count
+                          ? ` · ★ ${offer.executor_rating.average.toFixed(1)} (${offer.executor_rating.count})`
+                          : offer.executor_history.is_new
+                            ? " · منفّذ جديد"
+                            : ""}
                         {offer.executor_history.completed
                           ? ` · خلّص ${offer.executor_history.completed} مشوار`
                           : ""}
