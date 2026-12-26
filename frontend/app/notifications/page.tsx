@@ -4,30 +4,65 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, EmptyState } from "@/components/ui";
 import { RequestFailed, api } from "@/lib/client";
-import { money } from "@/lib/format";
+import { STATUS_LABELS, money } from "@/lib/format";
+import { SkeletonRows } from "@/components/Skeleton";
 import type { NotificationRow } from "@/lib/types";
 
+//: Every kind the server can write, in the words a person would use. A kind
+//: with no entry would print a machine name in English, so the fallback is a
+//: plain sentence rather than the raw code.
 const KIND_TITLES: Record<string, string> = {
   NEW_OFFER: "عرض جديد على مشوارك",
   OFFER_ACCEPTED: "عرضك اتقبل",
   TASK_STATUS_CHANGED: "المشوار اتغيّر",
   ACCOUNT_VERIFICATION: "حسابك اتأكد",
   SECURITY_ALERT: "تنبيه أمان",
+  DISPUTE_OPENED: "نزاع اتفتح على مشوار",
+  DISPUTE_RESOLVED: "نزاع اتقفل",
+  RATING_RECEIVED: "تقييم جديد وصلك",
+  TASK_MESSAGE: "رسالة جديدة على مشوار",
 };
+
+const FALLBACK_TITLE = "حاجة جديدة على مشوار";
 
 function line(row: NotificationRow): string {
   const p = row.payload ?? {};
-  if (row.kind === "NEW_OFFER") {
-    const amount = typeof p.amount_piasters === "number" ? money(p.amount_piasters) : "";
-    return `${p.task_title ?? "مشوار"} · عرض بـ ${amount}`;
+  const title = typeof p.task_title === "string" && p.task_title ? p.task_title : "مشوار";
+  switch (row.kind) {
+    case "NEW_OFFER": {
+      const amount = typeof p.amount_piasters === "number" ? money(p.amount_piasters) : "";
+      return amount ? `${title} · عرض بـ ${amount}` : title;
+    }
+    case "OFFER_ACCEPTED":
+      return `${title} · صاحب المشوار اختارك`;
+    case "TASK_STATUS_CHANGED": {
+      const status = typeof p.status === "string" ? STATUS_LABELS[p.status] : undefined;
+      return status ? `${title} · بقى ${status}` : title;
+    }
+    case "DISPUTE_OPENED":
+      return `${title} · المشوار متوقف لحد ما نراجع`;
+    case "DISPUTE_RESOLVED":
+      return `${title} · راجعنا النزاع ووصلنا لقرار`;
+    case "RATING_RECEIVED": {
+      const score = typeof p.score === "number" ? p.score : null;
+      return score ? `${title} · ${score} من 5` : title;
+    }
+    case "TASK_MESSAGE": {
+      const sender = typeof p.sender_name === "string" && p.sender_name ? p.sender_name : "الطرف التاني";
+      return `${title} · رسالة من ${sender}`;
+    }
+    case "ACCOUNT_VERIFICATION":
+      return "رقمك اتأكد، وتقدر تنشر وتاخد مشاوير.";
+    case "SECURITY_ALERT":
+      return "في حاجة على حسابك محتاجة مراجعتك من صفحة الأمان.";
+    default:
+      return title;
   }
-  if (row.kind === "OFFER_ACCEPTED") {
-    return `${p.task_title ?? "مشوار"} · صاحب المشوار اختارك`;
-  }
-  if (row.kind === "TASK_STATUS_CHANGED") {
-    return `${p.task_title ?? "مشوار"}`;
-  }
-  return "";
+}
+
+function taskId(row: NotificationRow): number | null {
+  const id = row.payload?.task_id;
+  return typeof id === "number" ? id : null;
 }
 
 export default function NotificationsPage() {
@@ -90,9 +125,7 @@ export default function NotificationsPage() {
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       {rows === null ? (
-        <Card>
-          <p className="text-sm text-muted">بنجيب الإشعارات…</p>
-        </Card>
+        <SkeletonRows count={4} />
       ) : rows.length === 0 ? (
         <EmptyState title="مفيش إشعارات لسه" body="أول ما يحصل حاجة على مشاويرك هتلاقيها هنا." />
       ) : (
@@ -105,9 +138,17 @@ export default function NotificationsPage() {
               }`}
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold">{KIND_TITLES[row.kind] ?? row.kind}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">{KIND_TITLES[row.kind] ?? FALLBACK_TITLE}</p>
                   <p className="mt-1 text-xs text-ink-soft">{line(row)}</p>
+                  {taskId(row) ? (
+                    <Link
+                      href={`/tasks/${taskId(row)}`}
+                      className="mt-2 inline-block text-[11px] font-semibold text-brand-700 underline"
+                    >
+                      افتح المشوار
+                    </Link>
+                  ) : null}
                 </div>
                 {!row.is_read ? (
                   <button
