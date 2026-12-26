@@ -5,6 +5,7 @@ import { StatusChip } from "@/components/StatusChip";
 import { Timeline } from "@/components/Timeline";
 import { TaskActions } from "@/components/TaskActions";
 import { OffersPanel } from "@/components/OffersPanel";
+import { HandoverPanel } from "@/components/HandoverPanel";
 import { Card } from "@/components/ui";
 import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
 
@@ -70,6 +71,8 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
       </Card>
 
       <OffersPanel task={task} role={user.role} userId={user.id} />
+
+      <HandoverPanel task={task} role={user.role} userId={user.id} />
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <Card>
