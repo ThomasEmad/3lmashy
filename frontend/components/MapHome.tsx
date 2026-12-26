@@ -16,7 +16,15 @@ const STATUS_FILTERS = [
   { value: "IN_TRANSIT", label: "في الطريق" },
 ];
 
-export function MapHome({ tasks, categories }: { tasks: MapTask[]; categories: Category[] }) {
+export function MapHome({
+  tasks,
+  categories,
+  signedIn = false,
+}: {
+  tasks: MapTask[];
+  categories: Category[];
+  signedIn?: boolean;
+}) {
   const [live, setLive] = useState<MapTask[]>(tasks);
   const [view, setView] = useState<"map" | "list">("map");
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
@@ -71,6 +79,28 @@ export function MapHome({ tasks, categories }: { tasks: MapTask[]; categories: C
 
   return (
     <div className="relative">
+      {!signedIn ? (
+        <div className="border-b border-line bg-brand-50/60 px-4 py-3">
+          <p className="font-display text-sm font-bold text-brand-700">
+            حاجتك توصل مع أي حد رايح في سكتك
+          </p>
+          <p className="mt-1 text-[11px] leading-5 text-ink-soft">
+            انشر اللي محتاجه، وحد من الناس اللي رايحة في نفس الاتجاه ياخده معاه. الدفع والاتفاق كله جوه عالماشي.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Link href="/register" className="rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white">
+              انشر مشوارك
+            </Link>
+            <button
+              type="button"
+              onClick={() => setView("list")}
+              className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold"
+            >
+              شوف المشاوير
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="sticky top-0 z-40 border-b border-line bg-surface/95 px-3 py-2 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <div className="flex rounded-full bg-sand p-1">
