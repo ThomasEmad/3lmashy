@@ -48,10 +48,10 @@ export default async function EarningsPage() {
         <EmptyState title="مقدرناش نجيب الأرقام دلوقتي" body="حدّث الصفحة وجرّب تاني." />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card className="text-center">
               <p className="text-xs text-muted">اتحصّل</p>
-              <p className="num mt-1 text-2xl font-bold text-brand-700">{money(data.completed_piasters)}</p>
+              <p className="num mt-1 text-xl font-bold text-brand-700 sm:text-2xl">{money(data.completed_piasters)}</p>
               <p className="mt-1 text-[11px] text-muted">من {data.completed_count} مشوار خلّص</p>
             </Card>
             <Card className="text-center">
