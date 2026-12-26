@@ -144,6 +144,7 @@ def test_service_layer_also_refuses_an_over_limit_task(customer, seeded):
             title="تجاوز الحد",
             category_data={"item_description": "حاجة"},
             pickup_address="شارع الجيش",
+            destination_address="شارع الهرم",
             budget_egp="1000.00",
             approved_purchase_amount_egp="0.50",
         )
@@ -198,6 +199,7 @@ def test_executor_sees_published_tasks(executor_client, customer, seeded):
         title="مسودة",
         category_data={"item_description": "حاجة"},
         pickup_address="شارع الجيش",
+        destination_address="شارع الهرم",
         budget_egp="30.00",
     )
 

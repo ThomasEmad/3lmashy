@@ -96,6 +96,7 @@ def test_an_unknown_google_account_gets_an_account(seeded, api_client, settings,
             category_id=Category.objects.first().pk,
             title="حاجة",
             pickup_address="شارع",
+            destination_address="شارع الهرم",
             budget_egp="50.00",
         )
     assert excinfo.value.code == "phone_required"
