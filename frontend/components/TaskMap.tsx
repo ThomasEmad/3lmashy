@@ -333,11 +333,11 @@ export function TaskMap({
             <svg width="34" height="44" viewBox="0 0 36 46" aria-hidden="true">
               <path
                 d="M18 45C18 45 35 26.5 35 16.5C35 7.4 27.4 0 18 0C8.6 0 1 7.4 1 16.5C1 26.5 18 45 18 45Z"
-                fill="#0E6B5B"
+                fill="var(--accent)"
                 stroke="#ffffff"
                 strokeWidth="2.5"
               />
-              <circle cx="18" cy="16" r="6" fill="#ffffff" />
+              <circle cx="18" cy="16" r="6" fill="var(--on-accent)" />
             </svg>
           </div>
           <button

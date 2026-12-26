@@ -168,4 +168,19 @@
 }
 .map-cluster b { font-size: 15px; line-height: 1; }
 .map-cluster i { font-size: 9px; font-style: normal; opacity: 0.9; }
-.leaflet-control-attribution { font-size: 9px; }
+/*: The map's own furniture on a black page: the attribution strip and the zoom
+   buttons are the only things Leaflet paints white by default, and on pure black
+   they are the first thing the eye goes to. */
+.leaflet-control-attribution {
+  font-size: 9px;
+  background: rgba(11, 11, 13, 0.82) !important;
+  color: var(--muted) !important;
+  border-radius: 6px;
+}
+.leaflet-control-attribution a { color: var(--accent) !important; }
+.leaflet-bar a, .leaflet-bar a:hover {
+  background: var(--card) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+}
+.leaflet-bar { border: 1px solid var(--line) !important; box-shadow: none !important; }
