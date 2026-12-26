@@ -26,6 +26,20 @@ def test_the_owners_two_worked_examples():
     assert price(10, 15, "LARGE")["suggested_piasters"] == 14_600
 
 
+def test_the_card_can_show_its_own_arithmetic():
+    # The headline is rounded to the pound, so the exact product has to come
+    # with it: 33 * 1.25 = 41.25 on the card, 41.00 in the price field.
+    result = suggest_price(distance_km=3.6, weight_kg=8, size_class="SMALL")
+    assert result["exact_piasters"] == 4_125
+    assert result["suggested_piasters"] == 4_100
+    assert result["exact_piasters"] >= result["suggested_piasters"]
+
+
+def test_a_whole_pound_price_needs_no_rounding_line():
+    result = suggest_price(distance_km=2, weight_kg=3, size_class="SMALL")
+    assert result["exact_piasters"] == result["suggested_piasters"] == 2_500
+
+
 def test_the_multipliers_stack():
     # (15 + 25) * 1.25 * 1.25 = 62.5 -> 63 (round half up)
     assert price(5, 8, "MEDIUM")["suggested_piasters"] == 6_300

@@ -171,12 +171,16 @@ def suggest_price(
     if custom:
         weighted *= CUSTOM_FACTOR
 
-    # Money rounds half up: 62.5 is 63 pounds, not 62.
+    # Money rounds half up: 62.5 is 63 pounds, not 62. The exact product is
+    # reported next to the rounded price so the card can show its own
+    # arithmetic instead of a headline that does not multiply out.
+    exact_piasters = int((Decimal(str(weighted)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     egp = int(Decimal(str(weighted)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     suggested = max(MIN_PIASTERS, egp * 100)
 
     return {
         "suggested_piasters": suggested,
+        "exact_piasters": exact_piasters,
         "distance_km": round(float(distance_km), 1),
         "distance_source": distance_source,
         "weight_kg": float(weight_kg),

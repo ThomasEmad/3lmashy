@@ -26,6 +26,7 @@ type SuggestionFactor = {
 
 type Suggestion = {
   suggested_piasters: number | null;
+  exact_piasters?: number | null;
   distance_km: number | null;
   factors: SuggestionFactor[];
   reason: string;
@@ -486,6 +487,13 @@ export function NewTaskForm() {
                 {Number(weightKg) > 0 ? ` (${Number(weightKg)} كجم)` : ""}
               </li>
               <li>× معامل الحجم {sizeMultiplier} — حجم {SIZES.find((item) => item.value === size)?.label}</li>
+              {suggestion.exact_piasters != null &&
+              suggestion.exact_piasters !== suggestion.suggested_piasters ? (
+                <li className="num">
+                  الحساب بيطلع {money(suggestion.exact_piasters)} ج.م، وبنقرّبه لأقرب جنيه ={" "}
+                  {money(suggestion.suggested_piasters!)} ج.م
+                </li>
+              ) : null}
               {(suggestion as { custom_request?: boolean }).custom_request ? (
                 <li>طلب مخصص: نفس الحساب بمعامل الوزن التقيل، من غير أي زيادة كمان.</li>
               ) : null}
