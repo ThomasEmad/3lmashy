@@ -44,6 +44,10 @@ export function MapPicker({
   //: The place's own name under the pin ("صيدلية العزبي"), empty on a street
   //: with no name. It is what the person on the ground will ask for.
   const [place, setPlace] = useState(initial?.place ?? "");
+  //: A place chosen from the search list already has its name. The reverse
+  //: lookup that follows the map settling knows the street but not always the
+  //: building, so the chosen name is kept while the pin sits where it was put.
+  const chosenRef = useRef<{ lat: number; lng: number; place: string } | null>(null);
   const [resolving, setResolving] = useState(false);
   const [notice, setNotice] = useState<string | null>(
     // Set up front, not after a failure: on iPhone Safari the prompt itself may
@@ -91,6 +95,11 @@ export function MapPicker({
       instance.on("moveend", () => {
         const next = instance.getCenter();
         setCenter({ lat: next.lat, lng: next.lng });
+      });
+      //: Moved by hand means the person is choosing somewhere else: whatever
+      //: name the search had no longer describes what is under the pin.
+      instance.on("dragstart", () => {
+        chosenRef.current = null;
       });
       const blue = L.circleMarker(start, {
         radius: 7,
@@ -143,8 +152,13 @@ export function MapPicker({
     const timer = window.setTimeout(async () => {
       const resolved = await reverseGeocodePlace(center.lat, center.lng);
       if (cancelled) return;
+      const chosen = chosenRef.current;
+      const stillThere =
+        chosen !== null &&
+        Math.abs(chosen.lat - center.lat) < 0.0001 &&
+        Math.abs(chosen.lng - center.lng) < 0.0001;
       setAddress(resolved.label);
-      setPlace(resolved.place);
+      setPlace(resolved.place || (stillThere ? chosen!.place : ""));
       setResolving(false);
     }, 450);
     return () => {
@@ -220,6 +234,7 @@ export function MapPicker({
     setQuery("");
     setAddress(hit.label);
     setPlace(hit.place ?? "");
+    chosenRef.current = { lat: hit.lat, lng: hit.lng, place: hit.place ?? "" };
     mapRef.current?.setView([hit.lat, hit.lng], 17);
     setCenter({ lat: hit.lat, lng: hit.lng });
   }
