@@ -51,6 +51,9 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   // code. The button opens the field instead of firing straight away.
   const [pendingHandover, setPendingHandover] = useState<string | null>(null);
   const [handoverCode, setHandoverCode] = useState("");
+  // Cancelling is the one action here that cannot be walked back, so it asks
+  // first instead of firing on the same tap that opens a hand-over field.
+  const [pendingCancel, setPendingCancel] = useState(false);
 
   const actions = actionsFor(task, role, userId);
 
@@ -60,6 +63,10 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   if (actions.length === 0) return null;
 
   async function run(status: string) {
+    if (status === "CANCELLED" && !pendingCancel) {
+      setPendingCancel(true);
+      return;
+    }
     if ((status === "PICKED_UP" || status === "DELIVERED") && pendingHandover !== status) {
       setPendingHandover(status);
       return;
@@ -72,6 +79,7 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
         body.code = handoverCode;
       }
       await api.post(`/api/v1/tasks/${task.id}/transitions/`, body);
+      setPendingCancel(false);
       setPendingHandover(null);
       setHandoverCode("");
       router.refresh();
@@ -85,6 +93,22 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   return (
     <div className="space-y-3">
       {error ? <Alert>{error}</Alert> : null}
+      {pendingCancel ? (
+        <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
+          <p className="text-sm font-bold text-red-800">متأكد إنك عايز تلغي المشوار؟</p>
+          <p className="mt-1 text-[11px] leading-5 text-ink-soft">
+            المشوار هيتقفل، والعروض اللي جاتله مش هينفع تختار منها. لو غلطت، هتقدر تنشر مشوار جديد بنفس التفاصيل.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="danger" disabled={busy !== null} onClick={() => run("CANCELLED")}>
+              {busy === "CANCELLED" ? "…" : "أيوه، الغيه"}
+            </Button>
+            <Button variant="secondary" onClick={() => setPendingCancel(false)}>
+              سيبه زي ما هو
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {pendingHandover ? (
         <div className="rounded-xl bg-sand p-4">
           <p className="text-sm font-bold">
