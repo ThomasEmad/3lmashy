@@ -67,7 +67,7 @@ export function RatingCard({ task, role, userId }: { task: Task; role: Role; use
     <Card>
       <h2 className="font-display text-base font-bold">التقييم</h2>
       <p className="mt-1 text-xs leading-5 text-muted">
-        المشوار خلص. قول تجربتك مع {other} — التقييم بيساعد الناس التانية تختار.
+        المشوار خلص. قولنا عملت إيه مع {other} — كلامك بيساعد الناس تختار.
       </p>
 
       {error ? (
@@ -85,7 +85,7 @@ export function RatingCard({ task, role, userId }: { task: Task; role: Role; use
       ) : open ? (
         <form onSubmit={submit} className="mt-4 space-y-3 rounded-xl bg-sand p-4">
           <div>
-            <span className="mb-1 block text-xs font-bold text-ink-soft">التقييم</span>
+            <span className="mb-1 block text-xs font-bold text-ink-soft">كام من خمسة؟</span>
             <div className="flex gap-1">
               {STARS.map((value) => (
                 <button
@@ -109,11 +109,11 @@ export function RatingCard({ task, role, userId }: { task: Task; role: Role; use
             onChange={(event) => setComment(event.target.value)}
             rows={3}
             maxLength={1000}
-            placeholder="حاجة تحب تقولها (اختياري)"
+            placeholder="حاجة تحب تقولها؟ (اختياري)"
           />
           <div className="flex gap-2">
             <Button type="submit" disabled={busy}>
-              {busy ? "بنحفظ…" : "احفظ التقييم"}
+              {busy ? "بنسجّل…" : "سجّل التقييم"}
             </Button>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               إلغاء
@@ -128,7 +128,7 @@ export function RatingCard({ task, role, userId }: { task: Task; role: Role; use
 
       {aboutMe.length > 0 ? (
         <div className="mt-4 rounded-xl border border-line p-4">
-          <p className="text-xs font-bold text-ink-soft">اللي اتقال عنك</p>
+          <p className="text-xs font-bold text-ink-soft">اللي اتقال عليك</p>
           {aboutMe.map((row) => (
             <div key={row.id} className="mt-2">
               <p className="num text-sm font-bold text-brand-700">{"★".repeat(row.score)}</p>
