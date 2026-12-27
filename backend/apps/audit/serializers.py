@@ -43,6 +43,8 @@ class InterventionSerializer(serializers.Serializer):
             TaskStatus.INTERVENTION_REQUIRED,
             TaskStatus.FRAUD_REVIEW,
             TaskStatus.EXPIRED,
+            TaskStatus.COMPLETED,
+            TaskStatus.CANCELLED,
         ],
         default=TaskStatus.INTERVENTION_REQUIRED,
         required=False,

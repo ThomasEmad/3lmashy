@@ -273,3 +273,34 @@ def test_staff_read_the_real_address_on_a_task(staff_client, customer, seeded):
     assert response.status_code == 200, response.data
     assert response.data["location_is_approximate"] is False
     assert response.data["pickup_address"] == task.pickup_address
+
+
+def test_staff_can_close_a_task_stuck_in_dispute(staff_client, customer, executor, seeded):
+    """Task 41 sat in DISPUTED with no dispute row: nobody could move it.
+
+    The intervention form could only send it to intervention, fraud review or
+    expiry, and the machine refuses DISPUTED -> EXPIRED. Staff can now close it
+    as completed or cancelled, with the reason on the record.
+    """
+    from apps.marketplace.services import publish_task, select_offer, submit_offer
+    from apps.marketplace.state_service import apply_transition
+    from apps.trust.models import Dispute
+    from tests.factories import TaskFactory
+
+    task = publish_task(task_id=TaskFactory(customer=customer).pk, customer=customer)
+    offer = submit_offer(task_id=task.pk, executor=executor, amount_egp="40.00")
+    select_offer(offer_id=offer.pk, customer=customer)
+    #: The shape of the original hole: DISPUTED with no dispute record.
+    from apps.marketplace.models import Task as TaskModel
+
+    TaskModel.objects.filter(pk=task.pk).update(status="DISPUTED")
+    assert not Dispute.objects.filter(task=task).exists()
+
+    response = staff_client.post(
+        f"/api/v1/admin/tasks/{task.pk}/intervene/",
+        {"reason": "طلب تجربة فضل في حالة نزاع من غير سجل، وبنقفله", "target_status": "CANCELLED"},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+    task.refresh_from_db()
+    assert task.status == "CANCELLED"

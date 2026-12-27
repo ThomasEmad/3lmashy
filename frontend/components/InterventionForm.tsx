@@ -9,6 +9,10 @@ const TARGETS = [
   { value: "INTERVENTION_REQUIRED", label: "محتاج تدخل مننا (وقف الطلب للمراجعة)" },
   { value: "FRAUD_REVIEW", label: "مراجعة أمان (شبهة احتيال)" },
   { value: "EXPIRED", label: "إنهاء الطلب (منتهي)" },
+  //: Closing a task stuck in a state nobody can leave - a dispute with no
+  //: dispute record, a delivery nobody finished. The reason goes on the record.
+  { value: "CANCELLED", label: "اقفل الطلب (ملغي)" },
+  { value: "COMPLETED", label: "اقفل الطلب (مكتمل)" },
 ];
 
 export function InterventionForm({ taskId, disabled }: { taskId: number; disabled?: boolean }) {

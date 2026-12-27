@@ -18,6 +18,12 @@ INTERVENTION_TARGETS = {
     TaskStatus.INTERVENTION_REQUIRED,
     TaskStatus.FRAUD_REVIEW,
     TaskStatus.EXPIRED,
+    #: Closing it, for a task that is stuck in a state nobody can leave - a
+    #: dispute with no dispute row, a delivery nobody completed. The transition
+    #: table still decides whether the move is legal; this only gives staff the
+    #: two outcomes a person actually needs, with a reason on the record.
+    TaskStatus.COMPLETED,
+    TaskStatus.CANCELLED,
 }
 MIN_INTERVENTION_REASON_LENGTH = 10
 
