@@ -22,6 +22,7 @@ from core.exceptions import (
     InvalidCredentials,
     NotFound,
     OTPError,
+    TooManyAttempts,
     ValidationFailed,
 )
 from apps.notifications.services import notify_verification
@@ -109,13 +110,59 @@ def register_user(
 
 
 def authenticate_user(*, phone: str, password: str) -> User:
+    """Check a password, counting the misses on the account itself.
+
+    A rate limiter on the address is not enough: the cache behind it is this
+    process's memory, so a restart hands a guessing script a fresh allowance,
+    and the red team walked straight through it. The counter lives on the user
+    row, is incremented with one UPDATE, and closes the account for a while once
+    it reaches the limit - whichever process the attempt lands on.
+    """
     normalized = normalize_or_fail(phone)
     user = User.objects.filter(phone=normalized).first()
-    if user is None or not user.check_password(password):
+    if user is None:
         raise InvalidCredentials()
+
+    now = timezone.now()
+    locked_until = user.failed_login_locked_until
+    if locked_until is not None and locked_until > now:
+        raise TooManyAttempts(
+            "كلمة السر اتكتبت غلط كتير. استنى ربع ساعة وجرّب تاني.",
+            details={"retry_after_seconds": int((locked_until - now).total_seconds())},
+        )
+
+    if not user.check_password(password):
+        _count_failed_login(user)
+        raise InvalidCredentials()
+
     if not user.is_active:
         raise InvalidCredentials("This account is not active.")
+
+    if user.failed_login_count or locked_until is not None:
+        User.objects.filter(pk=user.pk).update(
+            failed_login_count=0, failed_login_locked_until=None
+        )
+        user.failed_login_count = 0
+        user.failed_login_locked_until = None
     return user
+
+
+def _count_failed_login(user: User) -> None:
+    """One more miss. At the limit the account rests instead of answering."""
+    from django.db.models import F
+
+    User.objects.filter(pk=user.pk).update(failed_login_count=F("failed_login_count") + 1)
+    user.refresh_from_db(fields=["failed_login_count"])
+
+    limit = int(getattr(settings, "LOGIN_MAX_ATTEMPTS", 10) or 10)
+    if user.failed_login_count < limit:
+        return
+    minutes = int(getattr(settings, "LOGIN_LOCKOUT_MINUTES", 15) or 15)
+    User.objects.filter(pk=user.pk).update(
+        failed_login_count=0,
+        failed_login_locked_until=timezone.now() + timedelta(minutes=minutes),
+    )
+    user.failed_login_count = 0
 
 
 def _clean_email(email: str) -> str:

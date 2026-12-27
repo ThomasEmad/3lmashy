@@ -203,6 +203,14 @@ GOOGLE_REDIRECT_URI = env(
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "عالماشي <no-reply@3lmashy.app>")
 OTP_RESEND_COOLDOWN_SECONDS = env_int("OTP_RESEND_COOLDOWN_SECONDS", 30)
 
+# --- Sign-in lockout ------------------------------------------------------
+#: Wrong passwords an account may take before it rests. Counted on the user row
+#: (accounts_user.failed_login_count), not in the cache, because the cache is
+#: this process's memory and a restart would hand a guessing script a fresh
+#: allowance. Ten misses is far above a person mistyping and far below a script.
+LOGIN_MAX_ATTEMPTS = env_int("LOGIN_MAX_ATTEMPTS", 10)
+LOGIN_LOCKOUT_MINUTES = env_int("LOGIN_LOCKOUT_MINUTES", 15)
+
 # --- REST framework -------------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

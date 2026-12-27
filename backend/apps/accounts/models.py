@@ -44,6 +44,15 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
 
+    #: Wrong passwords typed at this account since the last good sign-in.
+    #: Counted here, on the account, and not in the rate limiter: the limiter's
+    #: counters live in the process's memory, so on a free instance a restart or
+    #: a second worker starts them at zero and a guessing script never sees a
+    #: refusal. A number in the row is the same for every process.
+    failed_login_count = models.PositiveSmallIntegerField(default=0)
+    #: While this is in the future the account refuses sign-in attempts at all.
+    failed_login_locked_until = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(default=timezone.now, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 

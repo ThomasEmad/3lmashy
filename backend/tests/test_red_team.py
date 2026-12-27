@@ -6,8 +6,11 @@ the name is the finding's, and each one fails if the hole comes back.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from django.conf import settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.marketplace.contact_guard import find_contact_detail
@@ -15,12 +18,13 @@ from apps.marketplace.escrow import claim_escrow, confirm_escrow, ensure_escrow,
 from apps.marketplace.models import EscrowPayment, TaskOffer
 from apps.marketplace.services import (
     current_task_code,
+    open_dispute,
     publish_task,
     select_offer,
     submit_offer,
 )
 from apps.marketplace.state_service import apply_transition
-from core.exceptions import BusinessRuleViolation, RoleNotAllowed
+from core.exceptions import BusinessRuleViolation, RoleNotAllowed, ValidationFailed
 from core.statuses import EscrowState, TaskStatus
 from tests.factories import ExecutorFactory, StaffFactory, TaskFactory
 
@@ -265,3 +269,225 @@ def test_a_description_has_a_length(customer_client, seeded):
 
 def test_the_deployed_site_origin_is_trusted():
     assert "https://3lmashy.vercel.app" in settings.CSRF_TRUSTED_ORIGINS
+
+
+# 10. sign-in attempts were never counted ---------------------------------
+
+
+def test_wrong_passwords_are_counted_on_the_account_and_lock_it(api_client, customer, settings):
+    """The limiter's counters lived in one process's memory and never fired.
+
+    Proved on production: a hundred wrong passwords, no refusal. The counter is
+    now a number on the user row, so every process reads the same one, and the
+    account rests when it fills.
+    """
+    from apps.accounts.models import User
+
+    settings.LOGIN_MAX_ATTEMPTS = 3
+    settings.LOGIN_LOCKOUT_MINUTES = 15
+
+    for _ in range(3):
+        response = api_client.post(
+            "/api/v1/auth/login/",
+            {"phone": customer.phone, "password": "not-the-password"},
+            format="json",
+        )
+        assert response.status_code == 401
+
+    customer.refresh_from_db()
+    assert customer.failed_login_locked_until is not None
+
+    # The right password is refused too: waiting is the next step, not retyping.
+    locked = api_client.post(
+        "/api/v1/auth/login/",
+        {"phone": customer.phone, "password": "TestPass!2026"},
+        format="json",
+    )
+    assert locked.status_code == 429
+    assert locked.data["error"]["code"] == "too_many_attempts"
+
+    # The count is in the database, not in a cache that a restart clears.
+    assert User.objects.get(pk=customer.pk).failed_login_count == 0
+
+    # Once the rest is over the same password works, and the counter is clean.
+    User.objects.filter(pk=customer.pk).update(
+        failed_login_locked_until=timezone.now() - timedelta(minutes=1)
+    )
+    good = api_client.post(
+        "/api/v1/auth/login/",
+        {"phone": customer.phone, "password": "TestPass!2026"},
+        format="json",
+    )
+    assert good.status_code == 200
+    customer.refresh_from_db()
+    assert customer.failed_login_count == 0
+    assert customer.failed_login_locked_until is None
+
+
+# 11. staff money actions without a confirmed authenticator -----------------
+
+
+def _staff_without_device():
+    from apps.accounts.models import User
+
+    user = User.objects.create_user(
+        phone="+201000000777",
+        password="StaffPass!2026",
+        name="Support",
+        role="STAFF",
+        staff_role="SUPPORT_AGENT",
+    )
+    assert not hasattr(user, "totp_device")
+    return user
+
+
+def test_a_staff_account_with_no_authenticator_cannot_move_money(customer, executor):
+    """The check was ``role == STAFF`` and nothing else.
+
+    A support account with no authenticator could confirm a transfer, release
+    escrow and close a dispute. The device is now required inside the service,
+    so it holds however the call arrives.
+    """
+    from core.exceptions import TotpRequired
+
+    staff = _staff_without_device()
+    task = _accepted(customer, executor)
+    escrow = ensure_escrow(task)
+    claim_escrow(task_id=task.pk, customer=customer, reference="IP-778899")
+    escrow.refresh_from_db()
+
+    client = APIClient()
+    client.force_login(staff)
+    for action in ("confirm", "refund", "release"):
+        response = client.post(
+            f"/api/v1/tasks/{task.pk}/escrow/", {"action": action}, format="json"
+        )
+        assert response.status_code == 403, action
+        assert response.data["error"]["code"] == "totp_required", action
+
+    escrow.refresh_from_db()
+    assert escrow.state == EscrowState.CLAIMED
+    assert escrow.confirmed_at is None
+
+    for target in (
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+    ):
+        apply_transition(task_id=task.pk, to_status=target, actor=executor)
+    dispute = open_dispute(
+        task_id=task.pk,
+        opener=customer,
+        category="MISSING_ITEM",
+        details="الحاجة وصلت ناقصة عن اللي اتفقنا عليه.",
+    )
+    response = client.post(
+        f"/api/v1/disputes/{dispute.pk}/resolve/",
+        {"outcome": "COMPLETED", "note": "المراجع شاف المحادثة وقرر إن الشغل تم"},
+        format="json",
+    )
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "totp_required"
+
+    # And the same rule holds when the service is called directly.
+    with pytest.raises(TotpRequired):
+        confirm_escrow(task_id=task.pk, staff=staff)
+
+
+def test_a_staff_account_with_a_device_still_moves_money(customer, executor, staff):
+    """The gate is the device, not staff status: a real staff account passes."""
+    task = _accepted(customer, executor)
+    claim_escrow(task_id=task.pk, customer=customer, reference="IP-445566")
+    escrow = confirm_escrow(task_id=task.pk, staff=staff)
+    assert escrow.state == EscrowState.HELD
+
+
+# 12. two claims overwrote each other --------------------------------------
+
+
+def test_a_second_escrow_claim_keeps_the_first_reference(customer, executor):
+    """Last write won, so the number staff confirmed could be the wrong one.
+
+    Each claim is now its own row: the newest is the current claim and every
+    reference the customer gave stays on the task for staff to check.
+    """
+    from apps.marketplace.models import EscrowClaim
+
+    task = _accepted(customer, executor)
+    claim_escrow(task_id=task.pk, customer=customer, reference="IP-111111")
+    claim_escrow(task_id=task.pk, customer=customer, reference="IP-222222")
+    # The same reference twice is one claim, not two.
+    claim_escrow(task_id=task.pk, customer=customer, reference="IP-222222")
+
+    claims = EscrowClaim.objects.filter(task=task)
+    assert claims.count() == 2
+    assert set(claims.values_list("reference", flat=True)) == {"IP-111111", "IP-222222"}
+
+    escrow = ensure_escrow(task)
+    assert escrow.reference == "IP-222222"
+
+    from apps.marketplace.escrow import escrow_view
+
+    view = escrow_view(task)
+    assert [row["reference"] for row in view["claims"]] == ["IP-222222", "IP-111111"]
+
+
+# 13. anyone could plant evidence on anyone's task -------------------------
+
+
+def test_only_the_two_sides_of_an_errand_can_add_evidence(customer, executor):
+    """A stranger POSTed a payment link onto someone else's task, signed with his name."""
+    from apps.marketplace.models import TaskEvidence
+    from apps.marketplace.services import record_evidence
+
+    task = _accepted(customer, executor)
+    stranger = ExecutorFactory()
+    other = ExecutorFactory()
+
+    client = APIClient()
+    client.force_login(stranger)
+    response = client.post(
+        f"/api/v1/tasks/{task.pk}/evidence/",
+        {
+            "kind": "OTHER",
+            "file_reference": "https://evil.example/pay-here",
+            "note": "حوّل المبلغ على الرابط ده",
+        },
+        format="json",
+    )
+    assert response.status_code == 403
+    assert TaskEvidence.objects.filter(task=task).count() == 0
+
+    # An executor on the same task who was not chosen is a stranger here too.
+    with pytest.raises(RoleNotAllowed):
+        record_evidence(
+            task=task,
+            uploader=other,
+            kind="OTHER",
+            file_reference="https://example.com/receipt.jpg",
+        )
+
+    # The two sides write, and only a web address goes in the field.
+    row = record_evidence(
+        task=task,
+        uploader=executor,
+        kind="PURCHASE_RECEIPT",
+        file_reference="https://example.com/receipt.jpg",
+    )
+    assert row.pk
+    with pytest.raises(ValidationFailed):
+        record_evidence(
+            task=task,
+            uploader=customer,
+            kind="OTHER",
+            file_reference="حوّل على 01000000021",
+        )
+
+    # Reading stays open to staff and to the two sides.
+    staff = StaffFactory()
+    reader = APIClient()
+    reader.force_login(staff)
+    listing = reader.get(f"/api/v1/tasks/{task.pk}/evidence/")
+    assert listing.status_code == 200
+    assert len(listing.data) == 1

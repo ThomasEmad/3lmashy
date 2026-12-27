@@ -61,7 +61,7 @@ from core.money import (
     compute_order_value_piasters,
     egp_to_piasters,
 )
-from core.permissions import require_role
+from core.permissions import require_role, require_staff_device
 from core.statuses import (
     CUSTOM_WEIGHT_OVER_KG,
     DisputeCategory,
@@ -754,15 +754,39 @@ def verify_task_code(*, task: Task, kind: str, code: str) -> None:
 
 
 def record_evidence(*, task: Task, uploader, kind: str, file_reference: str, note: str = ""):
-    """Attach one piece of evidence to a task."""
+    """Attach one piece of evidence to a task.
+
+    Only the two sides of this errand write here: the customer who owns it and
+    the executor who was chosen for it. Reading stays open to whoever may see
+    the task, staff included. Before this, the check was ``can_view_task``,
+    which is true for every executor on every published task, so any stranger
+    could put a link of his choosing on somebody else's errand with his own name
+    under it - a phishing slot for one API call.
+    """
     from apps.marketplace.models import TaskEvidence
+    from urllib.parse import urlparse
+
+    accepted = task.accepted_offer
+    is_customer = task.customer_id == uploader.pk
+    is_assigned = accepted is not None and accepted.executor_id == uploader.pk
+    if not (is_customer or is_assigned):
+        raise RoleNotAllowed("الحاجات دي بتتضاف من صاحب الطلب أو اللي شايله.")
 
     if not file_reference or len(file_reference) > 500:
         raise ValidationFailed(
             "Give the evidence a reference of up to 500 characters.",
             details={"field": "file_reference"},
         )
-    assert_no_contact_details([("note", note)])
+    #: A reference is a link to a picture or a receipt, not a sentence. Only a
+    #: web address is accepted, so the field cannot be used to type a message -
+    #: least of all a payment instruction - onto another person's task.
+    parsed = urlparse(file_reference.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValidationFailed(
+            "حط لينك الصورة أو الإيصال (يبدأ بـ http).",
+            details={"field": "file_reference"},
+        )
+    assert_no_contact_details([("note", note), ("file_reference", file_reference)])
     return TaskEvidence.objects.create(
         task=task,
         kind=kind,
@@ -849,6 +873,9 @@ def open_dispute(*, task_id: int, opener, category: str, details: str) -> Disput
 
 def resolve_dispute(*, dispute_id: int, staff, outcome: str, note: str) -> Dispute:
     """Close a dispute as completed or cancelled, with the officer's reason."""
+    #: Closing a dispute moves money: it decides whether the executor is paid or
+    #: the customer is refunded. Staff with no confirmed authenticator cannot.
+    require_staff_device(staff)
     note = (note or "").strip()
     if outcome not in {TaskStatus.COMPLETED, TaskStatus.CANCELLED}:
         raise ValidationFailed(

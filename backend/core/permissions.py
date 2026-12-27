@@ -57,6 +57,28 @@ class IsStaffMember(BasePermission):
         return True
 
 
+def require_staff_device(user) -> None:
+    """Staff only, with a confirmed authenticator, checked where the action is.
+
+    The permission class guards an endpoint; this guards the service, so the
+    same rule holds for every caller - a management command, a new view, a
+    console - and not only for the ones that remembered to ask for it. The red
+    team's staff account without a device could confirm a transfer, release
+    escrow and resolve a dispute because the check was ``role == STAFF`` and
+    nothing else.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        raise AuthenticationRequired()
+    if user.role != UserRole.STAFF:
+        raise RoleNotAllowed(details={"required_roles": [UserRole.STAFF]})
+    device = getattr(user, "totp_device", None)
+    if device is None or not device.is_active:
+        raise TotpRequired(
+            "Staff accounts must confirm an authenticator app before moving money or closing a dispute.",
+            details={"enrol_path": "/api/v1/auth/totp/enroll/"},
+        )
+
+
 def require_role(user, *roles: str) -> None:
     """Service-layer guard: raise unless *user* holds one of *roles*."""
     if user is None or not getattr(user, "is_authenticated", False):

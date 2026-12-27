@@ -20,9 +20,11 @@ function LoginForm() {
         ? "لغيت الدخول بجوجل. جرّب تاني أو ادخل بكلمة السر."
         : googleState === "suspended"
           ? "الحساب ده موقوف. كلّمنا ونشوف إيه المشكلة."
-          : googleState === "failed"
-            ? "الدخول بجوجل مكمّلش. جرّب تاني."
-            : null;
+          : googleState === "email_unproven"
+            ? "الإيميل ده عليه حساب عندنا من غير ما يتأكد إنه بتاعك، فمش هنوصّله بجوجل على طول. ادخل بكلمة السر، أو أكّد الإيميل الأول وبعدها ادخل بجوجل."
+            : googleState === "failed"
+              ? "الدخول بجوجل مكمّلش. جرّب تاني."
+              : null;
   const [phone, setPhone] = useState(params.get("phone") ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);

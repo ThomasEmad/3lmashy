@@ -16,6 +16,7 @@ from apps.accounts.models import User
 from apps.marketplace.models import WalletEntry, Withdrawal
 from apps.marketplace.wallet import wallet_balance
 from core.exceptions import BusinessRuleViolation, NotFound, RoleNotAllowed, ValidationFailed
+from core.permissions import require_staff_device
 from core.statuses import WalletEntryKind, WithdrawalState
 
 MIN_WITHDRAWAL_PIASTERS = 1_000
@@ -72,8 +73,7 @@ def request_withdrawal(*, user, amount_piasters: int, instapay_address: str) -> 
 @transaction.atomic
 def mark_withdrawal_paid(*, withdrawal_id: int, staff, reference: str) -> Withdrawal:
     """The platform transferred it. The money left the balance when he asked."""
-    if getattr(staff, "role", "") != "STAFF":
-        raise RoleNotAllowed("Only staff record a transfer out.")
+    require_staff_device(staff)
     withdrawal = Withdrawal.objects.select_for_update().filter(pk=withdrawal_id).first()
     if withdrawal is None:
         raise NotFound("Withdrawal not found.")
@@ -97,8 +97,7 @@ def mark_withdrawal_paid(*, withdrawal_id: int, staff, reference: str) -> Withdr
 @transaction.atomic
 def reject_withdrawal(*, withdrawal_id: int, staff, note: str = "") -> Withdrawal:
     """Refused: the held money goes back into the wallet."""
-    if getattr(staff, "role", "") != "STAFF":
-        raise RoleNotAllowed("Only staff refuse a withdrawal.")
+    require_staff_device(staff)
     withdrawal = Withdrawal.objects.select_for_update().filter(pk=withdrawal_id).first()
     if withdrawal is None:
         raise NotFound("Withdrawal not found.")

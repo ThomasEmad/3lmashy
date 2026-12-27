@@ -103,6 +103,18 @@ class InvalidCredentials(DomainError):
     default_message = "The phone number or password is incorrect."
 
 
+class TooManyAttempts(DomainError):
+    """Too many tries at a secret, so the account is resting for a while.
+
+    429 rather than 401: the password may well be right by now, and the answer
+    has to tell the person that waiting is the next step, not retyping.
+    """
+
+    code = "too_many_attempts"
+    status_code = 429
+    default_message = "Too many attempts. Try again later."
+
+
 class OTPError(DomainError):
     code = "otp_invalid"
     status_code = 400

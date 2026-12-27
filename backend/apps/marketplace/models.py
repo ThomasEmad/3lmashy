@@ -502,6 +502,39 @@ class EscrowPayment(models.Model):
         ]
 
 
+class EscrowClaim(models.Model):
+    """One statement by the customer that he transferred the money.
+
+    Its own row, so a second claim with a different reference does not erase the
+    first: before this, the newest reference simply overwrote the old one and
+    staff confirming the transfer could be looking at a number the money was
+    never sent with. Every reference the customer gave stays on the task, and
+    the escrow points at the newest one.
+    """
+
+    task = models.ForeignKey(
+        Task, on_delete=models.CASCADE, related_name="escrow_claims"
+    )
+    reference = models.CharField(max_length=120)
+    claimed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    claimed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "marketplace_escrow_claim"
+        ordering = ["-claimed_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["task", "reference"], name="escrow_claim_task_reference_unique"
+            ),
+        ]
+
+
 class Withdrawal(models.Model):
     """An executor taking his money out.
 

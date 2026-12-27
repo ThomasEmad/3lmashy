@@ -398,11 +398,18 @@ class GoogleCallbackView(APIView):
 
         user = User.objects.filter(google_sub=profile["sub"]).first()
         if user is None:
-            user = User.objects.filter(email=profile["email"]).first()
-            if user is not None:
-                user.google_sub = profile["sub"]
-                user.email_verified_at = user.email_verified_at or timezone.now()
-                user.save(update_fields=["google_sub", "email_verified_at", "updated_at"])
+            candidate = User.objects.filter(email=profile["email"]).first()
+            if candidate is not None:
+                #: Google proved the address; the account holding it has not.
+                #: Registration accepts any address before a code is entered, so
+                #: linking here would sign the person who really owns the address
+                #: into an account a stranger made in their name - and leave the
+                #: stranger's password working. Refused, with the two ways out.
+                if candidate.email_verified_at is None:
+                    return redirect(f"{frontend}/login?google=email_unproven")
+                candidate.google_sub = profile["sub"]
+                candidate.save(update_fields=["google_sub", "updated_at"])
+                user = candidate
         if user is None:
             user = User.objects.create_google_user(
                 name=profile.get("name") or "",

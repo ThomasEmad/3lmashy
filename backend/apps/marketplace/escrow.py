@@ -15,10 +15,11 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.marketplace.models import EscrowPayment, Task
+from apps.marketplace.models import EscrowClaim, EscrowPayment, Task
 from core.money import resolved_commission_rate
 from apps.marketplace.state_service import delivery_confirm_deadline
 from core.exceptions import BusinessRuleViolation, NotFound, RoleNotAllowed, ValidationFailed
+from core.permissions import require_staff_device
 from core.statuses import EscrowState, TaskStatus
 
 
@@ -80,6 +81,12 @@ def claim_escrow(*, task_id: int, customer, reference: str) -> EscrowPayment:
         raise BusinessRuleViolation("المبلغ اتحرر خلاص للمنفّذ.", code="escrow_released")
     if escrow.state == EscrowState.HELD:
         raise BusinessRuleViolation("المبلغ اتأكد عندنا خلاص.", code="escrow_already_held")
+    #: Every claim keeps its own row. A second reference used to overwrite the
+    #: first, so the number staff confirmed could be one the money never went
+    #: with; now both are on the task and the newest one is the current claim.
+    EscrowClaim.objects.get_or_create(
+        task=task, reference=cleaned, defaults={"claimed_by": customer}
+    )
     escrow.reference = cleaned
     escrow.state = EscrowState.CLAIMED
     escrow.claimed_at = timezone.now()
@@ -90,8 +97,7 @@ def claim_escrow(*, task_id: int, customer, reference: str) -> EscrowPayment:
 @transaction.atomic
 def confirm_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
     """Staff confirm the transfer arrived: the money is now held by the platform."""
-    if getattr(staff, "role", "") != "STAFF":
-        raise RoleNotAllowed("Only staff confirm that a transfer arrived.")
+    require_staff_device(staff)
     task = Task.objects.select_for_update().filter(pk=task_id).first()
     if task is None:
         raise NotFound("Task not found.")
@@ -147,6 +153,10 @@ def release_escrow(*, task_id: int, actor=None) -> EscrowPayment:
     task = Task.objects.select_for_update().filter(pk=task_id).first()
     if task is None:
         raise NotFound("Task not found.")
+    #: A release is a staff act on money. Checked here, not only in the view, so
+    #: a staff account without a confirmed authenticator cannot do it either.
+    if actor is not None:
+        require_staff_device(actor)
     if task.status == TaskStatus.DISPUTED:
         raise BusinessRuleViolation("فيه نزاع مفتوح، والفلوس بتفضل محجوزة لحد ما يتحل.", code="escrow_disputed")
     if task.status != TaskStatus.COMPLETED:
@@ -177,8 +187,7 @@ def release_escrow(*, task_id: int, actor=None) -> EscrowPayment:
 @transaction.atomic
 def refund_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
     """The customer's money goes back, for a task that never got carried."""
-    if getattr(staff, "role", "") != "STAFF":
-        raise RoleNotAllowed("Only staff record a refund.")
+    require_staff_device(staff)
     task = Task.objects.select_for_update().filter(pk=task_id).first()
     if task is None:
         raise NotFound("Task not found.")
@@ -215,6 +224,12 @@ def escrow_view(task: Task) -> dict:
         "refunded_at": escrow.refunded_at if escrow else None,
         "release_due_at": due,
         "confirm_deadline": delivery_confirm_deadline(task),
+        #: Every reference the customer gave, newest first. Staff confirming a
+        #: transfer see all of them, not only the last one typed.
+        "claims": [
+            {"reference": row.reference, "claimed_at": row.claimed_at}
+            for row in EscrowClaim.objects.filter(task=task).order_by("-claimed_at", "-id")
+        ],
         #: Where to transfer, or empty when the platform has not set an address:
         #: an invented address would take real money to nobody.
         "pay_to": getattr(settings, "PLATFORM_INSTAPAY_ADDRESS", "") or "",
