@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui";
-import { api } from "@/lib/client";
+import { RequestFailed, api } from "@/lib/client";
 import type { Role, Task } from "@/lib/types";
 
 type CodeResponse = { kind: string; code: string; expires_at: string | null };
@@ -37,6 +37,8 @@ const NEXT_STEP: Record<string, { title: string; hint: string; codeKind?: "PICKU
 
 export function NextStepCard({ task, role, userId }: { task: Task; role: Role; userId: number }) {
   const [code, setCode] = useState<CodeResponse | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
   const step = NEXT_STEP[task.status];
   const isCustomer = task.customer === userId;
 
@@ -55,6 +57,31 @@ export function NextStepCard({ task, role, userId }: { task: Task; role: Role; u
   }, [task.id, task.status, isCustomer, step?.codeKind]);
 
   if (role !== "CUSTOMER" || !isCustomer || !step) return null;
+
+  /**
+   * A new code for this hand-over.
+   *
+   * A code that was typed wrong too many times locks, and until now the only
+   * way to a fresh one was the API: the customer holding the parcel had no
+   * button, and the delivery stopped there. This is that button.
+   */
+  async function newCode() {
+    if (!step?.codeKind) return;
+    setRefreshing(true);
+    setCodeError(null);
+    try {
+      const data = (await api.get(
+        `/api/v1/tasks/${task.id}/codes/${step.codeKind}/?regenerate=1`,
+      )) as CodeResponse;
+      setCode(data);
+    } catch (caught) {
+      setCodeError(
+        caught instanceof RequestFailed ? caught.message : "مش عارفين نطلّع كود جديد دلوقتي.",
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   //: The clock on a delivery, in the customer's own words. Nothing closes the
   //: task automatically yet, so this says what is expected of him rather than
@@ -87,6 +114,15 @@ export function NextStepCard({ task, role, userId }: { task: Task; role: Role; u
             <p className="num mt-1 text-3xl font-bold tracking-[0.35em] text-brand-700" dir="ltr">
               {code.code}
             </p>
+            <button
+              type="button"
+              onClick={newCode}
+              disabled={refreshing}
+              className="mt-2 text-[11px] font-bold text-brand-700 underline-offset-4 hover:underline"
+            >
+              {refreshing ? "بنطلّع كود…" : "الكود مش شغّال؟ طلّع كود جديد"}
+            </button>
+            {codeError ? <p className="mt-1 text-[11px] text-red-600">{codeError}</p> : null}
           </div>
         ) : (
           <p className="mt-1 rounded-xl bg-sand p-3 text-center text-[11px] text-muted">بنجيب الكود…</p>

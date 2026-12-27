@@ -141,6 +141,13 @@ export function StaffMoneyPanel({ taskId }: { taskId: number }) {
           {busy === "refund" ? "بنسجّل..." : "رجّع للعميل"}
         </Button>
       </div>
+      {state === "RELEASED" && escrow?.reference ? (
+        <div className="mt-3 rounded-xl border border-line bg-sand/60 p-3 text-sm text-ink-soft">
+          الطلب ده متسجل إنه اتحرر، وعليه رقم عملية تحويل: <span className="font-mono">{escrow.reference}</span>.
+          يعني فيه تحويل اتسجل فعلًا، فمفيش تصحيح من هنا — لو الفلوس محتاجة ترجع للعميل، استخدم «رجّع للعميل»،
+          ولو التحويل مش موجود أصلًا، ده يحتاج مراجعة من المسؤول قبل أي تصحيح.
+        </div>
+      ) : null}
       {state === "RELEASED" && !escrow?.reference ? (
         <div className="mt-3 rounded-xl border border-line bg-sand/60 p-3">
           <p className="text-sm text-ink-soft">

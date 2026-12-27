@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { apiGet, getCurrentUser } from "@/lib/api";
 import { StaffGate } from "@/components/StaffGate";
 import { StaffShell, AuditNotice } from "@/components/StaffShell";
+import { StaffUnlockForm } from "@/components/StaffUnlockForm";
 import { Chip } from "@/components/ui";
 import { ROLE_LABELS, VERIFICATION_LABELS, shortDate } from "@/lib/format";
 import type { Paginated, User } from "@/lib/types";
@@ -33,6 +34,10 @@ export default async function StaffUsersPage() {
     >
       <div className="mb-4">
         <AuditNotice>فتح قائمة الناس بيتسجل في سجل التدقيق باسمك ووقت الفتح.</AuditNotice>
+      </div>
+
+      <div className="mb-4">
+        <StaffUnlockForm />
       </div>
 
       <div className="card overflow-hidden">
