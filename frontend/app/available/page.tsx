@@ -63,8 +63,10 @@ export default async function AvailableTasksPage({
           {tasks.map((task) => (
             <article key={task.id} className="card flex flex-col p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
-                <Link href={`/tasks/${task.id}`} className="min-w-0">
-                  <p className="truncate font-display text-base font-bold">{task.title}</p>
+                <Link href={`/tasks/${task.id}`} className="block min-w-0 flex-1">
+                  <p className="truncate font-display text-base font-bold [overflow-wrap:anywhere]">
+                    {task.title}
+                  </p>
                   <p className="mt-1 text-xs text-muted">
                     {task.category_name_ar} · #{task.id}
                   </p>

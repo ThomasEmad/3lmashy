@@ -66,7 +66,9 @@ export default async function StaffTasksPage({
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-display text-base font-bold">{task.title}</p>
+                  <p className="truncate font-display text-base font-bold [overflow-wrap:anywhere]">
+                    {task.title}
+                  </p>
                   <p className="mt-1 text-xs text-muted">
                     #{task.id} · {task.category_name_ar} · {task.customer_name}
                   </p>
