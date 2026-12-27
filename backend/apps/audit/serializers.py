@@ -10,6 +10,11 @@ from core.statuses import TaskStatus
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
+    #: Whether the number itself was proved. Separate from the account's
+    #: verification: today a code goes to the email, so an account can be
+    #: verified with a number nobody has ever confirmed.
+    is_phone_verified = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = User
         fields = [
@@ -20,6 +25,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "staff_role",
             "verification_status",
             "phone_verified_at",
+            "is_phone_verified",
             "risk_score",
             "is_active",
             "created_at",

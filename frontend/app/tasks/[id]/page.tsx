@@ -113,7 +113,9 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               <StatusChip status={task.status} />
               <span className="text-xs text-muted">#{task.id}</span>
             </div>
-            <h1 className="mt-3 font-display text-2xl font-bold">{task.title}</h1>
+            <h1 className="mt-3 break-words font-display text-2xl font-bold [overflow-wrap:anywhere]">
+              {task.title}
+            </h1>
             <p className="mt-1 text-sm text-muted">
               {task.category_name_ar} · صاحب الطلب: {task.customer_name}
             </p>
@@ -122,9 +124,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
             <p className="text-xs text-muted">{priceLabel}</p>
             <p className="num text-xl font-bold text-brand-700">{money(totalPiasters)}</p>
             {agreedPiasters !== null && agreedPiasters !== task.budget_piasters ? (
-              <p className="num mt-1 text-[11px] text-muted">
-                الميزانية كانت {money(task.budget_piasters)} · اتفقتم على {money(agreedPiasters)}
-              </p>
+              <>
+                <p className="num mt-1 text-[11px] text-muted">
+                  الميزانية كانت {money(task.budget_piasters)} · اتفقتم على {money(agreedPiasters)}
+                </p>
+                <p className="mt-1 max-w-[16rem] text-[11px] leading-5 text-ink-soft">
+                  اللي بيمشي هو المبلغ اللي اتفقتوا عليه، مش الميزانية اللي اتكتبت الأول.
+                </p>
+              </>
             ) : null}
           </div>
         </div>

@@ -54,7 +54,11 @@ function RegisterForm() {
         <Field label="الاسم" htmlFor="name">
           <Input id="name" required value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <Field label="رقم الموبايل" htmlFor="phone" hint="هنبعتلك كود على الرقم ده">
+        <Field
+          label="رقم الموبايل"
+          htmlFor="phone"
+          hint="رقمك بيتحفظ كبيانات حسابك. تأكيده بالرسايل لسه مش متاح، ولو عندك إيميل الكود يوصلك عليه."
+        >
           <Input
             id="phone"
             inputMode="tel"

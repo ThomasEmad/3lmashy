@@ -29,13 +29,13 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
       </div>
       <Link
         href="/account"
-        className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
+        className="hidden rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40 sm:block"
       >
         حسابي
       </Link>
       <Link
         href="/notifications"
-        className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
+        className="hidden rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40 sm:block"
       >
         الإشعارات
       </Link>
@@ -47,14 +47,14 @@ export function UserMenu({ name, roleLabel }: { name: string; roleLabel: string 
       </Link>
       <Link
         href="/settings/security"
-        className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
+        className="hidden rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40 sm:block"
       >
         الأمان
       </Link>
       <button
         onClick={logout}
         disabled={busy}
-        className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
+        className="shrink-0 whitespace-nowrap rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-soft hover:bg-line/40"
       >
         خروج
       </button>

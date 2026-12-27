@@ -29,7 +29,7 @@ export default async function StaffUsersPage() {
   return (
     <StaffShell
       title="الناس"
-      subtitle="مين متأكد من رقمه، نوع حسابه، ودرجة الخطورة."
+      subtitle="مين أكّد حسابه، ومين رقمه لسه مش متأكد، ونوع الحساب ودرجة الخطورة."
       active="/staff/users"
     >
       <div className="mb-4">
@@ -47,7 +47,8 @@ export default async function StaffUsersPage() {
               <th className="px-4 py-3 text-start font-semibold">الاسم</th>
               <th className="px-4 py-3 text-start font-semibold">الموبايل</th>
               <th className="px-4 py-3 text-start font-semibold">النوع</th>
-              <th className="px-4 py-3 text-start font-semibold">التوثيق</th>
+              <th className="px-4 py-3 text-start font-semibold">الحساب</th>
+              <th className="px-4 py-3 text-start font-semibold">الرقم</th>
               <th className="px-4 py-3 text-start font-semibold">الخطورة</th>
               <th className="px-4 py-3 text-start font-semibold">تاريخ الانضمام</th>
             </tr>
@@ -62,6 +63,13 @@ export default async function StaffUsersPage() {
                   <Chip className={VERIFICATION_TONE[row.verification_status] ?? "bg-line/70"}>
                     {VERIFICATION_LABELS[row.verification_status] ?? row.verification_status}
                   </Chip>
+                </td>
+                <td className="px-4 py-3">
+                  {row.is_phone_verified ? (
+                    <Chip className="bg-brand-50 text-brand-700">متأكد</Chip>
+                  ) : (
+                    <Chip className="bg-saffron-100 text-saffron-600">مش متأكد</Chip>
+                  )}
                 </td>
                 <td className="num px-4 py-3">{row.risk_score}</td>
                 <td className="px-4 py-3 text-muted">{shortDate(row.created_at)}</td>

@@ -111,9 +111,17 @@ def _require_phone(user, what: str) -> None:
 
 
 def _require_verified(user, what: str) -> None:
+    """A confirmed contact, which today means the email.
+
+    The message used to say "verify your phone number", and the phone cannot be
+    proved at all until an SMS provider exists: the code goes to the email. The
+    sentence now says what actually happened, so nobody is told to do something
+    the product does not offer. The gate itself stays where it is until there is
+    a channel to prove a number with.
+    """
     if user.verification_status != VerificationStatus.VERIFIED:
         raise BusinessRuleViolation(
-            f"Verify your phone number before you {what}.",
+            f"أكّد حسابك (كود الإيميل) قبل ما {what}.",
             code="phone_not_verified",
             details={"verification_status": user.verification_status},
         )

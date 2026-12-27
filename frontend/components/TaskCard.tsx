@@ -55,7 +55,9 @@ export function TaskCard({
           </div>
         </div>
 
-        <p className="mt-2.5 line-clamp-1 text-sm font-bold text-ink">{task.title}</p>
+        <p className="mt-2.5 line-clamp-1 break-words text-sm font-bold text-ink [overflow-wrap:anywhere]">
+          {task.title}
+        </p>
         <p className="text-xs text-muted">
           {task.category_name_ar} · #{task.id}
         </p>

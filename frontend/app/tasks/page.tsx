@@ -11,19 +11,28 @@ export default async function MyTasksPage() {
 
   const tasks = await getTasks();
   const isCustomer = user.role === "CUSTOMER";
+  const isStaff = user.role === "STAFF";
 
   return (
     <div className="container-page">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{isCustomer ? "طلباتي" : "المشاوير اللي استلمتها"}</h1>
+          <h1 className="text-2xl font-bold">
+            {isStaff ? "المشاوير على المنصة" : isCustomer ? "طلباتي" : "المشاوير اللي استلمتها"}
+          </h1>
           <p className="mt-2 text-sm text-muted">
-            {isCustomer
-              ? "كل طلب نشرته، وحالته دلوقتي."
-              : "المشاوير اللي استلمتها أو لسه شغّال عليها."}
+            {isStaff
+              ? "كل المشاوير، وحالة كل واحد منها. أدوات الفريق في لوحة عالماشي."
+              : isCustomer
+                ? "كل طلب نشرته، وحالته دلوقتي."
+                : "المشاوير اللي استلمتها أو لسه شغّال عليها."}
           </p>
         </div>
-        {isCustomer ? <ButtonLink href="/tasks/new">اطلب حاجة</ButtonLink> : null}
+        {isCustomer ? (
+          <ButtonLink href="/tasks/new">اطلب حاجة</ButtonLink>
+        ) : isStaff ? (
+          <ButtonLink href="/staff">لوحة فريق عالماشي</ButtonLink>
+        ) : null}
       </div>
 
       {tasks.length === 0 ? (
