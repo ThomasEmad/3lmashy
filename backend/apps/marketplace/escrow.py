@@ -211,6 +211,41 @@ def refund_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
     return escrow
 
 
+@transaction.atomic
+def void_uncollected_release(*, task_id: int, staff, note: str = "") -> EscrowPayment:
+    """Undo a release that recorded money nobody ever transferred.
+
+    A row can say RELEASED with no reference, no claim and no confirmation - the
+    shape a stranger's release call left behind. Nothing was ever collected, so
+    the record is wrong, not the money: the escrow goes back to AWAITING, the
+    release time is cleared, and whatever the completion paid the executor is
+    taken back with a new reversing row. Refused the moment there is any evidence
+    a transfer happened.
+    """
+    require_staff_device(staff)
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    escrow = ensure_escrow(task)
+    if escrow.state != EscrowState.RELEASED:
+        raise BusinessRuleViolation(
+            "مفيش تحرير محتاج تصحيح على الطلب ده.", code="escrow_not_released"
+        )
+    if escrow.reference or escrow.claimed_at or escrow.confirmed_at:
+        raise BusinessRuleViolation(
+            "الطلب ده فيه تحويل اتسجل، فمينفعش نلغيه من هنا.",
+            code="escrow_release_has_a_transfer",
+        )
+    from apps.marketplace.wallet import reverse_task_earnings
+
+    reverse_task_earnings(task, staff=staff, note=note or "تصحيح تحرير من غير تحويل")
+    escrow.state = EscrowState.AWAITING
+    escrow.released_at = None
+    escrow.note = (note or "اتصلح: مفيش تحويل اتسجل على الطلب، فمفيش حاجة اتحررت")[:300]
+    escrow.save(update_fields=["state", "released_at", "note", "updated_at"])
+    return escrow
+
+
 def escrow_for(task: Task) -> EscrowPayment | None:
     return EscrowPayment.objects.filter(task=task).first()
 

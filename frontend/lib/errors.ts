@@ -54,6 +54,8 @@ const MESSAGES: Record<string, string> = {
   escrow_refund_needs_cancel: "مينفعش نرجّع الفلوس والطلب لسه شغّال.",
   withdrawal_over_balance: "المبلغ أكبر من رصيدك المتاح، قلّله وجرّب تاني.",
   withdrawal_already_decided: "طلب السحب ده اتحسم خلاص.",
+  escrow_not_released: "مفيش تحرير محتاج تصحيح على الطلب ده.",
+  escrow_release_has_a_transfer: "الطلب ده فيه تحويل اتسجل، فمينفعش نلغيه من هنا.",
   escrow_not_held: "المبلغ مش محجوز عندنا، فمفيش حاجة تتحرر.",
   confirm_window_open: "لسه صاحب الطلب معاه وقت يأكد الاستلام.",
   dispute_open: "فيه نزاع مفتوح على الطلب، فمحدش يقفله غير الموظف.",

@@ -848,3 +848,46 @@ def test_a_huge_body_is_refused_with_a_sentence_not_a_gateway_error(executor_cli
     )
     assert response.status_code in (400, 413)
     assert response.json()["error"]["code"] in {"validation_error", "request_too_large"}
+
+
+def test_a_release_with_no_transfer_can_be_corrected(customer, executor, staff):
+    """Task 26's row said RELEASED with an empty reference and no confirm.
+
+    A stranger's release call left it that way while the completion had already
+    paid the executor. The correction puts the escrow back and takes the money
+    back with a new row.
+    """
+    from apps.marketplace.escrow import void_uncollected_release
+    from apps.marketplace.wallet import wallet_balance
+
+    task = _accepted(customer, executor)
+    _walk(
+        task,
+        executor,
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+    )
+    apply_transition(task_id=task.pk, to_status=TaskStatus.COMPLETED, actor=customer)
+    escrow = ensure_escrow(task)
+    #: The shape the hole left: released, with nothing behind it.
+    escrow.state = EscrowState.RELEASED
+    escrow.released_at = timezone.now()
+    escrow.save(update_fields=["state", "released_at", "updated_at"])
+    assert wallet_balance(executor.pk) == 4500
+
+    fixed = void_uncollected_release(task_id=task.pk, staff=staff, note="تصحيح بيانات")
+    assert fixed.state == EscrowState.AWAITING
+    assert fixed.released_at is None
+    assert wallet_balance(executor.pk) == 0
+
+    # Once there is any sign of a real transfer, the correction is refused.
+    escrow.refresh_from_db()
+    escrow.state = EscrowState.RELEASED
+    escrow.reference = "IP-123123"
+    escrow.claimed_at = timezone.now()
+    escrow.save(update_fields=["state", "reference", "claimed_at", "updated_at"])
+    with pytest.raises(BusinessRuleViolation) as excinfo:
+        void_uncollected_release(task_id=task.pk, staff=staff)
+    assert excinfo.value.code == "escrow_release_has_a_transfer"

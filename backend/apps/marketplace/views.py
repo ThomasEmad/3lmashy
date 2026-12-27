@@ -835,7 +835,7 @@ class TaskEscrowView(APIView):
         #: task's money by guessing its id, which is exactly what happened.
         if not can_view_task(request.user, task):
             raise RoleNotAllowed("You do not have access to this task.")
-        if action in {"confirm", "refund", "release"} and getattr(request.user, "role", "") != "STAFF":
+        if action in {"confirm", "refund", "release", "void_release"} and getattr(request.user, "role", "") != "STAFF":
             raise RoleNotAllowed("Only staff record money moving on a task.")
 
         if action == "claim":
@@ -850,6 +850,12 @@ class TaskEscrowView(APIView):
             release_escrow(task_id=pk, actor=request.user)
         elif action == "refund":
             refund_escrow(task_id=pk, staff=request.user, note=request.data.get("note", ""))
+        elif action == "void_release":
+            from apps.marketplace.escrow import void_uncollected_release
+
+            void_uncollected_release(
+                task_id=pk, staff=request.user, note=request.data.get("note", "")
+            )
         else:
             raise ValidationFailed(
                 "إجراء مش معروف.", details={"field": "action", "allowed": ["claim", "confirm", "release", "refund"]}

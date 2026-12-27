@@ -5,6 +5,7 @@ import { StaffShell, AuditNotice } from "@/components/StaffShell";
 import { StatusChip } from "@/components/StatusChip";
 import { Timeline } from "@/components/Timeline";
 import { InterventionForm } from "@/components/InterventionForm";
+import { StaffMoneyPanel } from "@/components/StaffMoneyPanel";
 import { Card } from "@/components/ui";
 import { dateTime, money, STATUS_LABELS } from "@/lib/format";
 import { placeLine } from "@/lib/address";
@@ -105,6 +106,9 @@ export default async function StaffTaskDetailPage({ params }: { params: Promise<
               بيوقف الطلب عن المسار العادي، وبيفضل مسجل بسببه واسمك.
             </p>
             <InterventionForm taskId={task.id} disabled={TERMINAL.includes(task.status)} />
+            <div className="mt-4">
+              <StaffMoneyPanel taskId={task.id} />
+            </div>
           </Card>
           <AuditNotice />
         </div>
