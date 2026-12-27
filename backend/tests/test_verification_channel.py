@@ -186,3 +186,65 @@ def test_the_relay_provider_refuses_without_a_secret(settings):
     settings.MAIL_RELAY_SECRET = ""
     with pytest.raises(VerificationChannelUnavailable):
         VercelRelayEmailProvider().send(email="someone@example.com", code="1", purpose="REGISTRATION")
+
+
+@pytest.mark.django_db
+def test_a_phone_signup_gets_an_account_with_no_sms_channel(api_client, settings):
+    """The launch blocker: no SMS provider meant nobody could sign up by phone.
+
+    Sending the code sat inside the signup transaction, so the 503 rolled the
+    whole account back - a new person could not exist at all. The account is
+    made first, the number is stored and stays unproved, and the answer says no
+    code went out instead of pretending.
+    """
+    from apps.accounts.models import User
+
+    settings.DEBUG = False
+
+    response = api_client.post(
+        "/api/v1/auth/register/",
+        {"phone": "01000000091", "password": "MashyTest!2026", "name": "منة"},
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    assert response.data["otp"]["sent"] is False
+    assert response.data["phone_verified"] is False
+
+    user = User.objects.get(phone="+201000000091")
+    assert user.phone_verified_at is None
+    assert user.verification_status == "UNVERIFIED"
+
+    # And the account works: the password signs him in.
+    login = api_client.post(
+        "/api/v1/auth/login/", {"phone": "01000000091", "password": "MashyTest!2026"}, format="json"
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.django_db
+def test_an_email_signup_still_sends_its_code(api_client, settings, monkeypatch):
+    settings.DEBUG = False
+    #: The relay itself is stubbed: what is being tested is that the signup does
+    #: try the channel that exists, and says so, rather than the relay's HTTP.
+    monkeypatch.setattr(
+        "apps.accounts.otp.VercelRelayEmailProvider.send", lambda self, **kwargs: None
+    )
+    #: The email relay is the one channel that works today, so it is configured
+    #: here: the point is that an email signup still sends, and the phone-only
+    #: signup above is the one that cannot.
+    settings.MAIL_RELAY_SECRET = "relay-secret"
+    settings.FRONTEND_URL = "https://3lmashy.vercel.app"
+
+    response = api_client.post(
+        "/api/v1/auth/register/",
+        {
+            "phone": "01000000092",
+            "password": "MashyTest!2026",
+            "name": "منة",
+            "email": "mona@example.com",
+        },
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    assert response.data["otp"]["sent"] is True
+    assert response.data["otp"]["delivery"] != "unavailable"

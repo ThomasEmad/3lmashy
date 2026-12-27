@@ -190,3 +190,72 @@ def test_staff_cannot_self_register(api_client):
         format="json",
     )
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_a_forgotten_password_can_be_reset_by_the_address_on_the_account(api_client, settings):
+    """«نسيت كلمة السر» had no route at all: a locked-out person stayed out.
+
+    The code goes to the address, and proving it is proving the person - so the
+    new password also ends any sign-in lockout.
+    """
+    from django.utils import timezone
+
+    from apps.accounts.models import User
+    from tests.factories import UserFactory
+
+    settings.MAIL_RELAY_SECRET = "relay-secret"
+    settings.FRONTEND_URL = "https://3lmashy.vercel.app"
+    user = UserFactory(email="mona@example.com")
+    user.failed_login_count = 0
+    user.failed_login_locked_until = timezone.now() + timezone.timedelta(minutes=10)
+    user.save(update_fields=["failed_login_locked_until"])
+
+    import apps.accounts.otp as otp_module
+
+    sent = {}
+    original = otp_module.VercelRelayEmailProvider.send
+
+    def capture(self, *, phone=None, email=None, code, purpose):
+        sent["code"] = code
+        sent["email"] = email
+
+    otp_module.VercelRelayEmailProvider.send = capture
+    try:
+        start = api_client.post(
+            "/api/v1/auth/password/reset/start/", {"email": "mona@example.com"}, format="json"
+        )
+        assert start.status_code == 202, start.data
+        assert start.data["sent"] is True
+        assert sent["email"] == "mona@example.com"
+
+        done = api_client.post(
+            "/api/v1/auth/password/reset/confirm/",
+            {"email": "mona@example.com", "code": sent["code"], "password": "NewPass!2026"},
+            format="json",
+        )
+        assert done.status_code == 200, done.data
+    finally:
+        otp_module.VercelRelayEmailProvider.send = original
+
+    user.refresh_from_db()
+    assert user.failed_login_locked_until is None
+    assert user.check_password("NewPass!2026")
+
+    # The new password signs in, at once - the lock is gone.
+    login = api_client.post(
+        "/api/v1/auth/login/", {"phone": user.phone, "password": "NewPass!2026"}, format="json"
+    )
+    assert login.status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_reset_form_does_not_say_who_has_an_account(api_client, settings):
+    settings.MAIL_RELAY_SECRET = "relay-secret"
+    settings.FRONTEND_URL = "https://3lmashy.vercel.app"
+
+    unknown = api_client.post(
+        "/api/v1/auth/password/reset/start/", {"email": "nobody@example.com"}, format="json"
+    )
+    assert unknown.status_code == 202
+    assert set(unknown.data) == {"sent", "delivery"}

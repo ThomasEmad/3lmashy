@@ -18,4 +18,5 @@ urlpatterns = [
     ),
     path("disputes/", views.AdminDisputeListView.as_view(), name="dispute-list"),
     path("audit-log/", views.AuditLogListView.as_view(), name="audit-log"),
+    path("users/unlock/", views.StaffUnlockAccountView.as_view(), name="user-unlock"),
 ]

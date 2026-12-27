@@ -225,3 +225,35 @@ class AdminDisputeListView(StaffListAPIView):
         if status_filter and status_filter.upper() != "ALL":
             rows = rows.filter(status=status_filter.upper())
         return rows
+
+
+class StaffUnlockAccountView(StaffAPIView):
+    """Staff lift a sign-in lock after checking who is asking.
+
+    The lockout is real - ten wrong passwords and the account rests - and the
+    first thing it needed in production was a way to lift it for a person who
+    proved who they are. Staff with their authenticator clear the count and the
+    lock; the number is the only thing this touches.
+    """
+
+    def post(self, request):
+        from apps.accounts.serializers import StaffUnlockSerializer
+        from apps.accounts.services import clear_login_lockout
+
+        serializer = StaffUnlockSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = clear_login_lockout(phone=serializer.validated_data["phone"], staff=request.user)
+        record_audit(
+            actor=request.user,
+            action="account.unlock",
+            entity_type="user",
+            entity_id=str(user.pk),
+            after_state={"locked": False, "phone": user.phone},
+        )
+        return Response(
+            {
+                "phone": user.phone,
+                "failed_login_count": user.failed_login_count,
+                "locked": False,
+            }
+        )

@@ -218,3 +218,43 @@ def test_database_requires_an_intervention_origin(customer, seeded):
             status="INTERVENTION_REQUIRED",
             intervention_origin="",
         )
+
+
+def test_staff_can_lift_a_sign_in_lock(staff_client, customer):
+    """The lockout needed an unlock the first day it shipped."""
+    from django.utils import timezone
+
+    customer.failed_login_count = 4
+    customer.failed_login_locked_until = timezone.now() + timezone.timedelta(minutes=10)
+    customer.save(update_fields=["failed_login_count", "failed_login_locked_until"])
+
+    response = staff_client.post(
+        "/api/v1/admin/users/unlock/", {"phone": customer.phone}, format="json"
+    )
+    assert response.status_code == 200, response.data
+    customer.refresh_from_db()
+    assert customer.failed_login_locked_until is None
+    assert customer.failed_login_count == 0
+
+
+def test_a_staff_account_without_an_authenticator_cannot_lift_a_lock(customer):
+    from django.utils import timezone
+
+    from apps.accounts.models import User
+    from rest_framework.test import APIClient
+
+    staff = User.objects.create_user(
+        phone="+201000000778",
+        password="StaffPass!2026",
+        name="Support",
+        role="STAFF",
+        staff_role="SUPPORT_AGENT",
+    )
+    customer.failed_login_locked_until = timezone.now() + timezone.timedelta(minutes=10)
+    customer.save(update_fields=["failed_login_locked_until"])
+
+    client = APIClient()
+    client.force_login(staff)
+    response = client.post("/api/v1/admin/users/unlock/", {"phone": customer.phone}, format="json")
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "totp_required"

@@ -107,7 +107,7 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = register_user(
+        user, delivered = register_user(
             phone=data["phone"],
             password=data["password"],
             name=data["name"],
@@ -115,14 +115,20 @@ class RegisterView(APIView):
             email=data.get("email", ""),
             request_ip=_client_ip(request),
         )
+        #: The account exists either way; `sent` is what the page tells the
+        #: person, so nobody waits for a code that was never going to arrive.
         return Response(
             {
                 "user": UserSerializer(user).data,
                 "otp": {
                     "purpose": "REGISTRATION",
                     "delivery": delivery_channel("email" if data.get("email") else "sms"),
-                    "expires_in_seconds": settings.OTP_TTL_SECONDS,
+                    "sent": delivered,
+                    "expires_in_seconds": settings.OTP_TTL_SECONDS if delivered else None,
                 },
+                #: A number nobody proved yet. The page says so instead of
+                #: showing a tick next to it.
+                "phone_verified": bool(user.phone_verified_at),
             },
             status=status.HTTP_201_CREATED,
         )
@@ -430,6 +436,59 @@ class GoogleCallbackView(APIView):
         )
         destination = "staff" if user.role == "STAFF" else "available" if user.role == "EXECUTOR" else "tasks"
         return redirect(f"{frontend}/{destination}")
+
+
+class PasswordResetStartView(APIView):
+    """«نسيت كلمة السر»: a code to the address on the account.
+
+    The answer is the same whether or not that address has an account, so the
+    form cannot be used to find out who is registered here. `sent` says whether
+    a code actually went, because a channel that is not configured must not look
+    like a code the person should be waiting for.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_send"
+
+    def post(self, request):
+        from apps.accounts.serializers import PasswordResetStartSerializer
+        from apps.accounts.services import start_password_reset
+
+        serializer = PasswordResetStartSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        sent = start_password_reset(
+            email=serializer.validated_data["email"], request_ip=_client_ip(request)
+        )
+        return Response(
+            {"sent": sent, "delivery": delivery_channel("email")},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    """The code proves the address; the new password is his from then on.
+
+    A successful reset also lifts the sign-in lockout: proving the address is
+    proving the person, and being shut out for a quarter of an hour on top of
+    forgetting the password is not a security property.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_verify"
+
+    def post(self, request):
+        from apps.accounts.serializers import PasswordResetConfirmSerializer
+        from apps.accounts.services import confirm_password_reset
+
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = confirm_password_reset(
+            email=data["email"], code=data["code"], password=data["password"]
+        )
+        return Response({"reset": True, "phone": user.phone})
 
 
 class LogoutView(APIView):

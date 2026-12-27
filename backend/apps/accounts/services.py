@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import AuthSession, OTPCode, User
-from apps.accounts.otp import get_otp_provider
+from apps.accounts.otp import delivery_channel, get_otp_provider
 from apps.accounts.phones import PhoneError, normalize_phone
 from core.exceptions import (
     BusinessRuleViolation,
@@ -24,6 +24,7 @@ from core.exceptions import (
     OTPError,
     TooManyAttempts,
     ValidationFailed,
+    VerificationChannelUnavailable,
 )
 from apps.notifications.services import notify_verification
 from core.statuses import OTPPurpose, UserRole, VerificationStatus
@@ -54,8 +55,12 @@ def register_user(
     role: str = UserRole.CUSTOMER,
     email: str = "",
     request_ip: str | None = None,
-) -> User:
-    """Create an account and send a registration OTP."""
+) -> tuple[User, bool]:
+    """Create an account, then try to send a registration OTP.
+
+    Returns the account and whether a code actually went out. The account is
+    never undone because a channel was missing.
+    """
     if role not in PUBLIC_REGISTRATION_ROLES:
         raise ValidationFailed(
             "Public registration is limited to customer and executor accounts.",
@@ -96,17 +101,32 @@ def register_user(
     user = User.objects.create_user(
         phone=normalized, password=password, name=cleaned_name, role=role, email=cleaned_email or None
     )
-    # The code goes to the email when one was given, because that is the channel
-    # a person can actually receive today; the phone stays the login identity.
-    if cleaned_email:
-        start_otp(
-            email=cleaned_email,
-            purpose=OTPPurpose.REGISTRATION,
-            request_ip=request_ip,
-        )
-    else:
-        start_otp(phone=normalized, purpose=OTPPurpose.REGISTRATION, request_ip=request_ip)
-    return user
+    #: The code goes to the email when one was given, because that is the channel
+    #: a person can actually receive today; the phone stays the login identity.
+    #:
+    #: Sending is a separate step from opening the account. With no SMS provider
+    #: configured, asking for one raised inside this transaction and rolled the
+    #: whole signup back: nobody could create an account by phone at all, and the
+    #: person saw a 503 as if they had done something wrong. The account is
+    #: theirs whether or not a code could go out, and the answer says which.
+    channel = "email" if cleaned_email else "sms"
+    delivered = False
+    if delivery_channel(channel) != "unavailable":
+        try:
+            if cleaned_email:
+                start_otp(
+                    email=cleaned_email,
+                    purpose=OTPPurpose.REGISTRATION,
+                    request_ip=request_ip,
+                )
+            else:
+                start_otp(phone=normalized, purpose=OTPPurpose.REGISTRATION, request_ip=request_ip)
+            delivered = True
+        except VerificationChannelUnavailable:
+            #: A provider that is configured but failing is not the person's
+            #: problem either: the account stands and the answer says no code went.
+            delivered = False
+    return user, delivered
 
 
 def authenticate_user(*, phone: str, password: str) -> User:
@@ -163,6 +183,72 @@ def _count_failed_login(user: User) -> None:
         failed_login_locked_until=timezone.now() + timedelta(minutes=minutes),
     )
     user.failed_login_count = 0
+
+
+def start_password_reset(*, email: str, request_ip: str | None = None) -> bool:
+    """Send a reset code to the account's own address, if there is one.
+
+    The answer never says whether the address has an account: the caller gets the
+    same shape either way, so the form cannot be used to find out who is here.
+    """
+    cleaned = _clean_email(email)
+    user = User.objects.filter(email=cleaned).first()
+    if user is None or not user.is_active:
+        return False
+    if delivery_channel("email") == "unavailable":
+        return False
+    try:
+        start_otp(email=cleaned, purpose=OTPPurpose.PASSWORD_RESET, request_ip=request_ip)
+    except VerificationChannelUnavailable:
+        return False
+    return True
+
+
+def confirm_password_reset(*, email: str, code: str, password: str) -> User:
+    """A code proves the address, and a new password ends the lockout.
+
+    Proving the address is proving the person, so the failed-attempt count and
+    any lock are cleared here: otherwise somebody who forgot their password is
+    shut out for a quarter of an hour on top of it.
+    """
+    cleaned = _clean_email(email)
+    user = User.objects.filter(email=cleaned).first()
+    if user is None:
+        raise OTPError("The code is not valid.")
+    verify_otp(email=cleaned, purpose=OTPPurpose.PASSWORD_RESET, code=code)
+    try:
+        validate_password(password, user=user)
+    except Exception as exc:  # django.core.exceptions.ValidationError
+        raise ValidationFailed(
+            " ".join(exc.messages) if hasattr(exc, "messages") else str(exc),
+            details={"field": "password"},
+        ) from exc
+
+    user.set_password(password)
+    user.failed_login_count = 0
+    user.failed_login_locked_until = None
+    user.save(update_fields=["password", "failed_login_count", "failed_login_locked_until", "updated_at"])
+    #: Anyone signed in with the old password is signed out: a reset is what a
+    #: person does when they think somebody else has the password.
+    AuthSession.objects.filter(user=user, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+    return user
+
+
+def clear_login_lockout(*, phone: str, staff) -> User:
+    """Staff lift a lock after checking who is asking."""
+    from core.permissions import require_staff_device
+
+    require_staff_device(staff)
+    normalized = normalize_or_fail(phone)
+    user = User.objects.filter(phone=normalized).first()
+    if user is None:
+        raise NotFound("No account has that number.")
+    user.failed_login_count = 0
+    user.failed_login_locked_until = None
+    user.save(update_fields=["failed_login_count", "failed_login_locked_until", "updated_at"])
+    return user
 
 
 def _clean_email(email: str) -> str:
