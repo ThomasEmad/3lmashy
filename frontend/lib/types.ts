@@ -101,6 +101,9 @@ export type Task = {
   pickup_lng?: number | string | null;
   destination_lat?: number | string | null;
   destination_lng?: number | string | null;
+  //: True when the API has already blurred the location for this viewer: the
+  //: coordinates are the area, not the address, and no map may pin them finer.
+  location_is_approximate?: boolean;
   scheduled_at: string | null;
   //: Set when the executor last told the customer they cannot reach them.
   unreachable_flagged_at?: string | null;

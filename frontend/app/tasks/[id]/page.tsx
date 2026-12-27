@@ -14,6 +14,7 @@ import { DisputePanel } from "@/components/DisputePanel";
 import { RatingCard } from "@/components/RatingCard";
 import { LiveTracking } from "@/components/LiveTracking";
 import { TaskPreview } from "@/components/TaskPreview";
+import { GoogleMapEmbed } from "@/components/GoogleMapEmbed";
 import { EscrowPanel } from "@/components/EscrowPanel";
 import { Card } from "@/components/ui";
 import { dateTime, fieldValueLabel, money, STATUS_LABELS } from "@/lib/format";
@@ -226,6 +227,20 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                 </div>
               ) : null}
             </dl>
+
+            {/* The exact place, on Google's own map. Only where the API has
+                already handed this viewer the address: for anyone else the
+                coordinates it returns are the area, and a map that pins them
+                would say more than the record does. */}
+            {!task.location_is_approximate && task.pickup_lat != null && task.pickup_lng != null ? (
+              <div className="mt-4">
+                <GoogleMapEmbed
+                  lat={Number(task.pickup_lat)}
+                  lng={Number(task.pickup_lng)}
+                  label={fromPlace.title}
+                />
+              </div>
+            ) : null}
           </Card>
 
           <Card>
