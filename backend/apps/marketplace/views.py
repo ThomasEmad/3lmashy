@@ -15,7 +15,7 @@ from django.utils import timezone
 from apps.marketplace.models import Task, TaskCode, TaskOffer, Withdrawal
 from apps.marketplace.offers import RANKING_FACTORS, offer_window_closes_at, rank_offers, ranking_weights
 from apps.marketplace.pricing import routed_distance_km, suggest_price
-from core.money import compute_commission_piasters
+from core.money import compute_commission_piasters, resolved_commission_rate
 from apps.marketplace.serializers import (
     AcceptSerializer,
     DisputeCreateSerializer,
@@ -565,7 +565,7 @@ class MyOffersView(APIView):
         payload = []
         for offer in rows:
             task = offer.task
-            rate = task.commission_rate_bps or settings.COMMISSION_RATE_BPS
+            rate = resolved_commission_rate(task.commission_rate_bps, settings.COMMISSION_RATE_BPS)
             commission = compute_commission_piasters(offer.amount_piasters, rate)
             if offer.status == OfferStatus.ACCEPTED:
                 #: An accepted offer follows its task: a task that is done,
@@ -755,7 +755,9 @@ class MyEarningsView(APIView):
         ]
         def commission_for(row) -> int:
             """The site's cut of this row's agreed amount, at the task's own rate."""
-            rate = row.task.commission_rate_bps or settings.COMMISSION_RATE_BPS
+            rate = resolved_commission_rate(
+                row.task.commission_rate_bps, settings.COMMISSION_RATE_BPS
+            )
             return compute_commission_piasters(row.amount_piasters, rate)
 
         month_start = timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)

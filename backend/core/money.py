@@ -66,12 +66,12 @@ def format_egp(piasters: int) -> str:
 def resolved_commission_rate(stored_rate_bps: int | None, default_rate_bps: int) -> int:
     """The rate a task is charged at, stated once.
 
-    A stored 0 is not "free": it means the row predates the rate being recorded.
-    Reading it as 0 on the page while the charge fell back to the setting is how
-    the number shown and the number taken came apart, so both sides ask this
-    function and both get the same answer.
+    A missing rate means the row predates the rate being recorded, and takes the
+    configured one. A stored 0 is a rate like any other - a launch period, a free
+    week - and stays 0. Reading both as "0 means unset" is how the number on the
+    page and the number taken came apart; both sides ask this function now.
     """
-    if stored_rate_bps:
+    if stored_rate_bps is not None:
         return int(stored_rate_bps)
     return int(default_rate_bps or 0)
 

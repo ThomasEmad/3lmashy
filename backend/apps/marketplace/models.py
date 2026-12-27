@@ -76,7 +76,12 @@ class Task(models.Model):
 
     budget_piasters = models.BigIntegerField()
     approved_purchase_amount_piasters = models.BigIntegerField(default=0)
-    commission_rate_bps = models.PositiveIntegerField(default=0)
+    #: The rate this task is charged at, written when the amount is fixed.
+    #: NULL means "not recorded yet" and falls back to the configured rate; a
+    #: stored 0 means free, which the owner may well want for a launch period.
+    #: The two used to be the same value, so a page could read 0% while the
+    #: charge fell back to 25%.
+    commission_rate_bps = models.PositiveIntegerField(null=True, blank=True, default=None)
     commission_piasters = models.BigIntegerField(default=0)
     service_fee_piasters = models.BigIntegerField(default=0)
     order_value_piasters = models.BigIntegerField()

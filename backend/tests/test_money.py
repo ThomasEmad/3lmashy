@@ -86,3 +86,38 @@ def test_the_customers_charge_does_not_move_with_the_rate(settings, customer, se
         return task.order_value_piasters
 
     assert charge(0) == charge(2_500) == 6_000
+
+
+def test_a_zero_rate_is_free_and_a_missing_rate_takes_the_configured_one(
+    customer, executor, settings
+):
+    """0% was read as "not recorded" and charged at 25% while the page said 0.
+
+    `rate or default` cannot tell a real zero from a missing one, which is the
+    bug: the page showed 0% and the charge took 25%. A stored 0 is free now, and
+    only a missing rate falls back to the setting.
+    """
+    from apps.marketplace.wallet import wallet_balance
+    from core.money import resolved_commission_rate
+    from tests.factories import ExecutorFactory
+    from tests.test_escrow import _accepted, _finish
+
+    settings.COMMISSION_RATE_BPS = 2_500
+    assert resolved_commission_rate(0, 2_500) == 0
+    assert resolved_commission_rate(None, 2_500) == 2_500
+
+    # A task at a real 0% pays the executor everything he agreed to.
+    free_task = _accepted(customer, executor, amount="60.00")
+    free_task.commission_rate_bps = 0
+    free_task.commission_piasters = 0
+    free_task.save(update_fields=["commission_rate_bps", "commission_piasters", "updated_at"])
+    _finish(free_task, customer, executor)
+    assert wallet_balance(executor.pk) == 6000
+
+    # A task with no recorded rate is charged the configured 25%.
+    other = ExecutorFactory()
+    unrecorded = _accepted(customer, other, amount="80.00")
+    unrecorded.commission_rate_bps = None
+    unrecorded.save(update_fields=["commission_rate_bps", "updated_at"])
+    _finish(unrecorded, customer, other)
+    assert wallet_balance(other.pk) == 6000
