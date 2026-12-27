@@ -177,7 +177,10 @@ class AdminTaskDetailView(StaffAPIView):
             entity_id=str(task.pk),
             request=request,
         )
-        return Response(AdminTaskDetailSerializer(task).data)
+        #: The request travels with the serializer: the staff member is a
+        #: participant, and the address on the task is theirs to read. Without
+        #: it the serializer sees no viewer and redacts it for staff too.
+        return Response(AdminTaskDetailSerializer(task, context={"request": request}).data)
 
 
 class InterventionView(StaffAPIView):
@@ -197,7 +200,10 @@ class InterventionView(StaffAPIView):
             .prefetch_related("state_history__actor", "offers__executor")
             .get(pk=task.pk)
         )
-        return Response(AdminTaskDetailSerializer(task).data)
+        #: The request travels with the serializer: the staff member is a
+        #: participant, and the address on the task is theirs to read. Without
+        #: it the serializer sees no viewer and redacts it for staff too.
+        return Response(AdminTaskDetailSerializer(task, context={"request": request}).data)
 
 
 class AuditLogListView(StaffListAPIView):

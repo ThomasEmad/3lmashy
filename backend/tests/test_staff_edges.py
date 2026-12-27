@@ -258,3 +258,18 @@ def test_a_staff_account_without_an_authenticator_cannot_lift_a_lock(customer):
     response = client.post("/api/v1/admin/users/unlock/", {"phone": customer.phone}, format="json")
     assert response.status_code == 403
     assert response.data["error"]["code"] == "totp_required"
+
+
+def test_staff_read_the_real_address_on_a_task(staff_client, customer, seeded):
+    """The admin serializer had no request, so the address was redacted for staff too.
+
+    Staff are on the task: the address is theirs to read, and the disputes they
+    decide depend on it.
+    """
+    from tests.test_tasks import _published_task
+
+    task = _published_task(customer, seeded["delivery"])
+    response = staff_client.get(f"/api/v1/admin/tasks/{task.pk}/")
+    assert response.status_code == 200, response.data
+    assert response.data["location_is_approximate"] is False
+    assert response.data["pickup_address"] == task.pickup_address

@@ -176,7 +176,7 @@ class TaskListCreateView(ListCreateAPIView):
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
         return Response(
-            TaskDetailSerializer(task).data, status=status.HTTP_201_CREATED
+            TaskDetailSerializer(task, context={"request": request}).data, status=status.HTTP_201_CREATED
         )
 
 
@@ -230,7 +230,7 @@ class TaskPublishView(APIView):
     def post(self, request, pk: int):
         task = publish_task(task_id=pk, customer=request.user)
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
-        return Response(TaskDetailSerializer(task).data)
+        return Response(TaskDetailSerializer(task, context={"request": request}).data)
 
 
 class TaskAcceptView(APIView):
@@ -243,7 +243,7 @@ class TaskAcceptView(APIView):
             task_id=pk, executor=request.user, message=serializer.validated_data.get("message", "")
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
-        return Response(TaskDetailSerializer(task).data, status=status.HTTP_200_OK)
+        return Response(TaskDetailSerializer(task, context={"request": request}).data, status=status.HTTP_200_OK)
 
 
 class TaskTransitionView(APIView):
@@ -306,7 +306,7 @@ class TaskTransitionView(APIView):
             reason=data.get("reason", ""),
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
-        return Response(TaskDetailSerializer(task).data)
+        return Response(TaskDetailSerializer(task, context={"request": request}).data)
 
 
 class TaskCodeView(APIView):
@@ -484,7 +484,7 @@ class OfferSelectView(APIView):
             raise NotFound("Offer not found.")
         task = select_offer(offer_id=pk, customer=request.user)
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
-        return Response(TaskDetailSerializer(task).data, status=status.HTTP_200_OK)
+        return Response(TaskDetailSerializer(task, context={"request": request}).data, status=status.HTTP_200_OK)
 
 
 def _offer_task_or_raise(user, pk: int):
