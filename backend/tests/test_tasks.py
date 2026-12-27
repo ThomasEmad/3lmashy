@@ -414,3 +414,18 @@ def test_the_customer_can_fix_the_place_name_before_anyone_accepts(
     assert response.data["pickup_place_name"] == "صيدلية العزبي"
     task.refresh_from_db()
     assert task.pickup_place_name == "صيدلية العزبي"
+
+
+def test_a_visitor_gets_a_number_instead_of_an_empty_map(api_client, customer, seeded):
+    """The list needs an account now, so the landing page had nothing to show."""
+    from tests.test_tasks import _published_task
+
+    task = _published_task(customer, seeded["delivery"])
+
+    response = api_client.get("/api/v1/tasks/open-count/")
+    assert response.status_code == 200, response.data
+    assert response.data["open_tasks"] >= 1
+    assert any(slug == "delivery" for slug, _total in response.data["categories"])
+    #: A number and the catalogue, never an address or a coordinate.
+    body = response.content.decode()
+    assert task.pickup_address not in body

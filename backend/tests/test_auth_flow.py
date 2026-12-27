@@ -145,14 +145,16 @@ def test_otp_cannot_be_reused(api_client, otp_log):
 def test_duplicate_registration_is_refused(api_client, otp_log):
     """Refused, but without telling a stranger that the number has an account.
 
-    The answer is the same one a wrong login gives: the sign-up form must not
-    become a way to find out who is on the platform.
+    The owner's call: a person who tries a number that already has an account is
+    told so, and sent to sign in, instead of getting an answer that looks like a
+    failed login.
     """
     assert _register(api_client, phone="01011116666").status_code == 201
     duplicate = _register(api_client, phone="01011116666")
     assert duplicate.status_code == 422
-    assert duplicate.data["error"]["code"] == "invalid_credentials"
-    assert "حساب" not in duplicate.data["error"]["message"]
+    assert duplicate.data["error"]["code"] == "phone_already_registered"
+    assert "حساب" in duplicate.data["error"]["message"]
+    assert "ادخل" in duplicate.data["error"]["message"]
 
 
 def test_login_logout_and_session_lifecycle(api_client, otp_log):

@@ -103,7 +103,7 @@ def _require_phone(user, what: str) -> None:
     """
     if not getattr(user, "phone", None):
         raise BusinessRuleViolation(
-            f"Add a phone number before you {what}.",
+            f"ضيف رقم موبايل لحسابك قبل ما {what}.",
             code="phone_required",
             status_code=422,
             details={"next": "/settings/phone"},
@@ -152,8 +152,8 @@ def create_task(
 ) -> Task:
     """Create a task in CREATED status after every business rule passes."""
     require_role(customer, UserRole.CUSTOMER)
-    _require_phone(customer, "can publish a task")
-    _require_verified(customer, "can publish a task")
+    _require_phone(customer, "تنشر طلب")
+    _require_verified(customer, "تنشر طلب")
 
     category = Category.objects.filter(pk=category_id, is_active=True).first()
     if category is None:
@@ -319,8 +319,8 @@ def accept_task(*, task_id: int, executor, message: str = "") -> Task:
     so two executors cannot both accept.
     """
     require_role(executor, UserRole.EXECUTOR)
-    _require_phone(executor, "can accept a task")
-    _require_verified(executor, "can accept a task")
+    _require_phone(executor, "تاخد مشوار")
+    _require_verified(executor, "تاخد مشوار")
     assert_no_contact_details([("message", message)])
 
     task = Task.objects.select_for_update().filter(pk=task_id).first()
@@ -559,8 +559,8 @@ def submit_offer(
     reopened.
     """
     require_role(executor, UserRole.EXECUTOR)
-    _require_phone(executor, "can send offers")
-    _require_verified(executor, "can send offers")
+    _require_phone(executor, "تبعت عرض")
+    _require_verified(executor, "تبعت عرض")
     assert_no_contact_details([("message", message)])
 
     amount_piasters = _money(amount_egp, "amount_egp")

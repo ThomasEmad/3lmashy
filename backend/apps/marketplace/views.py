@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.db.models import Count
 from rest_framework import status
 from rest_framework.generics import ListCreateAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -86,6 +87,32 @@ def _piasters_param(raw):
         return int(round(float(raw) * 100))
     except (TypeError, ValueError):
         return None
+
+
+class OpenTaskCountView(APIView):
+    """How many errands are open, for a visitor who is not signed in.
+
+    The list needs an account now, so a signed-out landing page had nothing to
+    show but an empty map. A number tells a stranger the place is alive without
+    telling them where anybody lives.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response(
+            {
+                "open_tasks": Task.objects.filter(status__in=PUBLIC_STATUSES).count(),
+                "categories": list(
+                    Task.objects.filter(status__in=PUBLIC_STATUSES)
+                    .values("category__slug")
+                    .annotate(total=Count("id"))
+                    .order_by("-total")
+                    .values_list("category__slug", "total")[:8]
+                ),
+            }
+        )
 
 
 class TaskListCreateView(ListCreateAPIView):

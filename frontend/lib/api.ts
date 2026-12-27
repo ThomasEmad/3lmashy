@@ -67,6 +67,25 @@ export async function getPublicTasks(query = ""): Promise<Task[]> {
   }
 }
 
+/**
+ * What a visitor can see without an account: how much is going on, and in what.
+ *
+ * The list itself needs a session now, so the landing page asks this instead of
+ * drawing an empty map.
+ */
+export async function getOpenTaskCount(): Promise<{ open_tasks: number; categories: [string, number][] }> {
+  try {
+    const response = await fetch(`${API_BASE}/api/v1/tasks/open-count/`, {
+      headers: { accept: "application/json" },
+      next: { revalidate: 60 },
+    });
+    if (!response.ok) return { open_tasks: 0, categories: [] };
+    return (await response.json()) as { open_tasks: number; categories: [string, number][] };
+  } catch {
+    return { open_tasks: 0, categories: [] };
+  }
+}
+
 export async function getTasks(query = ""): Promise<Task[]> {
   const result = await apiGet<Paginated<Task>>(`/api/v1/tasks/${query}`);
   return result.ok && result.data ? result.data.results : [];

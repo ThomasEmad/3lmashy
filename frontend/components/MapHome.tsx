@@ -26,10 +26,12 @@ export function MapHome({
   tasks,
   categories,
   signedIn = false,
+  openCount = null,
 }: {
   tasks: MapTask[];
   categories: Category[];
   signedIn?: boolean;
+  openCount?: number | null;
 }) {
   const router = useRouter();
   const [live, setLive] = useState<MapTask[]>(tasks);
@@ -162,6 +164,11 @@ export function MapHome({
           <p className="mt-1 text-sm text-ink-soft">
             انشر الطلب، وحد رايح في نفس الاتجاه ياخده معاه.
           </p>
+          {openCount !== null && openCount > 0 ? (
+            <p className="num mt-2 text-sm font-bold text-brand-700">
+              {openCount} مشوار متاح دلوقتي على عالماشي
+            </p>
+          ) : null}
           <div className="mt-3 flex items-center gap-4">
             <Link href="/register" className="btn btn-primary">
               اطلب حاجتك
