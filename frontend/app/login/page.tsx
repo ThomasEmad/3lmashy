@@ -179,6 +179,11 @@ export default function LoginPage() {
         <LoginForm />
       </Suspense>
       <p className="mt-5 text-center text-sm text-muted">
+        <Link href="/reset" className="font-semibold text-brand-600 hover:underline">
+          نسيت كلمة السر؟
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-muted">
         لسه معندكش حساب؟{" "}
         <Link href="/register" className="font-semibold text-brand-600 hover:underline">
           أنشئ حساب جديد

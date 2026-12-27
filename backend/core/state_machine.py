@@ -54,10 +54,22 @@ TRANSITIONS: dict[str, frozenset[str]] = {
         }
     ),
     TaskStatus.PICKED_UP: frozenset(
-        {TaskStatus.IN_TRANSIT, TaskStatus.INTERVENTION_REQUIRED, TaskStatus.FAILED_DELIVERY}
+        {
+            TaskStatus.IN_TRANSIT,
+            #: The customer can still call it off while it is being carried; the
+            #: money stays where it is and a refund is a staff record.
+            TaskStatus.CANCELLED,
+            TaskStatus.INTERVENTION_REQUIRED,
+            TaskStatus.FAILED_DELIVERY,
+        }
     ),
     TaskStatus.IN_TRANSIT: frozenset(
-        {TaskStatus.DELIVERED, TaskStatus.INTERVENTION_REQUIRED, TaskStatus.FAILED_DELIVERY}
+        {
+            TaskStatus.DELIVERED,
+            TaskStatus.CANCELLED,
+            TaskStatus.INTERVENTION_REQUIRED,
+            TaskStatus.FAILED_DELIVERY,
+        }
     ),
     TaskStatus.DELIVERED: frozenset({TaskStatus.COMPLETED, TaskStatus.DISPUTED}),
     TaskStatus.COMPLETED: frozenset({TaskStatus.DISPUTED}),

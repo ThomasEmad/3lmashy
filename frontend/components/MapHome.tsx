@@ -166,6 +166,9 @@ export function MapHome({
             <Link href="/register" className="btn btn-primary">
               اطلب حاجتك
             </Link>
+            <Link href="/login" className="btn btn-ghost">
+              ادخل تشوف المشاوير
+            </Link>
             <button
               type="button"
               onClick={() => setView("list")}

@@ -396,6 +396,58 @@ def visible_tasks_for(user):
     return Task.objects.none()
 
 
+#: How far a stranger's map pin is from the real place. Two decimals is about a
+#: kilometre in Cairo: the neighbourhood, not the building.
+APPROXIMATE_LOCATION_DECIMALS = 2
+
+
+def is_task_participant(user, task: Task) -> bool:
+    """The two people on the task, and staff. Nobody else."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "role", "") == UserRole.STAFF:
+        return True
+    if task.customer_id == getattr(user, "pk", None):
+        return True
+    accepted = task.accepted_offer
+    return accepted is not None and accepted.executor_id == getattr(user, "pk", None)
+
+
+def location_visibility(user, task: Task) -> dict:
+    """What this viewer may know about where the task actually is.
+
+    A task list used to publish every pickup and destination address with its
+    coordinates, unauthenticated, to anybody who asked: somebody's home on an
+    open list. The people on the task get the address they need; everyone else
+    gets the area, which is what browsing the map needs and nothing more.
+    """
+    if is_task_participant(user, task):
+        return {
+            "pickup_address": task.pickup_address,
+            "destination_address": task.destination_address,
+            "pickup_lat": task.pickup_lat,
+            "pickup_lng": task.pickup_lng,
+            "destination_lat": task.destination_lat,
+            "destination_lng": task.destination_lng,
+            "location_is_approximate": False,
+        }
+
+    def coarse(value):
+        if value is None:
+            return None
+        return round(float(value), APPROXIMATE_LOCATION_DECIMALS)
+
+    return {
+        "pickup_address": task.pickup_place_name or "منطقة قريبة من نقطة الاستلام",
+        "destination_address": task.destination_place_name or "منطقة قريبة من التسليم",
+        "pickup_lat": coarse(task.pickup_lat),
+        "pickup_lng": coarse(task.pickup_lng),
+        "destination_lat": coarse(task.destination_lat),
+        "destination_lng": coarse(task.destination_lng),
+        "location_is_approximate": True,
+    }
+
+
 def can_view_task(user, task: Task) -> bool:
     if user.role == UserRole.STAFF:
         return True

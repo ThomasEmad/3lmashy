@@ -44,11 +44,19 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
-/** The public marketplace: the live map, read without the viewer's session. */
+/**
+ * The map's tasks, read as the person reading it.
+ *
+ * The list needs an account now, because it used to publish every task's exact
+ * address and coordinates to anybody with the URL. The viewer's session travels
+ * with the request; an anonymous visitor gets nothing to plot, and the page
+ * invites them to sign in.
+ */
 export async function getPublicTasks(query = ""): Promise<Task[]> {
+  const cookie = (await cookies()).toString();
   try {
     const response = await fetch(`${API_BASE}/api/v1/tasks/${query}`, {
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", cookie },
       cache: "no-store",
     });
     if (!response.ok) return [];
@@ -65,14 +73,12 @@ export async function getTasks(query = ""): Promise<Task[]> {
 }
 
 /**
- * The list as a visitor sees it: every open task, with no session attached.
- *
- * The live map draws exactly this list, so a screen that has to agree with the
- * map has to ask the same question the map asks.
+ * The list as a visitor sees it. Same session as the map now, because the list
+ * needs an account: a screen that has to agree with the map asks the same
+ * question the map asks.
  */
 export async function getOpenTasks(query = ""): Promise<Task[]> {
-  const result = await request<Paginated<Task>>(`/api/v1/tasks/${query}`, "");
-  return result.ok && result.data ? result.data.results : [];
+  return getPublicTasks(query);
 }
 
 /** One page of tasks with the count and the next link, for lists that grow. */

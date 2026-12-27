@@ -43,6 +43,10 @@ CUSTOMER_CANCELLABLE = frozenset(
         #: The delivery failed and the executor is not moving: the customer can
         #: end it instead of waiting on staff.
         TaskStatus.FAILED_DELIVERY,
+        #: Once the goods are with the executor the customer could not end it at
+        #: all: the trap simply moved a step later.
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
     }
 )
 
@@ -291,7 +295,14 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
 
 #: Cancels that take work away from someone already on the errand need a reason:
 #: the executor is told why he is not going, and the record says it.
-CANCELS_NEEDING_A_REASON = frozenset({TaskStatus.GOING_TO_PICKUP, TaskStatus.FAILED_DELIVERY})
+CANCELS_NEEDING_A_REASON = frozenset(
+    {
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.FAILED_DELIVERY,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+    }
+)
 MIN_CANCEL_REASON = 10
 
 
@@ -326,15 +337,16 @@ def _apply_locked(
     table; they only skip the human role policy.
     """
     from_status = task.status
+    #: Who may touch this task at all is answered first, before the machine says
+    #: anything - including the "already in that status" answer, which named the
+    #: status to a stranger who guessed the id.
+    if not system:
+        assert_actor_may_reach(task, actor)
     if from_status == to_status:
         raise InvalidTransition(
             f"The task is already {to_status}.", details={"from": from_status, "to": to_status}
         )
 
-    #: Who may touch this task at all is answered first, so the machine's own
-    #: answer never tells a stranger what state somebody else's task is in.
-    if not system:
-        assert_actor_may_reach(task, actor)
     state_machine.assert_allowed(
         from_status, to_status, task.fraud_review_origin, task.intervention_origin
     )

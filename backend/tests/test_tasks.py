@@ -239,16 +239,18 @@ def test_customer_cannot_accept_a_task(customer_client, customer, seeded):
     assert task.status == "PUBLISHED"
 
 
-def test_anonymous_sees_the_public_map_but_no_private_data(api_client, customer, seeded):
-    """The task map is public; the admin side and the poster's name are not.
+def test_the_task_list_needs_an_account_and_hides_the_address(
+    api_client, executor_client, customer_client, customer, executor, seeded
+):
+    """The list published every address and coordinate to anyone who asked.
 
-    Anyone may read what a task is, what it pays and where it is, because that
-    is what the map shows before login. Nothing that identifies the customer
-    travels with it, and every staff surface still refuses an anonymous caller.
+    A stranger's map pin is the area; the door is for the two people on the task.
     """
     from apps.marketplace.models import Task
 
     task = _published_task(customer, seeded["delivery"])
+    Task.objects.filter(pk=task.pk).update(pickup_lat="30.045512", pickup_lng="31.240312")
+    task.refresh_from_db()
     Task.objects.create(
         customer=customer,
         category=seeded["delivery"],
@@ -260,18 +262,30 @@ def test_anonymous_sees_the_public_map_but_no_private_data(api_client, customer,
         commission_rate_bps=1_000,
         commission_piasters=500,
         service_fee_piasters=0,
-        # The commission is the executor's side of the deal, so the customer's
-        # total here is the budget alone.
         order_value_piasters=5_000,
         currency="EGP",
     )
 
-    listing = api_client.get("/api/v1/tasks/")
+    # No account, no list.
+    assert api_client.get("/api/v1/tasks/").status_code in {401, 403}
+
+    # Signed in but not on the task: the area, never the door.
+    listing = executor_client.get("/api/v1/tasks/")
     assert listing.status_code == 200
-    titles = [row["title"] for row in listing.data["results"]]
-    assert task.title in titles
+    row = next(item for item in listing.data["results"] if item["id"] == task.pk)
+    assert row["location_is_approximate"] is True
+    assert row["pickup_address"] != task.pickup_address
+    assert row["pickup_lat"] is not None and abs(float(row["pickup_lat"]) - float(task.pickup_lat)) < 0.02
+    titles = [item["title"] for item in listing.data["results"]]
     assert "مسودة مش منشورة" not in titles
-    assert all(row["customer_name"] == "" for row in listing.data["results"])
+    assert all(item["customer_name"] == "" for item in listing.data["results"])
+
+    # The customer on the task reads the address they typed.
+    mine = customer_client.get("/api/v1/tasks/")
+    own = next(item for item in mine.data["results"] if item["id"] == task.pk)
+    assert own["location_is_approximate"] is False
+    assert own["pickup_address"] == task.pickup_address
+    assert float(own["pickup_lat"]) == float(task.pickup_lat)
 
     assert api_client.get("/api/v1/admin/dashboard/").status_code in {401, 403}
     assert api_client.get("/api/v1/admin/tasks/").status_code in {401, 403}

@@ -198,6 +198,11 @@ def refund_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
     escrow = ensure_escrow(task)
     if escrow.state == EscrowState.RELEASED:
         raise BusinessRuleViolation("المبلغ اتحرر للمنفّذ خلاص.", code="escrow_released")
+    #: If the task had already paid the executor, the refund has to take that
+    #: money back - as a new ledger row, never by editing the old ones.
+    from apps.marketplace.wallet import reverse_task_earnings
+
+    reverse_task_earnings(task, staff=staff, note=note or "استرجاع ضمان بعد قرار الموظف")
     escrow.state = EscrowState.REFUNDED
     escrow.refunded_at = timezone.now()
     if note:

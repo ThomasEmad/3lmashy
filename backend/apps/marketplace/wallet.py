@@ -47,6 +47,40 @@ def post_task_earnings(task: Task) -> int:
     return created
 
 
+def reverse_task_earnings(task: Task, *, staff, note: str = "") -> int:
+    """Take a task's earnings back out of the executor's wallet, as new rows.
+
+    When staff refund a customer whose money was already paid to the executor -
+    a dispute decided after the task completed, or a release that should never
+    have happened - the ledger has to say so. History is not edited: one REFUND
+    row of the net (the earning minus the commission it carried) puts the wallet
+    back where it belongs, and the two original rows stay where they are, so
+    anybody reading the page can see what happened and what undid it.
+    """
+    offer = task.accepted_offer
+    if offer is None or not offer.executor_id:
+        return 0
+    already = WalletEntry.objects.filter(
+        user_id=offer.executor_id, task=task, kind=WalletEntryKind.REFUND
+    ).exists()
+    if already:
+        return 0
+    credited = WalletEntry.objects.filter(
+        user_id=offer.executor_id, task=task, kind__in=[WalletEntryKind.EARNING, WalletEntryKind.COMMISSION]
+    )
+    net = sum(row.amount_piasters for row in credited)
+    if net <= 0:
+        return 0
+    WalletEntry.objects.create(
+        user_id=offer.executor_id,
+        task=task,
+        kind=WalletEntryKind.REFUND,
+        amount_piasters=-net,
+        note=(note or "استرجاع فلوس العميل بعد مراجعة")[:300],
+    )
+    return 1
+
+
 def wallet_balance(user_id: int) -> int:
     """Everything that ever moved, added up. Never a stored total."""
     total = WalletEntry.objects.filter(user_id=user_id).aggregate(total=Sum("amount_piasters"))

@@ -94,14 +94,14 @@ def test_api_accepts_a_clean_task(customer_client, seeded):
 
 
 @pytest.mark.django_db
-def test_public_list_does_not_name_the_poster(customer_client, api_client, customer, seeded):
+def test_the_list_does_not_name_the_poster(customer_client, executor_client, customer, seeded):
     from tests.test_tasks import _published_task
 
     task = _published_task(customer, seeded["delivery"])
 
-    anonymous = api_client.get("/api/v1/tasks/")
-    assert anonymous.status_code == 200
-    row = next(item for item in anonymous.data["results"] if item["id"] == task.pk)
+    other = executor_client.get("/api/v1/tasks/")
+    assert other.status_code == 200
+    row = next(item for item in other.data["results"] if item["id"] == task.pk)
     assert row["customer_name"] == ""
     assert row["title"]
 

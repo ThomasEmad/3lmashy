@@ -11,6 +11,7 @@ from apps.marketplace.models import (
     TaskRating,
     TaskStateHistory,
 )
+from apps.marketplace.services import location_visibility
 from apps.trust.models import Dispute
 from core.money import format_egp
 from core.statuses import DisputeCategory, EvidenceKind, TaskStatus
@@ -141,6 +142,17 @@ class TaskListSerializer(serializers.ModelSerializer):
     #: string scattered through the text: the flag follows the owner, so every
     #: screen can label it and one query can find all of it.
     is_demo = serializers.SerializerMethodField()
+    #: The exact addresses and coordinates belong to the two people on the task
+    #: and to staff. Everybody else gets the area the map can show, which is the
+    #: place's own name and a coordinate rounded to about a kilometre - never
+    #: the door.
+    pickup_address = serializers.SerializerMethodField()
+    destination_address = serializers.SerializerMethodField()
+    pickup_lat = serializers.SerializerMethodField()
+    pickup_lng = serializers.SerializerMethodField()
+    destination_lat = serializers.SerializerMethodField()
+    destination_lng = serializers.SerializerMethodField()
+    location_is_approximate = serializers.SerializerMethodField()
 
     class Meta:
         model = Task
@@ -167,6 +179,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             "destination_lng",
             "pickup_place_name",
             "destination_place_name",
+            "location_is_approximate",
             "scheduled_at",
             "weight_kg",
             "weight_class",
@@ -211,6 +224,33 @@ class TaskListSerializer(serializers.ModelSerializer):
 
     def get_order_value_egp(self, obj: Task) -> str:
         return format_egp(obj.order_value_piasters)
+
+
+    # --- where the task is, for this viewer ---------------------------------
+    def _viewer(self):
+        request = self.context.get("request")
+        return getattr(request, "user", None)
+
+    def get_pickup_address(self, obj) -> str:
+        return location_visibility(self._viewer(), obj)["pickup_address"]
+
+    def get_destination_address(self, obj) -> str:
+        return location_visibility(self._viewer(), obj)["destination_address"]
+
+    def get_pickup_lat(self, obj):
+        return location_visibility(self._viewer(), obj)["pickup_lat"]
+
+    def get_pickup_lng(self, obj):
+        return location_visibility(self._viewer(), obj)["pickup_lng"]
+
+    def get_destination_lat(self, obj):
+        return location_visibility(self._viewer(), obj)["destination_lat"]
+
+    def get_destination_lng(self, obj):
+        return location_visibility(self._viewer(), obj)["destination_lng"]
+
+    def get_location_is_approximate(self, obj) -> bool:
+        return location_visibility(self._viewer(), obj)["location_is_approximate"]
 
 
 class TaskDetailSerializer(TaskListSerializer):

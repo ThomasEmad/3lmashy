@@ -718,3 +718,133 @@ def test_a_stranger_learns_nothing_from_the_transitions_endpoint(customer, execu
         assert response.status_code == 403, to_status
         assert response.data["error"]["code"] == "forbidden_role", to_status
     assert client.get(f"/api/v1/tasks/{task.pk}/").status_code == 403
+
+
+# 16. a refund after the money was paid ------------------------------------
+
+
+def test_a_refund_after_completion_takes_the_money_back_as_a_new_row(customer, executor, staff):
+    """A dispute decided after completion paid the executor and refunded nobody.
+
+    The ledger is history: nothing is edited. A REFUND row of the net undoes it,
+    and the two original rows stay where they are so the page can show both.
+    """
+    from apps.marketplace.escrow import refund_escrow
+    from apps.marketplace.models import WalletEntry
+    from apps.marketplace.wallet import wallet_balance
+
+    task = _accepted(customer, executor)
+    claim_escrow(task_id=task.pk, customer=customer, reference="IP-909090")
+    confirm_escrow(task_id=task.pk, staff=staff)
+    _walk(
+        task,
+        executor,
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+    )
+    apply_transition(task_id=task.pk, to_status=TaskStatus.COMPLETED, actor=customer)
+    task.refresh_from_db()
+
+    # 60.00 earned, 25% commission, so the wallet holds 45.00.
+    assert wallet_balance(executor.pk) == 4500
+    before = list(
+        WalletEntry.objects.filter(user=executor, task=task).values_list("kind", "amount_piasters")
+    )
+
+    # The customer disputes after completion; the officer decides for him.
+    dispute = open_dispute(
+        task_id=task.pk,
+        opener=customer,
+        category="MISSING_ITEM",
+        details="الطلب اتقفل ووصل ناقص، ومحتاج حقي يرجع.",
+    )
+    from apps.marketplace.services import resolve_dispute
+
+    resolve_dispute(
+        dispute_id=dispute.pk,
+        staff=staff,
+        outcome=TaskStatus.CANCELLED,
+        note="المراجع شاف الصور وقرر إن العميل له حقه في الاسترجاع",
+    )
+    task.refresh_from_db()
+    refund_escrow(task_id=task.pk, staff=staff, note="المراجع قرر إن العميل له حقه")
+
+    assert wallet_balance(executor.pk) == 0
+    rows = list(
+        WalletEntry.objects.filter(user=executor, task=task).values_list("kind", "amount_piasters")
+    )
+    #: The old rows are untouched, and one new row undid their sum.
+    for row in before:
+        assert row in rows
+    assert ("REFUND", -4500) in rows
+
+
+# 17. the trap moved a step later ------------------------------------------
+
+
+def test_the_customer_can_cancel_while_it_is_being_carried(customer, executor):
+    """IN_TRANSIT and PICKED_UP had no customer exit either."""
+    task = _accepted(customer, executor)
+    _walk(task, executor, TaskStatus.GOING_TO_PICKUP, TaskStatus.PICKED_UP)
+
+    client = APIClient()
+    client.force_login(customer)
+    cancelled = client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/",
+        {"to_status": "CANCELLED", "reason": "الحاجة اتأخرت ومش محتاجها خلاص"},
+        format="json",
+    )
+    assert cancelled.status_code == 200, cancelled.data
+    task.refresh_from_db()
+    assert task.status == TaskStatus.CANCELLED
+
+    other = _accepted(customer, executor)
+    _walk(other, executor, TaskStatus.GOING_TO_PICKUP, TaskStatus.PICKED_UP, TaskStatus.IN_TRANSIT)
+    in_transit = client.post(
+        f"/api/v1/tasks/{other.pk}/transitions/",
+        {"to_status": "CANCELLED", "reason": "غيّرت رأيي والطلب مش محتاجه"},
+        format="json",
+    )
+    assert in_transit.status_code == 200, in_transit.data
+
+
+def test_a_stranger_does_not_learn_the_status_from_an_already_answer(customer, executor):
+    """POST COMPLETED on a completed task answered "already COMPLETED" to anyone."""
+    task = _accepted(customer, executor)
+    apply_transition(task_id=task.pk, to_status=TaskStatus.CANCELLED, actor=customer, reason="مش محتاجه خلاص")
+    task.refresh_from_db()
+    assert task.status == TaskStatus.CANCELLED
+
+    stranger = ExecutorFactory()
+    client = APIClient()
+    client.force_login(stranger)
+    response = client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": "CANCELLED"}, format="json"
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden_role"
+    assert "CANCELLED" not in response.content.decode()
+
+
+def test_a_huge_body_is_refused_with_a_sentence_not_a_gateway_error(executor_client, customer, seeded):
+    """A 50KB description returned 502: a real person saw a broken site."""
+    import json as json_module
+
+    payload = {
+        "title": "شنطة",
+        "description": "ا" * 50_000,
+        "category": 1,
+        "pickup_address": "شارع الجيش",
+        "destination_address": "شارع الهرم",
+        "budget_egp": "40.00",
+        "weight_kg": "2",
+        "size_class": "SMALL",
+    }
+    body = json_module.dumps(payload)
+    response = executor_client.post(
+        "/api/v1/tasks/", body, content_type="application/json"
+    )
+    assert response.status_code in (400, 413)
+    assert response.json()["error"]["code"] in {"validation_error", "request_too_large"}

@@ -89,12 +89,16 @@ def _piasters_param(raw):
 
 
 class TaskListCreateView(ListCreateAPIView):
-    """The list is public read (that is the live map); creating needs a login."""
+    """The list needs a signed-in account.
 
-    def get_permissions(self):
-        if self.request.method == "GET":
-            return []
-        return [IsAuthenticated()]
+    It used to be public because it is the live map, and that put every task's
+    exact pickup and destination address on an open list with coordinates: in a
+    real city that is somebody's home, published to anyone with the URL. Reading
+    now needs an account, and the addresses themselves are only for the people
+    on the task - see ``location_visibility``.
+    """
+
+    permission_classes = [IsAuthenticated]
 
     def get_serializer_class(self):
         return TaskCreateSerializer if self.request.method == "POST" else TaskListSerializer
