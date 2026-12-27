@@ -20,9 +20,9 @@ rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$AJ" --manifest AndroidManifest.xml \
-  -A assets --java "$OUT/gen" "$OUT/res.zip"
+  --java "$OUT/gen" "$OUT/res.zip"
 
-javac -source 8 -target 8 -bootclasspath "$AJ" -d "$OUT/classes" \
+javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$AJ" -d "$OUT/classes" \
   $(find "$OUT/gen" src -name "*.java")
 
 "$BT/d8" --lib "$AJ" --min-api 24 --output "$OUT/dex" \
