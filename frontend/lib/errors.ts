@@ -55,6 +55,8 @@ const MESSAGES: Record<string, string> = {
   withdrawal_over_balance: "المبلغ أكبر من رصيدك المتاح، قلّله وجرّب تاني.",
   withdrawal_already_decided: "طلب السحب ده اتحسم خلاص.",
   escrow_not_held: "المبلغ مش محجوز عندنا، فمفيش حاجة تتحرر.",
+  evidence_locked_by_dispute:
+    "فيه نزاع مفتوح على الطلب، فالسجل بيفضل زي ما هو لحد ما يتحل.",
   escrow_reference_reused: "رقم العملية ده مستخدم على طلب تاني. اتأكد من الرقم.",
   dispute_requires_record: "افتح نزاع من صفحة الطلب، عشان يتسجل ويتشاف.",
   message_empty: "اكتب رسالة الأول.",

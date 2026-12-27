@@ -491,3 +491,68 @@ def test_only_the_two_sides_of_an_errand_can_add_evidence(customer, executor):
     listing = reader.get(f"/api/v1/tasks/{task.pk}/evidence/")
     assert listing.status_code == 200
     assert len(listing.data) == 1
+
+
+# 14. planted evidence can be taken back -----------------------------------
+
+
+def test_evidence_can_be_taken_back_by_who_put_it_there(customer, executor):
+    """The planted rows on the demo task had no way out of the table."""
+    from apps.marketplace.models import TaskEvidence
+    from apps.marketplace.services import record_evidence
+
+    task = _accepted(customer, executor)
+    row = record_evidence(
+        task=task,
+        uploader=executor,
+        kind="OTHER",
+        file_reference="https://example.com/receipt.jpg",
+    )
+    client = APIClient()
+    client.force_login(executor)
+    assert client.delete(f"/api/v1/tasks/{task.pk}/evidence/{row.pk}/").status_code == 204
+    assert not TaskEvidence.objects.filter(pk=row.pk).exists()
+
+    # Somebody else's row is not his to remove.
+    other = record_evidence(
+        task=task,
+        uploader=customer,
+        kind="OTHER",
+        file_reference="https://example.com/photo.jpg",
+    )
+    stranger = ExecutorFactory()
+    client.force_login(stranger)
+    assert client.delete(f"/api/v1/tasks/{task.pk}/evidence/{other.pk}/").status_code == 403
+    assert TaskEvidence.objects.filter(pk=other.pk).exists()
+
+
+def test_evidence_stays_while_a_dispute_is_open(customer, executor):
+    from apps.marketplace.models import TaskEvidence
+    from apps.marketplace.services import record_evidence
+
+    task = _accepted(customer, executor)
+    for target in (
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+    ):
+        apply_transition(task_id=task.pk, to_status=target, actor=executor)
+    row = record_evidence(
+        task=task,
+        uploader=executor,
+        kind="DELIVERY_PHOTO",
+        file_reference="https://example.com/delivered.jpg",
+    )
+    open_dispute(
+        task_id=task.pk,
+        opener=customer,
+        category="DAMAGED_ITEM",
+        details="الشنطة وصلت مقطوعة من الجنب ومش زي ما اتفقنا.",
+    )
+    client = APIClient()
+    client.force_login(executor)
+    response = client.delete(f"/api/v1/tasks/{task.pk}/evidence/{row.pk}/")
+    assert response.status_code == 422
+    assert response.data["error"]["code"] == "evidence_locked_by_dispute"
+    assert TaskEvidence.objects.filter(pk=row.pk).exists()

@@ -361,6 +361,41 @@ class TaskEvidenceView(APIView):
         return Response(TaskEvidenceSerializer(row).data, status=status.HTTP_201_CREATED)
 
 
+class TaskEvidenceDetailView(APIView):
+    """Taking back one piece of evidence.
+
+    The person who put it there can remove it, and staff can remove any of it -
+    a link that turned out to be wrong, or one a stranger managed to plant
+    before writing was closed. Nothing is removed while a dispute is open on the
+    task: that is when the record matters most.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk: int, evidence_id: int):
+        from apps.marketplace.models import TaskEvidence
+        from apps.trust.models import Dispute
+
+        row = TaskEvidence.objects.filter(pk=evidence_id, task_id=pk).first()
+        if row is None:
+            raise NotFound("Evidence not found.")
+        is_uploader = row.uploaded_by_id == request.user.pk
+        is_staff = getattr(request.user, "role", "") == UserRole.STAFF
+        if not (is_uploader or is_staff):
+            raise RoleNotAllowed("الحاجات دي بتتشال من اللي ضافها.")
+        if is_staff:
+            from core.permissions import require_staff_device
+
+            require_staff_device(request.user)
+        if Dispute.objects.filter(task_id=pk, status="OPEN").exists():
+            raise BusinessRuleViolation(
+                "فيه نزاع مفتوح على الطلب، فالسجل بيفضل زي ما هو لحد ما يتحل.",
+                code="evidence_locked_by_dispute",
+            )
+        row.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class TaskOfferListCreateView(APIView):
     """Offers on one task.
 
