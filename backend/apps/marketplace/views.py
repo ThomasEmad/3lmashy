@@ -277,7 +277,12 @@ class TaskTransitionView(APIView):
             task_row = Task.objects.filter(pk=pk).first()
             if task_row is None:
                 raise NotFound("Task not found.")
-            # The state machine answers first: a move that skips steps is an
+            #: Who may see this task is answered first. The machine used to
+            #: answer before it, so any signed-in account could read any task's
+            #: status from the error alone.
+            if not can_view_task(request.user, task_row):
+                raise RoleNotAllowed("You do not have access to this task.")
+            # The state machine answers next: a move that skips steps is an
             # invalid transition, not a missing code.
             state_machine.assert_allowed(
                 task_row.status, to_status, task_row.fraud_review_origin, task_row.intervention_origin

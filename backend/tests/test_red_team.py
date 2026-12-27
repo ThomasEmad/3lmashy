@@ -556,3 +556,165 @@ def test_evidence_stays_while_a_dispute_is_open(customer, executor):
     assert response.status_code == 422
     assert response.data["error"]["code"] == "evidence_locked_by_dispute"
     assert TaskEvidence.objects.filter(pk=row.pk).exists()
+
+
+# 15. trapped states -------------------------------------------------------
+
+
+def _walk(task, executor, *targets):
+    for target in targets:
+        apply_transition(task_id=task.pk, to_status=target, actor=executor)
+    task.refresh_from_db()
+    return task
+
+
+def test_the_executor_closes_a_delivered_task_once_the_customers_window_runs_out(
+    customer, executor, settings
+):
+    """DELIVERED with a customer who forgot was a dead end for the executor.
+
+    He cannot complete it, cannot cancel, and there is no worker on a free
+    instance to close it on a timer: his only exit was a dispute. After the
+    window, with no dispute open, the task is his to close.
+    """
+    from apps.marketplace.models import TaskStateHistory
+
+    settings.DELIVERY_CONFIRM_HOURS = 72
+    task = _accepted(customer, executor)
+    _walk(
+        task,
+        executor,
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+    )
+
+    client = APIClient()
+    client.force_login(executor)
+    early = client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": "COMPLETED"}, format="json"
+    )
+    assert early.status_code == 422
+    assert early.data["error"]["code"] == "confirm_window_open"
+
+    # The window runs out: the delivery happened three days ago.
+    TaskStateHistory.objects.filter(task=task, to_status=TaskStatus.DELIVERED).update(
+        created_at=timezone.now() - timedelta(hours=73)
+    )
+    closed = client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": "COMPLETED"}, format="json"
+    )
+    assert closed.status_code == 200, closed.data
+    task.refresh_from_db()
+    assert task.status == TaskStatus.COMPLETED
+
+    # And a dispute is the one thing that stops him.
+    other = _accepted(customer, executor)
+    _walk(
+        other,
+        executor,
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.DELIVERED,
+    )
+    open_dispute(
+        task_id=other.pk,
+        opener=customer,
+        category="MISSING_ITEM",
+        details="الطلب وصل ناقص، ومحتاج أراجع مع المنفّذ.",
+    )
+    TaskStateHistory.objects.filter(task=other, to_status=TaskStatus.DELIVERED).update(
+        created_at=timezone.now() - timedelta(hours=73)
+    )
+    blocked = client.post(
+        f"/api/v1/tasks/{other.pk}/transitions/", {"to_status": "COMPLETED"}, format="json"
+    )
+    #: Opening the dispute moved the task to DISPUTED, so the executor's own
+    #: close is refused at the door - and the guard behind it says why.
+    assert blocked.status_code in (403, 422)
+    other.refresh_from_db()
+    assert other.status == TaskStatus.DISPUTED
+
+    from apps.marketplace.state_service import _assert_confirm_window_closed
+
+    other.status = TaskStatus.DELIVERED
+    with pytest.raises(BusinessRuleViolation) as excinfo:
+        _assert_confirm_window_closed(other)
+    assert excinfo.value.code == "dispute_open"
+
+
+def test_the_customer_can_cancel_while_the_executor_is_on_his_way(customer, executor):
+    """One tap of «في الطريق للاستلام» by someone who vanished froze the task."""
+    task = _accepted(customer, executor)
+    _walk(task, executor, TaskStatus.GOING_TO_PICKUP)
+
+    client = APIClient()
+    client.force_login(customer)
+    no_reason = client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": "CANCELLED"}, format="json"
+    )
+    assert no_reason.status_code == 400
+
+    cancelled = client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/",
+        {"to_status": "CANCELLED", "reason": "غيّرت رأيي ومش محتاج المشوار"},
+        format="json",
+    )
+    assert cancelled.status_code == 200, cancelled.data
+    task.refresh_from_db()
+    assert task.status == TaskStatus.CANCELLED
+
+
+def test_a_failed_delivery_is_not_a_dead_end(customer, executor):
+    """Both sides were stuck: every exit from FAILED_DELIVERY was staff-only."""
+    task = _accepted(customer, executor)
+    _walk(
+        task,
+        executor,
+        TaskStatus.GOING_TO_PICKUP,
+        TaskStatus.PICKED_UP,
+        TaskStatus.IN_TRANSIT,
+        TaskStatus.FAILED_DELIVERY,
+    )
+
+    executor_client = APIClient()
+    executor_client.force_login(executor)
+    retry = executor_client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": "IN_TRANSIT"}, format="json"
+    )
+    assert retry.status_code == 200, retry.data
+    task.refresh_from_db()
+    assert task.status == TaskStatus.IN_TRANSIT
+
+    _walk(task, executor, TaskStatus.FAILED_DELIVERY)
+    customer_client = APIClient()
+    customer_client.force_login(customer)
+    cancelled = customer_client.post(
+        f"/api/v1/tasks/{task.pk}/transitions/",
+        {"to_status": "CANCELLED", "reason": "الطلب مش هيوصل، وخلاص مش محتاجه"},
+        format="json",
+    )
+    assert cancelled.status_code == 200, cancelled.data
+    task.refresh_from_db()
+    assert task.status == TaskStatus.CANCELLED
+
+
+def test_a_stranger_learns_nothing_from_the_transitions_endpoint(customer, executor):
+    """The machine answered before any visibility check, so the error was an oracle."""
+    task = _accepted(customer, executor)
+    _walk(task, executor, TaskStatus.GOING_TO_PICKUP)
+
+    stranger = ExecutorFactory()
+    client = APIClient()
+    client.force_login(stranger)
+
+    # A task he cannot open: the refusal says nothing about the state.
+    for to_status in ("PICKED_UP", "DELIVERED", "CANCELLED"):
+        response = client.post(
+            f"/api/v1/tasks/{task.pk}/transitions/", {"to_status": to_status}, format="json"
+        )
+        assert response.status_code == 403, to_status
+        assert response.data["error"]["code"] == "forbidden_role", to_status
+    assert client.get(f"/api/v1/tasks/{task.pk}/").status_code == 403

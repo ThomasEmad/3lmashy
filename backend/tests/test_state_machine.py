@@ -17,7 +17,8 @@ SPEC = {
     },
     "OFFER_SELECTED": {"ACCEPTED", "CANCELLED", "INTERVENTION_REQUIRED"},
     "ACCEPTED": {"GOING_TO_PICKUP", "CANCELLED", "INTERVENTION_REQUIRED"},
-    "GOING_TO_PICKUP": {"PICKED_UP", "INTERVENTION_REQUIRED", "FAILED_DELIVERY"},
+    # The customer can call it off before the goods are in the executor's hands.
+    "GOING_TO_PICKUP": {"PICKED_UP", "CANCELLED", "INTERVENTION_REQUIRED", "FAILED_DELIVERY"},
     "PICKED_UP": {"IN_TRANSIT", "INTERVENTION_REQUIRED", "FAILED_DELIVERY"},
     "IN_TRANSIT": {"DELIVERED", "INTERVENTION_REQUIRED", "FAILED_DELIVERY"},
     "DELIVERED": {"COMPLETED", "DISPUTED"},
@@ -27,7 +28,10 @@ SPEC = {
     "DISPUTED": {"COMPLETED", "CANCELLED"},
     "INTERVENTION_REQUIRED": {"CANCELLED"},
     "FRAUD_REVIEW": set(),
-    "FAILED_DELIVERY": {"INTERVENTION_REQUIRED", "CANCELLED"},
+    # IN_TRANSIT is the executor's second attempt; CANCELLED is either side
+    # ending it. Every exit from here used to be staff-only, so both people
+    # were stuck on a task nobody could move.
+    "FAILED_DELIVERY": {"IN_TRANSIT", "INTERVENTION_REQUIRED", "CANCELLED"},
 }
 
 

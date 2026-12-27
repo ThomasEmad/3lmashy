@@ -43,7 +43,15 @@ TRANSITIONS: dict[str, frozenset[str]] = {
         {TaskStatus.GOING_TO_PICKUP, TaskStatus.CANCELLED, TaskStatus.INTERVENTION_REQUIRED}
     ),
     TaskStatus.GOING_TO_PICKUP: frozenset(
-        {TaskStatus.PICKED_UP, TaskStatus.INTERVENTION_REQUIRED, TaskStatus.FAILED_DELIVERY}
+        {
+            TaskStatus.PICKED_UP,
+            #: The customer can call it off before the goods are in the
+            #: executor's hands. Without this the customer had no move at all
+            #: once the executor tapped «في الطريق للاستلام» and went quiet.
+            TaskStatus.CANCELLED,
+            TaskStatus.INTERVENTION_REQUIRED,
+            TaskStatus.FAILED_DELIVERY,
+        }
     ),
     TaskStatus.PICKED_UP: frozenset(
         {TaskStatus.IN_TRANSIT, TaskStatus.INTERVENTION_REQUIRED, TaskStatus.FAILED_DELIVERY}
@@ -60,7 +68,14 @@ TRANSITIONS: dict[str, frozenset[str]] = {
     TaskStatus.INTERVENTION_REQUIRED: frozenset({TaskStatus.CANCELLED}),
     TaskStatus.FRAUD_REVIEW: frozenset(),
     TaskStatus.FAILED_DELIVERY: frozenset(
-        {TaskStatus.INTERVENTION_REQUIRED, TaskStatus.CANCELLED}
+        {
+            #: The executor still has the goods and can try the delivery again,
+            #: or the customer can call it off. Both sides were stuck before:
+            #: every exit from here was staff-only.
+            TaskStatus.IN_TRANSIT,
+            TaskStatus.INTERVENTION_REQUIRED,
+            TaskStatus.CANCELLED,
+        }
     ),
 }
 

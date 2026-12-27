@@ -22,6 +22,11 @@ from core import state_machine
 from core.exceptions import InvalidTransition, NotFound, RoleNotAllowed
 from core.statuses import TaskStatus, UserRole
 
+#: Tasks an executor may open before he is chosen for them. Kept here as well as
+#: in the marketplace services so the state machine's gate and the read's gate
+#: are the same line; both are (PUBLISHED, RECEIVING_OFFERS).
+EXECUTOR_VISIBLE_STATUSES = (TaskStatus.PUBLISHED, TaskStatus.RECEIVING_OFFERS)
+
 #: Statuses from which a customer may cancel their own task. PRD 6.4: ordinary
 #: cancellation is restricted once the executor has the goods.
 CUSTOMER_CANCELLABLE = frozenset(
@@ -31,9 +36,13 @@ CUSTOMER_CANCELLABLE = frozenset(
         TaskStatus.RECEIVING_OFFERS,
         TaskStatus.OFFER_SELECTED,
         TaskStatus.ACCEPTED,
-        #: Not GOING_TO_PICKUP: the transition table has no CANCELLED edge from
-        #: there, and the table is the specification. Listing it here only made
-        #: the interface offer a button that the machine refuses.
+        #: Before the goods are in the executor's hands the customer may still
+        #: call it off. Without this, one tap of «في الطريق للاستلام» by someone
+        #: who then disappeared froze the customer's task for good.
+        TaskStatus.GOING_TO_PICKUP,
+        #: The delivery failed and the executor is not moving: the customer can
+        #: end it instead of waiting on staff.
+        TaskStatus.FAILED_DELIVERY,
     }
 )
 
@@ -45,6 +54,8 @@ EXECUTOR_PROGRESS_TARGETS = frozenset(
         TaskStatus.IN_TRANSIT,
         TaskStatus.DELIVERED,
         TaskStatus.FAILED_DELIVERY,
+        #: IN_TRANSIT is also the second attempt after a failed delivery: the
+        #: executor still has the goods and can set out again.
     }
 )
 
@@ -53,13 +64,15 @@ STAFF_TARGETS = frozenset(
 )
 
 #: Statuses only staff may move a task out of. Customers and executors can never
-#: drive an exit from intervention, dispute, expiry or a failed delivery.
+#: drive an exit from intervention, dispute or expiry - those are the states the
+#: platform opened. A failed delivery is not one of them: the executor who still
+#: has the goods, and the customer whose parcel never arrived, both need a way
+#: out that does not wait for staff.
 STAFF_ONLY_SOURCES = frozenset(
     {
         TaskStatus.INTERVENTION_REQUIRED,
         TaskStatus.DISPUTED,
         TaskStatus.EXPIRED,
-        TaskStatus.FAILED_DELIVERY,
     }
 )
 
@@ -142,6 +155,53 @@ def _assigned_executor_id(task: Task) -> int | None:
     return offer.executor_id if offer is not None else None
 
 
+def _assert_confirm_window_closed(task: Task) -> None:
+    """Only after the customer's window has run out with no dispute open."""
+    from apps.trust.models import Dispute
+    from core.exceptions import BusinessRuleViolation
+
+    due = delivery_confirm_deadline(task)
+    if due is None or timezone.now() < due:
+        raise BusinessRuleViolation(
+            "لسه صاحب الطلب معاه وقت يأكد الاستلام.",
+            code="confirm_window_open",
+            details={"confirm_deadline": due.isoformat() if due else None},
+        )
+    if Dispute.objects.filter(task=task, status="OPEN").exists():
+        raise BusinessRuleViolation(
+            "فيه نزاع مفتوح على الطلب، فمحدش يقفله غير الموظف.", code="dispute_open"
+        )
+
+
+def assert_actor_may_reach(task: Task, actor) -> None:
+    """Turn a stranger away before the state machine answers.
+
+    The machine used to answer first, so any signed-in account could read any
+    task's status from the error alone: 409 for a move the machine refuses, 403
+    for one it allows. Nobody outside a task learns anything about it now.
+    """
+    if actor is None or getattr(actor, "pk", None) is None:
+        return
+    from core.exceptions import AuthenticationRequired
+
+    if not getattr(actor, "is_authenticated", False):
+        raise AuthenticationRequired()
+    role = getattr(actor, "role", "")
+    if role == UserRole.STAFF:
+        return
+    if role == UserRole.CUSTOMER:
+        if task.customer_id != actor.pk:
+            raise RoleNotAllowed("This task belongs to another customer.")
+        return
+    if role == UserRole.EXECUTOR:
+        #: The same line the read draws: a task an executor may open is a task
+        #: whose state he may ask about, and one he may not open stays silent.
+        if task.status in EXECUTOR_VISIBLE_STATUSES or _assigned_executor_id(task) == actor.pk:
+            return
+        raise RoleNotAllowed("This task is not assigned to you.")
+    raise RoleNotAllowed()
+
+
 def authorize_transition(actor, task: Task, to_status: str) -> None:
     """Role and ownership policy for a legal transition.
 
@@ -165,6 +225,10 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
 
     if role == UserRole.STAFF:
         if to_status in STAFF_TARGETS:
+            return
+        if from_status == TaskStatus.FAILED_DELIVERY:
+            #: A failed delivery is not staff-only any more - the two sides have
+            #: their own exits - but resolving it stays theirs too.
             return
         if from_status in STAFF_ONLY_SOURCES:
             # Resolving an intervention, dispute, expiry or failed delivery.
@@ -205,16 +269,44 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
         )
 
     if role == UserRole.EXECUTOR:
+        if _assigned_executor_id(task) != actor.id:
+            raise RoleNotAllowed("This task is not assigned to you.")
+        if to_status == TaskStatus.COMPLETED and from_status == TaskStatus.DELIVERED:
+            #: The customer's window to confirm has run out and nobody disputed
+            #: it, so the executor closes it himself. There is no worker on a
+            #: free instance to close it on a timer, and before this his only
+            #: way out of DELIVERED was a dispute - every distracted customer
+            #: became a staff ticket with the money frozen.
+            _assert_confirm_window_closed(task)
+            return
         if to_status not in EXECUTOR_PROGRESS_TARGETS:
             raise RoleNotAllowed(
                 "An executor cannot make that status change.",
                 details={"to": to_status, "from": from_status},
             )
-        if _assigned_executor_id(task) != actor.id:
-            raise RoleNotAllowed("This task is not assigned to you.")
         return
 
     raise RoleNotAllowed(details={"to": to_status, "from": from_status})
+
+
+#: Cancels that take work away from someone already on the errand need a reason:
+#: the executor is told why he is not going, and the record says it.
+CANCELS_NEEDING_A_REASON = frozenset({TaskStatus.GOING_TO_PICKUP, TaskStatus.FAILED_DELIVERY})
+MIN_CANCEL_REASON = 10
+
+
+def _require_reason_to_cancel(from_status: str, to_status: str, actor, reason: str) -> None:
+    if to_status != TaskStatus.CANCELLED or from_status not in CANCELS_NEEDING_A_REASON:
+        return
+    if getattr(actor, "role", "") != UserRole.CUSTOMER:
+        return
+    from core.exceptions import ValidationFailed
+
+    if len((reason or "").strip()) < MIN_CANCEL_REASON:
+        raise ValidationFailed(
+            "اكتب سبب الإلغاء في كلمتين، عشان المنفّذ يعرف إيه اللي حصل.",
+            details={"field": "reason", "min_length": MIN_CANCEL_REASON},
+        )
 
 
 def _apply_locked(
@@ -239,10 +331,15 @@ def _apply_locked(
             f"The task is already {to_status}.", details={"from": from_status, "to": to_status}
         )
 
+    #: Who may touch this task at all is answered first, so the machine's own
+    #: answer never tells a stranger what state somebody else's task is in.
+    if not system:
+        assert_actor_may_reach(task, actor)
     state_machine.assert_allowed(
         from_status, to_status, task.fraud_review_origin, task.intervention_origin
     )
     if not system:
+        _require_reason_to_cancel(from_status, to_status, actor, reason)
         authorize_transition(actor, task, to_status)
 
     update_fields = ["status", "updated_at"]
