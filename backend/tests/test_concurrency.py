@@ -63,7 +63,11 @@ class ConcurrentAcceptanceTests(TransactionTestCase):
                 future.result(timeout=60)
 
         assert not errors, errors
-        assert sorted(results) == [200, 409], results
+        #: One acceptance lands. The other is refused - 409 while the task is
+        #: still open to offers, 403 once it belongs to somebody else and this
+        #: executor may no longer even read it. Either way he cannot take it.
+        assert results.count(200) == 1, results
+        assert set(results) - {200} <= {403, 409}, results
 
         task = Task.objects.get(pk=self.task.pk)
         assert task.status == "ACCEPTED"

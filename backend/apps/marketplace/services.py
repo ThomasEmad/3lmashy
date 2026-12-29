@@ -38,7 +38,11 @@ from apps.marketplace.offers import (
     assert_offer_window_open,
     rank_offers,
 )
-from apps.marketplace.state_service import apply_transition, apply_transition_locked
+from apps.marketplace.state_service import (
+    apply_transition,
+    apply_transition_locked,
+    assert_actor_may_reach,
+)
 from apps.notifications.models import NotificationKind
 from apps.notifications.services import (
     notify,
@@ -326,6 +330,11 @@ def accept_task(*, task_id: int, executor, message: str = "") -> Task:
     task = Task.objects.select_for_update().filter(pk=task_id).first()
     if task is None:
         raise NotFound("Task not found.")
+
+    #: Who may reach this task is answered before the machine says anything.
+    #: The refusal used to carry the status and the whole list of legal moves,
+    #: so an id was enough to read a stranger's task one error at a time.
+    assert_actor_may_reach(task, executor)
 
     if task.status not in EXECUTOR_VISIBLE_STATUSES:
         raise InvalidTransition(

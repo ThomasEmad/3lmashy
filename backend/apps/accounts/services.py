@@ -318,11 +318,18 @@ def start_otp(
     return otp
 
 
-@transaction.atomic
 def verify_otp(
     *, phone: str | None = None, email: str | None = None, purpose: str, code: str
 ) -> OTPCode:
-    """Consume a valid OTP or raise. Failed attempts are counted."""
+    """Consume a valid OTP or raise. Failed attempts are counted.
+
+    A wrong code is counted with a direct UPDATE and then the error is raised.
+    This used to run inside one ``@transaction.atomic``, so raising rolled the
+    increment back with it: the row never moved past zero, every answer said the
+    same number of tries were left, and a code could be guessed without limit.
+    Only the successful exchange is a transaction now - that one must be all or
+    nothing, since it marks the code used and verifies the account together.
+    """
     if email:
         normalized = ""
         address = _clean_email(email)
@@ -331,12 +338,7 @@ def verify_otp(
         normalized = normalize_or_fail(phone or "")
         address = ""
         lookup = {"phone": normalized, "purpose": purpose}
-    otp = (
-        OTPCode.objects.select_for_update()
-        .filter(**lookup)
-        .order_by("-created_at")
-        .first()
-    )
+    otp = OTPCode.objects.filter(**lookup).order_by("-created_at").first()
     if otp is None:
         raise OTPError("No verification code was requested for this number.")
     if otp.is_consumed:
@@ -347,45 +349,73 @@ def verify_otp(
         raise OTPError("Too many incorrect attempts. Request a new code.")
 
     if not check_password(code, otp.code_hash):
-        otp.attempts += 1
-        otp.save(update_fields=["attempts"])
-        remaining = max(otp.max_attempts - otp.attempts, 0)
+        remaining = _count_failed_otp(otp)
+        if remaining <= 0:
+            raise OTPError(
+                "Too many incorrect attempts. Request a new code.",
+                details={"attempts_remaining": 0},
+            )
         raise OTPError(
             "The verification code is incorrect.",
             details={"attempts_remaining": remaining},
         )
 
-    otp.consumed_at = timezone.now()
-    otp.save(update_fields=["consumed_at"])
-
-    if purpose in VERIFYING_PURPOSES:
-        if email:
-            user = User.objects.filter(email=address).first()
-            if user is None:
-                raise NotFound("No account exists for this email address.")
-            user.email_verified_at = otp.consumed_at
-            if not user.phone_verified_at:
-                # An email-verified account can still use the marketplace; the
-                # phone stays the way the two sides reach each other and is
-                # collected before publishing or accepting.
-                user.verification_status = VerificationStatus.VERIFIED
-            user.save(
-                update_fields=["email_verified_at", "verification_status", "updated_at"]
-            )
-            if user.verification_status == VerificationStatus.VERIFIED:
-                notify_verification(user=user)
-        else:
-            user = User.objects.filter(phone=normalized).first()
-            if user is None:
-                raise NotFound("No account exists for this phone number.")
-            user.phone_verified_at = otp.consumed_at
-            if user.verification_status == VerificationStatus.UNVERIFIED:
-                user.verification_status = VerificationStatus.VERIFIED
-            user.save(update_fields=["phone_verified_at", "verification_status", "updated_at"])
-            if user.verification_status == VerificationStatus.VERIFIED:
-                notify_verification(user=user)
-
+    with transaction.atomic():
+        #: Locked only now: two requests with the same right code must not both
+        #: verify an account, and the second has to lose the race cleanly.
+        otp = OTPCode.objects.select_for_update().get(pk=otp.pk)
+        if otp.is_consumed:
+            raise OTPError("This verification code has already been used.")
+        otp.consumed_at = timezone.now()
+        otp.save(update_fields=["consumed_at"])
+        _apply_verified_otp(otp, purpose=purpose, email=address, phone=normalized)
     return otp
+
+
+def _count_failed_otp(otp: OTPCode) -> int:
+    """One more wrong code, written where it cannot be rolled back.
+
+    A check constraint keeps ``attempts`` at or below ``max_attempts``, so the
+    update stops at the limit instead of writing past it. Returns how many tries
+    are left.
+    """
+    from django.db.models import F
+
+    OTPCode.objects.filter(pk=otp.pk, attempts__lt=F("max_attempts")).update(
+        attempts=F("attempts") + 1
+    )
+    otp.refresh_from_db(fields=["attempts"])
+    return max(otp.max_attempts - otp.attempts, 0)
+
+
+def _apply_verified_otp(otp: OTPCode, *, purpose: str, email: str, phone: str) -> None:
+    """Mark the account verified for a code that was just consumed."""
+    if purpose not in VERIFYING_PURPOSES:
+        return
+    if email:
+        user = User.objects.filter(email=email).first()
+        if user is None:
+            raise NotFound("No account exists for this email address.")
+        user.email_verified_at = otp.consumed_at
+        if not user.phone_verified_at:
+            # An email-verified account can still use the marketplace; the
+            # phone stays the way the two sides reach each other and is
+            # collected before publishing or accepting.
+            user.verification_status = VerificationStatus.VERIFIED
+        user.save(update_fields=["email_verified_at", "verification_status", "updated_at"])
+        if user.verification_status == VerificationStatus.VERIFIED:
+            notify_verification(user=user)
+        return
+
+    user = User.objects.filter(phone=phone).first()
+    if user is None:
+        raise NotFound("No account exists for this phone number.")
+    user.phone_verified_at = otp.consumed_at
+    if user.verification_status == VerificationStatus.UNVERIFIED:
+        user.verification_status = VerificationStatus.VERIFIED
+    user.save(update_fields=["phone_verified_at", "verification_status", "updated_at"])
+    if user.verification_status == VerificationStatus.VERIFIED:
+        notify_verification(user=user)
 
 
 def create_auth_session(
@@ -423,20 +453,44 @@ def touch_auth_session(*, session_key: str) -> None:
 
 TOTP_CHALLENGE_SALT = "3lmashy.totp.challenge"
 TOTP_CHALLENGE_MAX_AGE = 300
+#: How many wrong second-factor codes one sign-in gets before it must start over.
+TOTP_CHALLENGE_MAX_ATTEMPTS = 5
 
 
 def totp_challenge(user) -> str:
-    """A short-lived signed token that says "password already accepted"."""
+    """A short-lived token that says "password already accepted", once.
+
+    The token carries the row's id, and the row is what makes it single-use:
+    a challenge that has been exchanged cannot be exchanged again, and the
+    guesses against it are counted on the same row.
+    """
     from django.core import signing
 
-    return signing.dumps({"uid": user.pk}, salt=TOTP_CHALLENGE_SALT)
+    from apps.accounts.models import TotpChallenge
+
+    #: Sign-ins that were never finished are litter, not history.
+    TotpChallenge.objects.filter(
+        created_at__lt=timezone.now() - timedelta(days=1)
+    ).delete()
+    challenge = TotpChallenge.objects.create(
+        user=user, max_attempts=TOTP_CHALLENGE_MAX_ATTEMPTS
+    )
+    return signing.dumps(
+        {"uid": user.pk, "cid": str(challenge.pk)}, salt=TOTP_CHALLENGE_SALT
+    )
 
 
 def read_totp_challenge(token: str):
-    """Resolve a challenge back to the user, or refuse it."""
+    """Resolve a challenge token to ``(user, challenge)``, or refuse it.
+
+    Answers nothing about the state of the sign-in to the caller: an expired,
+    forged, used or exhausted challenge all end the same way, with the password
+    asked for again.
+    """
     from django.contrib.auth import get_user_model
     from django.core import signing
 
+    from apps.accounts.models import TotpChallenge
     from core.exceptions import AuthenticationRequired
 
     try:
@@ -452,7 +506,54 @@ def read_totp_challenge(token: str):
     user = get_user_model().objects.filter(pk=payload.get("uid"), is_active=True).first()
     if user is None:
         raise AuthenticationRequired("Sign in again.", code="totp_challenge_invalid")
-    return user
+
+    challenge = TotpChallenge.objects.filter(
+        pk=payload.get("cid"), user=user
+    ).first()
+    if challenge is None:
+        raise AuthenticationRequired("Sign in again.", code="totp_challenge_invalid")
+    if challenge.is_consumed:
+        #: The second sign-in with one challenge used to work. It does not now.
+        raise AuthenticationRequired(
+            "This sign-in was already used. Enter your password again.",
+            code="totp_challenge_used",
+        )
+    if challenge.attempts >= challenge.max_attempts:
+        raise TooManyAttempts(
+            "محاولات كتير غلط. ادخل بكلمة السر تاني.",
+            details={"retry_after_seconds": TOTP_CHALLENGE_MAX_AGE},
+        )
+    return user, challenge
+
+
+def count_failed_totp_challenge(challenge) -> int:
+    """One more wrong code on this sign-in. Returns how many tries are left."""
+    from django.db.models import F
+
+    from apps.accounts.models import TotpChallenge
+
+    TotpChallenge.objects.filter(
+        pk=challenge.pk, attempts__lt=F("max_attempts")
+    ).update(attempts=F("attempts") + 1)
+    challenge.refresh_from_db(fields=["attempts"])
+    return max(challenge.max_attempts - challenge.attempts, 0)
+
+
+def consume_totp_challenge(challenge) -> None:
+    """Spend the challenge. Only one caller can ever win this."""
+    from apps.accounts.models import TotpChallenge
+
+    spent = TotpChallenge.objects.filter(pk=challenge.pk, consumed_at__isnull=True).update(
+        consumed_at=timezone.now()
+    )
+    if not spent:
+        from core.exceptions import AuthenticationRequired
+
+        raise AuthenticationRequired(
+            "This sign-in was already used. Enter your password again.",
+            code="totp_challenge_used",
+        )
+    challenge.consumed_at = timezone.now()
 
 
 # ---------------------------------------------------------------------------

@@ -262,6 +262,9 @@ class TaskDetailSerializer(TaskListSerializer):
     #: blind bidding.
     offers = serializers.SerializerMethodField()
     category_data_spec = serializers.JSONField(source="category.required_fields", read_only=True)
+    #: See get_delivery_notes: the customer's door instructions are not part of
+    #: what a browsing executor gets to read.
+    delivery_notes = serializers.SerializerMethodField()
 
     class Meta(TaskListSerializer.Meta):
         fields = TaskListSerializer.Meta.fields + [
@@ -284,6 +287,25 @@ class TaskDetailSerializer(TaskListSerializer):
             "offers",
         ]
 
+
+    def get_delivery_notes(self, obj) -> str:
+        """The door instructions belong to the two people on the task.
+
+        A published task is readable by every executor who might take it, and
+        the notes are what the customer writes about the gate, the floor and
+        which bell to ring. Masking the address while publishing that paragraph
+        hid the street and handed out the flat.
+        """
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is None or not getattr(user, "is_authenticated", False):
+            return ""
+        if user.pk == obj.customer_id or getattr(user, "role", "") == "STAFF":
+            return obj.delivery_notes or ""
+        accepted = getattr(obj, "accepted_offer", None)
+        if accepted is not None and getattr(accepted, "executor_id", None) == user.pk:
+            return obj.delivery_notes or ""
+        return ""
 
     def get_offers(self, obj) -> list:
         request = self.context.get("request")

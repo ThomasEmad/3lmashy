@@ -118,3 +118,10 @@ class SavedAddressSerializer(serializers.ModelSerializer):
         if not text:
             raise serializers.ValidationError("العنوان فاضي.")
         return text
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    """The old password proves the person, the new one replaces it."""
+
+    current_password = serializers.CharField(write_only=True, max_length=128)
+    new_password = serializers.CharField(write_only=True, min_length=8, max_length=128)

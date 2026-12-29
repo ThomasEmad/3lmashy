@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.trips.models import Trip
 from apps.trips.serializers import TripCreateSerializer, TripSerializer
+from apps.marketplace.services import location_visibility
 from apps.trips.services import cancel_trip, create_trip, matches_for_trip
 from core.exceptions import NotFound, RoleNotAllowed
 
@@ -57,12 +58,19 @@ class TripMatchesView(APIView):
         return Response(
             {
                 "trip": TripSerializer(trip).data,
+                #: The same rule as the task page, from the same function: this
+                #: list used to read the raw columns, so the masked address on
+                #: the detail came back unmasked here - one endpoint deep.
                 "matches": [
                     {
                         "task_id": row["task"].pk,
                         "title": row["task"].title,
-                        "pickup_address": row["task"].pickup_address,
-                        "destination_address": row["task"].destination_address,
+                        "pickup_address": location_visibility(
+                            request.user, row["task"]
+                        )["pickup_address"],
+                        "destination_address": location_visibility(
+                            request.user, row["task"]
+                        )["destination_address"],
                         "order_value_piasters": row["task"].order_value_piasters,
                         "pickup_distance_km": row["pickup_distance_km"],
                         "dropoff_distance_km": row["dropoff_distance_km"],

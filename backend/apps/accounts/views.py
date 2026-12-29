@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from core.csrf import CsrfProtected
 from core.exceptions import BusinessRuleViolation, NotFound
 
 #: More than this is not a shortcut any more, it is a list to scroll.
@@ -26,12 +27,16 @@ from apps.accounts.serializers import (
     TotpVerifySerializer,
     OTPRequestSerializer,
     OTPVerifySerializer,
+    PasswordChangeSerializer,
     RegisterSerializer,
     UserSerializer,
 )
 from apps.accounts.otp import delivery_channel
+from core.statuses import OTPPurpose
 from apps.accounts.services import (
     authenticate_user,
+    consume_totp_challenge,
+    count_failed_totp_challenge,
     read_totp_challenge,
     totp_challenge,
     create_auth_session,
@@ -98,7 +103,7 @@ class DevOTPCodeView(APIView):
         return Response({"code": code, "provider": "development"})
 
 
-class RegisterView(APIView):
+class RegisterView(CsrfProtected, APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "register"
@@ -134,7 +139,7 @@ class RegisterView(APIView):
         )
 
 
-class OTPRequestView(APIView):
+class OTPRequestView(CsrfProtected, APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "otp_send"
@@ -160,7 +165,7 @@ class OTPRequestView(APIView):
         )
 
 
-class OTPVerifyView(APIView):
+class OTPVerifyView(CsrfProtected, APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "otp_verify"
@@ -182,10 +187,26 @@ class OTPVerifyView(APIView):
             user = User.objects.get(email=data["email"].strip().lower())
         else:
             user = User.objects.get(phone=normalize_phone(data["phone"]))
-        return Response({"verified": True, "user": UserSerializer(user).data})
+
+        #: A code asked for as a LOGIN is a sign-in, not just a tick in a
+        #: column. Without this a person with no password they remember could
+        #: prove the phone was theirs and still be standing outside their own
+        #: account, with the tasks and the wallet inside.
+        if data["purpose"] == OTPPurpose.LOGIN:
+            django_login(request, user)
+            if not request.session.session_key:
+                request.session.save()
+            create_auth_session(
+                user=user,
+                session_key=request.session.session_key,
+                ip_address=_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", ""),
+            )
+            return Response({"verified": True, "signed_in": True, "user": UserSerializer(user).data})
+        return Response({"verified": True, "signed_in": False, "user": UserSerializer(user).data})
 
 
-class LoginView(APIView):
+class LoginView(CsrfProtected, APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
@@ -322,7 +343,7 @@ class TotpDisableView(APIView):
         return Response({"enrolled": False})
 
 
-class TotpVerifyLoginView(APIView):
+class TotpVerifyLoginView(CsrfProtected, APIView):
     """Second step of login: exchange the challenge and a code for a session."""
 
     permission_classes = [AllowAny]
@@ -331,17 +352,29 @@ class TotpVerifyLoginView(APIView):
     throttle_scope = "login"
 
     def post(self, request):
-        from core.exceptions import AuthenticationRequired, ValidationFailed
+        from core.exceptions import AuthenticationRequired, TooManyAttempts, ValidationFailed
 
         serializer = TotpVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = read_totp_challenge(serializer.validated_data["challenge"])
+        user, challenge = read_totp_challenge(serializer.validated_data["challenge"])
         device = getattr(user, "totp_device", None)
         if device is None or not device.is_active:
             raise AuthenticationRequired("This account has no confirmed authenticator.")
         code = serializer.validated_data["code"]
         if not device.verify(code) and not device.consume_recovery_code(code):
-            raise ValidationFailed("That code is not right.", details={"field": "code"})
+            remaining = count_failed_totp_challenge(challenge)
+            if remaining <= 0:
+                raise TooManyAttempts(
+                    "محاولات كتير غلط. ادخل بكلمة السر تاني.",
+                    details={"retry_after_seconds": 300},
+                )
+            raise ValidationFailed(
+                "That code is not right.",
+                details={"field": "code", "attempts_remaining": remaining},
+            )
+        #: Spent before the session exists: a challenge is one sign-in, and the
+        #: second attempt to exchange the same one loses the race and is refused.
+        consume_totp_challenge(challenge)
         django_login(request, user)
         if not request.session.session_key:
             request.session.save()
@@ -438,7 +471,7 @@ class GoogleCallbackView(APIView):
         return redirect(f"{frontend}/{destination}")
 
 
-class PasswordResetStartView(APIView):
+class PasswordResetStartView(CsrfProtected, APIView):
     """«نسيت كلمة السر»: a code to the address on the account.
 
     The answer is the same whether or not that address has an account, so the
@@ -466,7 +499,7 @@ class PasswordResetStartView(APIView):
         )
 
 
-class PasswordResetConfirmView(APIView):
+class PasswordResetConfirmView(CsrfProtected, APIView):
     """The code proves the address; the new password is his from then on.
 
     A successful reset also lifts the sign-in lockout: proving the address is
@@ -489,6 +522,48 @@ class PasswordResetConfirmView(APIView):
             email=data["email"], code=data["code"], password=data["password"]
         )
         return Response({"reset": True, "phone": user.phone})
+
+
+class PasswordChangeView(APIView):
+    """Change the password of the account that is signed in right now.
+
+    The old password is required even though the session already proves who this
+    is: a borrowed phone should not be enough to lock the owner out of his own
+    account. Nothing else about the account changes, and the current session
+    stays open so the person is not signed out of the app they are holding.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_verify"
+
+    def post(self, request):
+        from core.exceptions import ValidationFailed
+
+        serializer = PasswordChangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if not request.user.check_password(data["current_password"]):
+            raise ValidationFailed(
+                "كلمة السر الحالية مش صح.", details={"field": "current_password"}
+            )
+        if data["current_password"] == data["new_password"]:
+            raise ValidationFailed(
+                "كلمة السر الجديدة لازم تكون مختلفة عن القديمة.",
+                details={"field": "new_password"},
+            )
+        request.user.set_password(data["new_password"])
+        request.user.failed_login_count = 0
+        request.user.failed_login_locked_until = None
+        request.user.save(
+            update_fields=[
+                "password",
+                "failed_login_count",
+                "failed_login_locked_until",
+                "updated_at",
+            ]
+        )
+        return Response({"changed": True})
 
 
 class LogoutView(APIView):

@@ -96,6 +96,7 @@ const MESSAGES: Record<string, string> = {
   google_not_configured: "الدخول بجوجل مش متظبّط على السيرفر لسه.",
   google_email_unverified: "إيميل جوجل ده مش متأكد عند جوجل نفسه.",
   totp_challenge_expired: "وقت الكود خلص. اطلب واحد جديد.",
+  totp_challenge_used: "الدخول ده اتستخدم خلاص. ادخل بكلمة السر تاني.",
   totp_challenge_invalid: "الكود مش صح. جرّب تاني.",
 };
 

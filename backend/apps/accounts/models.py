@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.db.models import Q
@@ -169,6 +171,43 @@ class OTPCode(models.Model):
     @property
     def is_consumed(self) -> bool:
         return self.consumed_at is not None
+
+class TotpChallenge(models.Model):
+    """One sign-in that cleared the password and is waiting for its second step.
+
+    The challenge used to be a signed token holding nothing but the user id, so
+    it was replayable: the same challenge minted a second session, and wrong
+    codes against it were never counted. A row here makes it one-shot and gives
+    the guesses a place to be counted.
+    """
+
+    id = models.UUIDField(primary_key=True, editable=False, default=uuid.uuid4)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="totp_challenges"
+    )
+    attempts = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=5)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "accounts_totp_challenge"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "created_at"], name="totp_challenge_user_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(attempts__lte=models.F("max_attempts")),
+                name="totp_challenge_attempts_within_max",
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - representation only
+        return f"TOTP challenge for {self.user_id}"
+
+    @property
+    def is_consumed(self) -> bool:
+        return self.consumed_at is not None
+
 
 class TOTPDevice(models.Model):
     """A confirmed authenticator device for one account.
