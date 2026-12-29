@@ -155,7 +155,10 @@ class TaskListCreateView(ListCreateAPIView):
         # A growing list is only usable if people can narrow it. The search is a
         # plain case-insensitive match on the words a person typed, not a
         # ranking: the map and the list both read the same rows.
-        query = (params.get("q") or "").strip()
+        #: `search` is the name every search box reaches for, and it used to be
+        #: ignored in silence: the first screen that wired a field to it would
+        #: have shown every task in the city and looked like it was working.
+        query = (params.get("q") or params.get("search") or "").strip()
         if query:
             queryset = queryset.filter(
                 Q(title__icontains=query)

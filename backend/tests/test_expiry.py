@@ -72,3 +72,26 @@ def test_the_list_sweeps_before_it_answers(customer, window, staff_client):
     staff_client.get("/api/v1/tasks/")
     old.refresh_from_db()
     assert old.status == TaskStatus.EXPIRED
+
+
+# --- the search parameter the web app will reach for -----------------------
+
+
+def test_search_is_the_same_parameter_as_q(customer, staff_client):
+    from apps.marketplace.services import publish_task
+    from tests.factories import TaskFactory
+
+    wanted = publish_task(
+        task_id=TaskFactory(customer=customer, title="أنبوبة بوتاجاز من الدقي").pk,
+        customer=customer,
+    )
+    publish_task(task_id=TaskFactory(customer=customer, title="شنطة من المهندسين").pk, customer=customer)
+
+    found = staff_client.get("/api/v1/tasks/?search=بوتاجاز")
+    assert found.status_code == 200
+    ids = [row["id"] for row in found.data["results"]]
+    assert ids == [wanted.pk]
+
+    #: And a search that matches nothing returns nothing, instead of the list.
+    empty = staff_client.get("/api/v1/tasks/?search=zzzqqqxxx")
+    assert empty.data["results"] == []
