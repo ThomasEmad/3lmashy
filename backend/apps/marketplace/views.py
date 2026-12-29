@@ -132,6 +132,11 @@ class TaskListCreateView(ListCreateAPIView):
         return TaskCreateSerializer if self.request.method == "POST" else TaskListSerializer
 
     def get_queryset(self):
+        #: Nothing on a free instance runs a clock, so the sweep happens on the
+        #: reads that were going to touch these rows anyway.
+        from apps.marketplace.expiry import expire_overdue_tasks
+
+        expire_overdue_tasks()
         if not self.request.user.is_authenticated:
             queryset = Task.objects.filter(status__in=PUBLIC_STATUSES).select_related(
                 "category", "customer", "accepted_offer"
@@ -224,6 +229,9 @@ class TaskDetailView(RetrieveAPIView):
         return context
 
     def get_object(self):
+        from apps.marketplace.expiry import expire_overdue_tasks
+
+        expire_overdue_tasks()
         task = (
             Task.objects.select_related("category", "customer", "accepted_offer")
             .prefetch_related("state_history__actor", "offers__executor")
