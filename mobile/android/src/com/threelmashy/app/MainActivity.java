@@ -35,7 +35,8 @@ import android.widget.TextView;
  */
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://3lmashy.vercel.app/";
+    private static final String SITE_HOST = "3lmashy.vercel.app";
+    private static final String START_URL = "https://" + SITE_HOST + "/";
     private static final long LOAD_TIMEOUT_MS = 20000L;
 
     private static final int ACCENT = 0xFF8CC4FF;
@@ -92,15 +93,25 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme();
-                //: Everything http(s) stays in the app, redirects included - the site
-                //: sends people between its own pages and a blocked redirect used to
-                //: leave nothing on screen. Only a non-web scheme (tel:, mailto:) is
-                //: somebody else's job.
-                if (scheme.equals("http") || scheme.equals("https")) return false;
+                //: Our own host stays inside, redirects included. Everything else
+                //: belongs to the phone's browser: a page shown in a window with no
+                //: address bar is a page the person cannot check, and Google refuses
+                //: its own sign-in inside a WebView anyway.
+                String host = uri.getHost() == null ? "" : uri.getHost();
+                boolean ours = host.equals(SITE_HOST) || host.endsWith("." + SITE_HOST);
+                if (ours) return false;
+                if (!scheme.equals("http") && !scheme.equals("https")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    } catch (Exception ignored) {
+                        //: No handler installed is not a reason to crash the app.
+                    }
+                    return true;
+                }
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } catch (Exception ignored) {
-                    //: No handler installed is not a reason to crash the app.
+                    //: No browser installed; the app keeps working for our own pages.
                 }
                 return true;
             }
