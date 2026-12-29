@@ -242,7 +242,29 @@ export function MapHome({
         </div>
       </div>
 
-      {view === "map" ? (
+      {!signedIn ? (
+        //: A visitor has no session, so the task API answers him nothing: the
+        //: map under a hero that counts 25 open trips used to say «0 طلب على
+        //: الخريطة», which reads as a dead site. The number stays - it is true -
+        //: and the space where the map would be says how to see it.
+        <div className="container-page py-6">
+          <div className="card space-y-3 p-6 text-center">
+            <h2 className="font-display text-base font-bold">الخريطة بتفتح بحساب</h2>
+            <p className="text-sm leading-6 text-ink-soft">
+              الطلبات اللي على الخريطة دي بتتشاف بعد ما تدخل، عشان اللي بينشر طلبه يبقى عارف مين شايفه.
+              ادخل أو اعمل حساب في نص دقيقة، وهتلاقي المشاوير كلها قدامك.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link href="/login" className="btn btn-primary">
+                ادخل تشوف المشاوير
+              </Link>
+              <Link href="/register" className="btn btn-ghost">
+                اعمل حساب
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : view === "map" ? (
         <div className="h-[calc(100dvh-13rem)] w-full">
           <TaskMap
             tasks={shown}
