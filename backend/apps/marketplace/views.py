@@ -19,6 +19,7 @@ from apps.marketplace.pricing import routed_distance_km, suggest_price
 from core.money import compute_commission_piasters, resolved_commission_rate
 from apps.marketplace.serializers import (
     AcceptSerializer,
+    ReleaseSerializer,
     DisputeCreateSerializer,
     DisputeResolveSerializer,
     OfferCreateSerializer,
@@ -271,6 +272,23 @@ class TaskAcceptView(APIView):
         )
         task = Task.objects.select_related("category", "customer").get(pk=task.pk)
         return Response(TaskDetailSerializer(task, context={"request": request}).data, status=status.HTTP_200_OK)
+
+
+class TaskReleaseView(APIView):
+    """An executor hands an accepted task back instead of pretending to start."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        from apps.marketplace.services import release_task
+
+        serializer = ReleaseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        task = release_task(
+            task_id=pk, executor=request.user, reason=serializer.validated_data["reason"]
+        )
+        fresh = Task.objects.select_related("category", "customer", "accepted_offer").get(pk=task.pk)
+        return Response(TaskDetailSerializer(fresh, context={"request": request}).data)
 
 
 class TaskTransitionView(APIView):

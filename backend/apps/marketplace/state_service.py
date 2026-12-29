@@ -43,12 +43,14 @@ CUSTOMER_CANCELLABLE = frozenset(
         #: The delivery failed and the executor is not moving: the customer can
         #: end it instead of waiting on staff.
         TaskStatus.FAILED_DELIVERY,
-        #: Once the goods are with the executor the customer could not end it at
-        #: all: the trap simply moved a step later.
-        TaskStatus.PICKED_UP,
-        TaskStatus.IN_TRANSIT,
     }
 )
+
+#: Once the goods are in the executor's hands a plain cancel is not the
+#: customer's to make. He can still end it, but through agreement or a dispute:
+#: cancelling here left the executor holding somebody else's parcel on a task
+#: that could not move, could not be disputed, and paid him nothing.
+CANCELLED_AFTER_PICKUP = frozenset({TaskStatus.PICKED_UP, TaskStatus.IN_TRANSIT})
 
 EXECUTOR_PROGRESS_TARGETS = frozenset(
     {
@@ -258,6 +260,17 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
             return
         if to_status == TaskStatus.ACCEPTED and from_status == TaskStatus.OFFER_SELECTED:
             return
+        if to_status == TaskStatus.CANCELLED and from_status in CANCELLED_AFTER_PICKUP:
+            from core.exceptions import ResourceConflict
+
+            #: 409, not 422: the request is understood and the task is in a
+            #: state that conflicts with it, which is what the client keys on to
+            #: offer the two real routes instead of a plain cancel.
+            raise ResourceConflict(
+                "البضاعة بقت في إيد المنفّذ. الإلغاء محتاج موافقته، أو نزاع يفتحه الموظف.",
+                code="cancel_needs_agreement",
+                details={"from": from_status},
+            )
         if to_status == TaskStatus.CANCELLED and from_status in CUSTOMER_CANCELLABLE:
             return
         if from_status == TaskStatus.DELIVERED and to_status in {
@@ -282,6 +295,16 @@ def authorize_transition(actor, task: Task, to_status: str) -> None:
             #: way out of DELIVERED was a dispute - every distracted customer
             #: became a staff ticket with the money frozen.
             _assert_confirm_window_closed(task)
+            return
+        if to_status == TaskStatus.RECEIVING_OFFERS and from_status == TaskStatus.ACCEPTED:
+            #: «مش قادر أكمّل» - handing the errand back instead of faking a start.
+            return
+        if to_status == TaskStatus.DISPUTED and from_status in {
+            TaskStatus.DELIVERED,
+            TaskStatus.COMPLETED,
+        }:
+            #: The customer could always dispute and the executor never could:
+            #: staff only ever heard one side of a delivery he was part of.
             return
         if to_status not in EXECUTOR_PROGRESS_TARGETS:
             raise RoleNotAllowed(

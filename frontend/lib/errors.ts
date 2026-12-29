@@ -97,6 +97,8 @@ const MESSAGES: Record<string, string> = {
   google_email_unverified: "إيميل جوجل ده مش متأكد عند جوجل نفسه.",
   totp_challenge_expired: "وقت الكود خلص. اطلب واحد جديد.",
   totp_challenge_used: "الدخول ده اتستخدم خلاص. ادخل بكلمة السر تاني.",
+  cancel_needs_agreement: "البضاعة بقت في إيد المنفّذ. اتفق معاه على الإلغاء، أو افتح نزاع.",
+  post_pickup_fee_unset: "الطلب اتلغى بعد الاستلام، ولازم يتحدد مبلغ تعويض المنفّذ قبل التسوية.",
   totp_challenge_invalid: "الكود مش صح. جرّب تاني.",
 };
 

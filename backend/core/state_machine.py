@@ -40,7 +40,15 @@ TRANSITIONS: dict[str, frozenset[str]] = {
         {TaskStatus.ACCEPTED, TaskStatus.CANCELLED, TaskStatus.INTERVENTION_REQUIRED}
     ),
     TaskStatus.ACCEPTED: frozenset(
-        {TaskStatus.GOING_TO_PICKUP, TaskStatus.CANCELLED, TaskStatus.INTERVENTION_REQUIRED}
+        {
+            TaskStatus.GOING_TO_PICKUP,
+            TaskStatus.CANCELLED,
+            TaskStatus.INTERVENTION_REQUIRED,
+            #: An executor who cannot do the errand after all puts it back on
+            #: the table instead of pretending he set off. Without this his only
+            #: move was a lie that the customer then had to chase.
+            TaskStatus.RECEIVING_OFFERS,
+        }
     ),
     TaskStatus.GOING_TO_PICKUP: frozenset(
         {

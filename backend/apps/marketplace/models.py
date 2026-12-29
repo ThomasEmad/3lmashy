@@ -101,6 +101,13 @@ class Task(models.Model):
     #: doorman. The customer's own words, shown to the executor at the pickup and
     #: at the hand-over, where a message thread is not open in his hand.
     delivery_notes = models.TextField(blank=True)
+    #: What the executor is owed when the customer calls a task off after the
+    #: goods are already in his hands. It is deliberately empty: the owner has
+    #: not decided the number, and a settlement that guesses - especially one
+    #: that guesses zero - is the same trap with better manners. The refund path
+    #: reads this field and refuses to settle a post-pickup cancellation until
+    #: somebody sets it.
+    post_pickup_cancel_fee_piasters = models.BigIntegerField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
     #: The last time the executor said they cannot reach the customer. It is a
     #: timestamp on the task rather than a message so both sides can see it on

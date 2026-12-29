@@ -39,6 +39,7 @@ from apps.marketplace.offers import (
     rank_offers,
 )
 from apps.marketplace.state_service import (
+    MIN_CANCEL_REASON,
     apply_transition,
     apply_transition_locked,
     assert_actor_may_reach,
@@ -300,6 +301,60 @@ def create_task(
         actor=customer,
         actor_role=customer.role,
         reason="Task created",
+    )
+    return task
+
+
+@transaction.atomic
+def release_task(*, task_id: int, executor, reason: str = "") -> Task:
+    """An executor who cannot do the errand puts it back on the table.
+
+    Before this his only move from ACCEPTED was to pretend he had set off, which
+    left the customer waiting on somebody who was never coming. The offer is
+    withdrawn rather than deleted, so the record shows he took it and handed it
+    back, and the task reopens for other offers.
+    """
+    task = Task.objects.select_for_update().filter(pk=task_id).first()
+    if task is None:
+        raise NotFound("Task not found.")
+    assert_actor_may_reach(task, executor)
+
+    accepted = task.accepted_offer
+    if task.status != TaskStatus.ACCEPTED or accepted is None or accepted.executor_id != executor.pk:
+        raise InvalidTransition(
+            "مشوارك ما بقاش في مرحلة تقدر تسيبه منها.",
+            details={"from": task.status},
+        )
+
+    reason = (reason or "").strip()
+    if len(reason) < MIN_CANCEL_REASON:
+        raise ValidationFailed(
+            "اكتب سبب في كلمتين، عشان صاحب الطلب يعرف.",
+            details={"field": "reason", "min_length": MIN_CANCEL_REASON},
+        )
+
+    #: The move is recorded while the offer is still his, then the offer is
+    #: withdrawn: the history keeps the name, the task goes back to the market.
+    apply_transition_locked(
+        task,
+        TaskStatus.RECEIVING_OFFERS,
+        actor=executor,
+        reason=f"المنفّذ ساب المشوار: {reason}",
+    )
+    accepted.status = OfferStatus.WITHDRAWN
+    accepted.save(update_fields=["status", "updated_at"])
+    task.accepted_offer = None
+    task.save(update_fields=["accepted_offer", "updated_at"])
+    notify(
+        task.customer,
+        NotificationKind.TASK_STATUS_CHANGED,
+        {
+            "task_id": task.pk,
+            "task_title": task.title,
+            "status": TaskStatus.RECEIVING_OFFERS,
+            "reason": reason,
+            "released_by_executor": True,
+        },
     )
     return task
 

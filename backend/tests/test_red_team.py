@@ -784,21 +784,26 @@ def test_a_refund_after_completion_takes_the_money_back_as_a_new_row(customer, e
 # 17. the trap moved a step later ------------------------------------------
 
 
-def test_the_customer_can_cancel_while_it_is_being_carried(customer, executor):
-    """IN_TRANSIT and PICKED_UP had no customer exit either."""
+def test_the_customer_cannot_plain_cancel_once_the_goods_are_carried(customer, executor):
+    """Round two moved this line, on the owner's decision.
+
+    A plain cancel from PICKED_UP left the executor holding somebody else's
+    parcel on a task that could not move, could not be disputed and paid him
+    nothing. The customer still has a way out - the executor hands it back, or a
+    dispute freezes the money - but not one tap that strands the other side.
+    """
     task = _accepted(customer, executor)
     _walk(task, executor, TaskStatus.GOING_TO_PICKUP, TaskStatus.PICKED_UP)
 
     client = APIClient()
     client.force_login(customer)
-    cancelled = client.post(
+    refused = client.post(
         f"/api/v1/tasks/{task.pk}/transitions/",
         {"to_status": "CANCELLED", "reason": "الحاجة اتأخرت ومش محتاجها خلاص"},
         format="json",
     )
-    assert cancelled.status_code == 200, cancelled.data
-    task.refresh_from_db()
-    assert task.status == TaskStatus.CANCELLED
+    assert refused.status_code == 409, refused.data
+    assert refused.data["error"]["code"] == "cancel_needs_agreement"
 
     other = _accepted(customer, executor)
     _walk(other, executor, TaskStatus.GOING_TO_PICKUP, TaskStatus.PICKED_UP, TaskStatus.IN_TRANSIT)
@@ -807,7 +812,8 @@ def test_the_customer_can_cancel_while_it_is_being_carried(customer, executor):
         {"to_status": "CANCELLED", "reason": "غيّرت رأيي والطلب مش محتاجه"},
         format="json",
     )
-    assert in_transit.status_code == 200, in_transit.data
+    assert in_transit.status_code == 409
+    assert in_transit.data["error"]["code"] == "cancel_needs_agreement"
 
 
 def test_a_stranger_does_not_learn_the_status_from_an_already_answer(customer, executor):

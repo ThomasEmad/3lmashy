@@ -195,6 +195,24 @@ def refund_escrow(*, task_id: int, staff, note: str = "") -> EscrowPayment:
         raise BusinessRuleViolation(
             "مينفعش نرجّع الفلوس والطلب لسه شغّال.", code="escrow_refund_needs_cancel"
         )
+    #: A task cancelled after the executor picked the goods up owes him
+    #: something for the trip, and that number is the owner's to set. Until it
+    #: is set the money does not move at all - not back to the customer, and not
+    #: to the executor. Settling it as zero would be a decision nobody made.
+    if (
+        task.status == TaskStatus.CANCELLED
+        and task.post_pickup_cancel_fee_piasters is None
+        and task.state_history.filter(to_status=TaskStatus.PICKED_UP).exists()
+        #: A dispute the staff already decided is a settlement with an author:
+        #: the officer's ruling replaces the fee nobody has set yet.
+        and not task.disputes.filter(status="RESOLVED").exists()
+    ):
+        raise BusinessRuleViolation(
+            "الطلب ده اتلغى بعد ما المنفّذ استلم، ولازم يتحدد مبلغ تعويضه قبل التسوية.",
+            code="post_pickup_fee_unset",
+            details={"field": "post_pickup_cancel_fee_piasters"},
+        )
+
     escrow = ensure_escrow(task)
     if escrow.state == EscrowState.RELEASED:
         raise BusinessRuleViolation("المبلغ اتحرر للمنفّذ خلاص.", code="escrow_released")

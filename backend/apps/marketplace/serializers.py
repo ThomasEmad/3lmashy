@@ -515,3 +515,9 @@ class TaskUpdateSerializer(serializers.Serializer):
         max_digits=9, decimal_places=2, required=False
     )
     category_data = serializers.JSONField(required=False)
+
+
+class ReleaseSerializer(serializers.Serializer):
+    """Why the executor is handing the errand back."""
+
+    reason = serializers.CharField(min_length=10, max_length=500)
