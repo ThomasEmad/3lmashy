@@ -28,7 +28,13 @@ export function actionsFor(task: Task, role: Role, userId: number): Action[] {
   }
 
   if (role === "EXECUTOR") {
-    if (task.status === "ACCEPTED") actions.push({ label: "أنا في السكة للاستلام", status: "GOING_TO_PICKUP" });
+    if (task.status === "ACCEPTED") {
+      actions.push({ label: "أنا في السكة للاستلام", status: "GOING_TO_PICKUP" });
+      //: «مش قادر أكمّل» is not a status change: the errand goes back to the
+      //: market and this executor's offer is withdrawn. Without it his only move
+      //: was to say he had set off, which tells the customer a lie.
+      actions.push({ label: "مش قادر أكمّل", status: "RELEASE", variant: "secondary" });
+    }
     if (task.status === "GOING_TO_PICKUP") {
       actions.push({ label: "استلمت الحاجة", status: "PICKED_UP" });
       actions.push({ label: "مقدرتش أستلم", status: "FAILED_DELIVERY", variant: "secondary" });
@@ -57,6 +63,10 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   // Cancelling is the one action here that cannot be walked back, so it asks
   // first instead of firing on the same tap that opens a hand-over field.
   const [pendingCancel, setPendingCancel] = useState(false);
+  //: Handing an errand back needs a reason: the customer is told why and the
+  //: history keeps it.
+  const [pendingRelease, setPendingRelease] = useState(false);
+  const [releaseReason, setReleaseReason] = useState("");
 
   const actions = actionsFor(task, role, userId);
 
@@ -66,6 +76,10 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   if (actions.length === 0) return null;
 
   async function run(status: string) {
+    if (status === "RELEASE" && !pendingRelease) {
+      setPendingRelease(true);
+      return;
+    }
     if (status === "CANCELLED" && !pendingCancel) {
       setPendingCancel(true);
       return;
@@ -77,6 +91,13 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
     setError(null);
     setBusy(status);
     try {
+      if (status === "RELEASE") {
+        await api.post(`/api/v1/tasks/${task.id}/release/`, { reason: releaseReason });
+        setPendingRelease(false);
+        setReleaseReason("");
+        router.refresh();
+        return;
+      }
       const body: Record<string, unknown> = { to_status: status };
       if (status === "PICKED_UP" || status === "DELIVERED") {
         body.code = handoverCode;
@@ -96,6 +117,34 @@ export function TaskActions({ task, role, userId }: { task: Task; role: Role; us
   return (
     <div className="space-y-3">
       {error ? <Alert>{error}</Alert> : null}
+      {pendingRelease ? (
+        <div className="rounded-xl bg-sand p-4">
+          <p className="text-sm font-bold">هتسيب المشوار؟</p>
+          <p className="mt-1 text-[11px] leading-5 text-ink-soft">
+            الطلب هيرجع تاني للسوق، وعرضك هيتشال. قول لصاحب الطلب السبب عشان يعرف.
+          </p>
+          <textarea
+            value={releaseReason}
+            onChange={(event) => setReleaseReason(event.target.value)}
+            rows={3}
+            maxLength={500}
+            placeholder="مثال: العجلة باظت ومش هقدر أروح النهاردة"
+            className="mt-3 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              variant="danger"
+              disabled={busy !== null || releaseReason.trim().length < 10}
+              onClick={() => run("RELEASE")}
+            >
+              {busy === "RELEASE" ? "…" : "أيوه، سيبها"}
+            </Button>
+            <Button variant="secondary" onClick={() => setPendingRelease(false)}>
+              رجوع
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {pendingCancel ? (
         <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
           <p className="text-sm font-bold text-red-800">متأكد إنك عايز تلغي الطلب؟</p>
