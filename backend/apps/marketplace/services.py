@@ -317,10 +317,18 @@ def release_task(*, task_id: int, executor, reason: str = "") -> Task:
     task = Task.objects.select_for_update().filter(pk=task_id).first()
     if task is None:
         raise NotFound("Task not found.")
+    require_role(executor, UserRole.EXECUTOR)
     assert_actor_may_reach(task, executor)
 
     accepted = task.accepted_offer
-    if task.status != TaskStatus.ACCEPTED or accepted is None or accepted.executor_id != executor.pk:
+    #: Only the executor who is holding this task may ask to hand it back, and
+    #: that is answered before the state machine speaks. It used to answer
+    #: first, so any account could read a stranger's task one error at a time:
+    #: 409 with the status inside, and a message that called somebody else's
+    #: task "your errand".
+    if accepted is None or accepted.executor_id != executor.pk:
+        raise RoleNotAllowed("This task is not assigned to you.")
+    if task.status != TaskStatus.ACCEPTED:
         raise InvalidTransition(
             "مشوارك ما بقاش في مرحلة تقدر تسيبه منها.",
             details={"from": task.status},
