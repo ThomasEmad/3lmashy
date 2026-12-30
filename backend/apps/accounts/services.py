@@ -136,37 +136,42 @@ def authenticate_user(*, phone: str, password: str, client_ip: str | None = None
     A rate limiter on the address is not enough: the cache behind it is this
     process's memory, so a restart hands a guessing script a fresh allowance,
     and the red team walked straight through it. The counter lives on the user
-    row, is incremented with one UPDATE, and closes the account for a while once
-    it reaches the limit - whichever process the attempt lands on.
+    row and is incremented with one UPDATE, whichever process the attempt lands
+    on.
+
+    The right password always opens the door. A wrong-password counter that
+    also refuses the person who owns the number is not a defence, it is a way
+    for a stranger to lock somebody out of his own account: ten guesses at a
+    known number and the owner was told to come back in fifteen minutes. The
+    misses now buy a wait that grows with each one - and only the wrong answers
+    meet it.
     """
     normalized = normalize_or_fail(phone)
     user = User.objects.filter(phone=normalized).first()
     if user is None:
         raise InvalidCredentials()
 
-    now = timezone.now()
-
-    #: A budget per address, checked before the password is looked at: the same
-    #: machine guessing at many numbers is stopped here, while the account lock
-    #: below still protects any single number.
+    #: A budget per address, checked before the password is looked at: one
+    #: machine guessing at many numbers is stopped here, and it is the brake
+    #: that does not depend on somebody else's account state.
     _assert_ip_budget(client_ip)
-
-    locked_until = user.failed_login_locked_until
-    if locked_until is not None and locked_until > now:
-        raise TooManyAttempts(
-            "كلمة السر اتكتبت غلط كتير. استنى ربع ساعة وجرّب تاني.",
-            details={"retry_after_seconds": int((locked_until - now).total_seconds())},
-        )
 
     if not user.check_password(password):
         _record_login_attempt(client_ip)
-        _count_failed_login(user)
+        wait = _count_failed_login(user)
+        if wait:
+            raise TooManyAttempts(
+                "كلمة السر اتكتبت غلط كتير. استنى شوية وجرّب تاني، أو استخدم «نسيت كلمة السر».",
+                details={"retry_after_seconds": wait},
+            )
         raise InvalidCredentials()
 
     if not user.is_active:
         raise InvalidCredentials("This account is not active.")
 
-    if user.failed_login_count or locked_until is not None:
+    #: The password was right, so the person holding the number is here: the
+    #: wait and the counter go, and nothing he did before can keep him out.
+    if user.failed_login_count or user.failed_login_locked_until is not None:
         User.objects.filter(pk=user.pk).update(
             failed_login_count=0, failed_login_locked_until=None
         )
@@ -209,8 +214,14 @@ def _record_login_attempt(client_ip: str | None) -> None:
     ).delete()
 
 
-def _count_failed_login(user: User) -> None:
-    """One more miss. At the limit the account rests instead of answering."""
+def _count_failed_login(user: User) -> int:
+    """One more miss. Past the free ones the wait grows, and never becomes a lock.
+
+    Returns the seconds the next wrong answer will be told to wait: 0 while the
+    misses are still the ordinary ones, then 30, 60, 120, ... up to the cap. The
+    wait is written to ``failed_login_locked_until`` as the earliest moment a
+    wrong answer is worth answering, and a right password clears it.
+    """
     from django.db.models import F
 
     User.objects.filter(pk=user.pk).update(failed_login_count=F("failed_login_count") + 1)
@@ -218,16 +229,19 @@ def _count_failed_login(user: User) -> None:
 
     limit = int(getattr(settings, "LOGIN_MAX_ATTEMPTS", 10) or 10)
     if user.failed_login_count < limit:
-        return
-    minutes = int(getattr(settings, "LOGIN_LOCKOUT_MINUTES", 15) or 15)
-    User.objects.filter(pk=user.pk).update(
-        failed_login_count=0,
-        failed_login_locked_until=timezone.now() + timedelta(minutes=minutes),
-    )
-    user.failed_login_count = 0
+        return 0
 
-    #: The account is resting, so the person who owns it should hear why: a lock
-    #: with no notice looks exactly like the site being broken.
+    base = int(getattr(settings, "LOGIN_DELAY_BASE_SECONDS", 30) or 30)
+    cap = int(getattr(settings, "LOGIN_DELAY_CAP_SECONDS", 900) or 900)
+    over = min(user.failed_login_count - limit, 10)
+    wait = min(base * (2**over), cap)
+    User.objects.filter(pk=user.pk).update(
+        failed_login_locked_until=timezone.now() + timedelta(seconds=wait)
+    )
+    user.failed_login_locked_until = timezone.now() + timedelta(seconds=wait)
+
+    #: The account is being guessed at, so the person who owns it should hear
+    #: why sign-in is slower than usual - and that his own password still works.
     from apps.notifications.models import NotificationKind
     from apps.notifications.services import notify
 
@@ -236,10 +250,14 @@ def _count_failed_login(user: User) -> None:
         NotificationKind.SECURITY_ALERT,
         {
             "reason": "login_attempts",
-            "locked_minutes": minutes,
-            "message": "حد جرّب يدخل على حسابك بكلمة سر غلط كذا مرة، فقفلناه ربع ساعة.",
+            "wait_seconds": wait,
+            "message": (
+                "حد جرّب يدخل على حسابك بكلمة سر غلط كذا مرة، فبقينا بنأخر المحاولات الغلط شوية. "
+                "كلمة السر الصح بتدخلك عادي، ولو مش فاكرها استخدم «نسيت كلمة السر»."
+            ),
         },
     )
+    return wait
 
 
 def start_password_reset(*, email: str, request_ip: str | None = None) -> bool:

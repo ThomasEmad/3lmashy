@@ -274,19 +274,25 @@ def test_the_deployed_site_origin_is_trusted():
 # 10. sign-in attempts were never counted ---------------------------------
 
 
-def test_wrong_passwords_are_counted_on_the_account_and_lock_it(api_client, customer, settings):
+def test_wrong_passwords_are_counted_on_the_account_and_slow_it(api_client, customer, settings):
     """The limiter's counters lived in one process's memory and never fired.
 
     Proved on production: a hundred wrong passwords, no refusal. The counter is
-    now a number on the user row, so every process reads the same one, and the
-    account rests when it fills.
+    now a number on the user row, so every process reads the same one, and each
+    wrong answer past the limit waits longer than the one before it.
+
+    What it is not is a lock. It used to refuse the right password for fifteen
+    minutes, which handed anyone who knew a number the power to shut its owner
+    out of his own account: the red team did exactly that. A right password now
+    always opens the door, and the counter goes with it.
     """
     from apps.accounts.models import User
 
     settings.LOGIN_MAX_ATTEMPTS = 3
-    settings.LOGIN_LOCKOUT_MINUTES = 15
+    settings.LOGIN_DELAY_BASE_SECONDS = 30
+    settings.LOGIN_DELAY_CAP_SECONDS = 900
 
-    for _ in range(3):
+    for _ in range(2):
         response = api_client.post(
             "/api/v1/auth/login/",
             {"phone": customer.phone, "password": "not-the-password"},
@@ -294,25 +300,29 @@ def test_wrong_passwords_are_counted_on_the_account_and_lock_it(api_client, cust
         )
         assert response.status_code == 401
 
-    customer.refresh_from_db()
-    assert customer.failed_login_locked_until is not None
-
-    # The right password is refused too: waiting is the next step, not retyping.
-    locked = api_client.post(
+    #: The third miss reaches the limit, so it is answered with a wait.
+    third = api_client.post(
         "/api/v1/auth/login/",
-        {"phone": customer.phone, "password": "TestPass!2026"},
+        {"phone": customer.phone, "password": "not-the-password"},
         format="json",
     )
-    assert locked.status_code == 429
-    assert locked.data["error"]["code"] == "too_many_attempts"
+    assert third.status_code == 429
+    assert third.data["error"]["code"] == "too_many_attempts"
+    assert third.data["error"]["details"]["retry_after_seconds"] == 30
 
-    # The count is in the database, not in a cache that a restart clears.
-    assert User.objects.get(pk=customer.pk).failed_login_count == 0
-
-    # Once the rest is over the same password works, and the counter is clean.
-    User.objects.filter(pk=customer.pk).update(
-        failed_login_locked_until=timezone.now() - timedelta(minutes=1)
+    #: The wait grows with every further miss instead of staying fixed.
+    fourth = api_client.post(
+        "/api/v1/auth/login/",
+        {"phone": customer.phone, "password": "not-the-password"},
+        format="json",
     )
+    assert fourth.status_code == 429
+    assert fourth.data["error"]["details"]["retry_after_seconds"] == 60
+
+    #: The count is in the database, not in a cache that a restart clears.
+    assert User.objects.get(pk=customer.pk).failed_login_count == 4
+
+    #: And the owner is not locked out of his own number by somebody guessing.
     good = api_client.post(
         "/api/v1/auth/login/",
         {"phone": customer.phone, "password": "TestPass!2026"},
