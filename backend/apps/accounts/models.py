@@ -278,6 +278,24 @@ class TOTPDevice(models.Model):
 
 
 
+class LoginAttempt(models.Model):
+    """One failed sign-in, from an address rather than an account.
+
+    The account lock stops a password being guessed for one number, but on its
+    own it lets anybody shut a known account for fifteen minutes from anywhere.
+    Counting the misses per address as well slows the attacker down instead, and
+    leaves the owner's own door open.
+    """
+
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        db_table = "accounts_login_attempt"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["ip_address", "created_at"], name="login_attempt_ip_idx")]
+
+
 class SavedAddress(models.Model):
     """A place someone uses more than once.
 

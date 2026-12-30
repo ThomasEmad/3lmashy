@@ -130,7 +130,7 @@ def register_user(
     return user, delivered
 
 
-def authenticate_user(*, phone: str, password: str) -> User:
+def authenticate_user(*, phone: str, password: str, client_ip: str | None = None) -> User:
     """Check a password, counting the misses on the account itself.
 
     A rate limiter on the address is not enough: the cache behind it is this
@@ -145,6 +145,12 @@ def authenticate_user(*, phone: str, password: str) -> User:
         raise InvalidCredentials()
 
     now = timezone.now()
+
+    #: A budget per address, checked before the password is looked at: the same
+    #: machine guessing at many numbers is stopped here, while the account lock
+    #: below still protects any single number.
+    _assert_ip_budget(client_ip)
+
     locked_until = user.failed_login_locked_until
     if locked_until is not None and locked_until > now:
         raise TooManyAttempts(
@@ -153,6 +159,7 @@ def authenticate_user(*, phone: str, password: str) -> User:
         )
 
     if not user.check_password(password):
+        _record_login_attempt(client_ip)
         _count_failed_login(user)
         raise InvalidCredentials()
 
@@ -166,6 +173,40 @@ def authenticate_user(*, phone: str, password: str) -> User:
         user.failed_login_count = 0
         user.failed_login_locked_until = None
     return user
+
+
+LOGIN_IP_WINDOW_MINUTES = 15
+
+
+def _assert_ip_budget(client_ip: str | None) -> None:
+    """Refuse when this address has missed too often in the last few minutes."""
+    from apps.accounts.models import LoginAttempt
+
+    if not client_ip:
+        return
+    budget = int(getattr(settings, "LOGIN_IP_MAX_ATTEMPTS", 20) or 20)
+    since = timezone.now() - timedelta(minutes=LOGIN_IP_WINDOW_MINUTES)
+    misses = LoginAttempt.objects.filter(ip_address=client_ip, created_at__gte=since).count()
+    if misses < budget:
+        return
+    from core.exceptions import TooManyAttempts
+
+    raise TooManyAttempts(
+        "محاولات كتير غلط من المكان ده. استنى ربع ساعة وجرّب تاني.",
+        details={"retry_after_seconds": LOGIN_IP_WINDOW_MINUTES * 60},
+    )
+
+
+def _record_login_attempt(client_ip: str | None) -> None:
+    """Write the miss down, and tell the owner when his account is being tried."""
+    from apps.accounts.models import LoginAttempt
+
+    if not client_ip:
+        return
+    LoginAttempt.objects.create(ip_address=client_ip)
+    LoginAttempt.objects.filter(
+        created_at__lt=timezone.now() - timedelta(days=1)
+    ).delete()
 
 
 def _count_failed_login(user: User) -> None:
@@ -184,6 +225,21 @@ def _count_failed_login(user: User) -> None:
         failed_login_locked_until=timezone.now() + timedelta(minutes=minutes),
     )
     user.failed_login_count = 0
+
+    #: The account is resting, so the person who owns it should hear why: a lock
+    #: with no notice looks exactly like the site being broken.
+    from apps.notifications.models import NotificationKind
+    from apps.notifications.services import notify
+
+    notify(
+        user,
+        NotificationKind.SECURITY_ALERT,
+        {
+            "reason": "login_attempts",
+            "locked_minutes": minutes,
+            "message": "حد جرّب يدخل على حسابك بكلمة سر غلط كذا مرة، فقفلناه ربع ساعة.",
+        },
+    )
 
 
 def start_password_reset(*, email: str, request_ip: str | None = None) -> bool:
@@ -288,6 +344,23 @@ def start_otp(
         normalized = normalize_or_fail(phone or "")
         address = ""
         lookup = {"phone": normalized, "purpose": purpose, "consumed_at__isnull": True}
+
+    #: A budget per number, counted from the rows themselves rather than from a
+    #: header. The IP throttle next door keys on whatever address the request
+    #: claims, so twelve sends with twelve different headers all passed; a
+    #: number can only be asked about so many times an hour no matter who asks.
+    window_start = now - timedelta(hours=1)
+    hourly = int(getattr(settings, "OTP_MAX_PER_HOUR", 5) or 5)
+    sent_this_hour = OTPCode.objects.filter(
+        created_at__gte=window_start, **({k: v for k, v in lookup.items() if k != "consumed_at"})
+    ).count()
+    if sent_this_hour >= hourly:
+        from core.exceptions import TooManyAttempts
+
+        raise TooManyAttempts(
+            "بعتنالك أكواد كتير في ساعة. استنى شوية وجرّب تاني.",
+            details={"retry_after_seconds": 3600},
+        )
 
     cooldown = settings.OTP_RESEND_COOLDOWN_SECONDS
     recent = OTPCode.objects.filter(**lookup).order_by("-created_at").first()

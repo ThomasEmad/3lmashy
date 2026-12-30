@@ -48,9 +48,16 @@ from apps.accounts.services import (
 
 
 def _client_ip(request) -> str | None:
+    """The address the platform's proxy recorded, not the one a client claims.
+
+    X-Forwarded-For is a list the caller writes the start of; the hop that
+    actually received the connection appends the address it saw. Reading the
+    first entry - which this did - hands the client the pen, so a header of its
+    choosing lands in the audit record and resets any counter keyed on it.
+    """
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return forwarded.split(",")[-1].strip()
     return request.META.get("REMOTE_ADDR")
 
 
@@ -215,7 +222,9 @@ class LoginView(CsrfProtected, APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        user = authenticate_user(phone=data["phone"], password=data["password"])
+        user = authenticate_user(
+            phone=data["phone"], password=data["password"], client_ip=_client_ip(request)
+        )
         device = getattr(user, "totp_device", None)
         if device is not None and device.is_active:
             # Password accepted, but the session is not created yet: the caller
