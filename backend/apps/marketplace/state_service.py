@@ -400,6 +400,20 @@ def _apply_locked(
 
     task.save(update_fields=update_fields)
 
+    #: A task back in the market has no executor any more. The offer used to
+    #: stay ACCEPTED with the task carrying its id, so a task could be open to
+    #: new offers while the money code still read the old offer as the agreed
+    #: price. Cleared here, on the one path every return to the market takes.
+    if to_status == TaskStatus.RECEIVING_OFFERS and task.accepted_offer_id is not None:
+        from apps.marketplace.models import TaskOffer
+        from core.statuses import OfferStatus
+
+        TaskOffer.objects.filter(pk=task.accepted_offer_id).update(
+            status=OfferStatus.WITHDRAWN, updated_at=timezone.now()
+        )
+        task.accepted_offer = None
+        task.save(update_fields=["accepted_offer", "updated_at"])
+
     #: A finished task pays the executor. Posted here, on the one path every
     #: completion takes, so a staff resolution and a customer's own confirm pay
     #: the same way and nobody can finish a task without the money moving.
